@@ -11,17 +11,19 @@
   art.ps1 preview -Dir _previews\art\zombie-walk                # writes preview.html next to the job's job.js
   art.ps1 key -Image concept.jpg -Out concept.png -Background white   # green out of a whole image
   art.ps1 latest                                                # newest image in Downloads (what the owner just saved)
+  art.ps1 context -Job _previews\art\zombie-walk\ctx.job.json    # the posed character from job.js on green + targets
+  art.ps1 cut-context -Context _previews\art\zombie-walk\zombie-ctx.context.json -Image <returned image>
 #>
 param(
-  [Parameter(Mandatory, Position = 0)][ValidateSet('template', 'cut', 'key', 'render', 'preview', 'latest')][string]$Command,
-  [string]$Job, [string]$Layout, [string]$Image, [string]$Out, [string]$Only,
+  [Parameter(Mandatory, Position = 0)][ValidateSet('template', 'cut', 'key', 'render', 'preview', 'latest', 'context', 'cut-context')][string]$Command,
+  [string]$Job, [string]$Layout, [string]$Context, [string]$Image, [string]$Out, [string]$Only,
   [string]$Data, [string]$Anim, [string]$Frames = '0', [double]$Scale = 1, [string]$Parts, [string]$Dir, [string]$Background,
   [int]$KeyLow = 25, [int]$KeyHigh = 100
 )
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName System.Drawing, System.Web.Extensions
+Add-Type -AssemblyName System.Drawing, System.Web, System.Web.Extensions
 if (-not ('ArtTools' -as [type])) {
-  Add-Type -Path (Join-Path $PSScriptRoot 'ArtTools.cs') -ReferencedAssemblies System.Drawing, System.Web.Extensions, System.Core
+  Add-Type -Path (Join-Path $PSScriptRoot 'ArtTools.cs'), (Join-Path $PSScriptRoot 'ArtContext.cs') -ReferencedAssemblies System.Drawing, System.Web.Extensions, System.Core
 }
 function Full([string]$p) {
   if (-not $p) { return $null }
@@ -54,6 +56,44 @@ switch ($Command) {
     $d = Full $Dir
     Copy-Item (Join-Path $PSScriptRoot 'preview.html') (Join-Path $d 'preview.html') -Force
     Write-Output (Join-Path $d 'preview.html')
+  }
+  'context' {
+    # Poses come from the job's preview (preview.html #pose, run in a headless browser), so the character is posed
+    # exactly as job.js poses it in the animated preview.
+    $j = Full $Job
+    $dir = Split-Path $j
+    $o = if ($Out) { Full $Out } else { $dir }
+    $jobData = [IO.File]::ReadAllText($j) | ConvertFrom-Json
+    $page = Join-Path $dir 'preview.html'
+    Copy-Item (Join-Path $PSScriptRoot 'preview.html') $page -Force
+    $browser = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe",
+      "$env:ProgramFiles\Google\Chrome\Application\chrome.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+    if (-not $browser) { throw 'no Edge or Chrome found for the headless pose dump' }
+    $profile = Join-Path $env:TEMP 'art-pose-browser'
+    $poses = foreach ($p in $jobData.poses) {
+      $hash = "pose&panel=$($p.panel)&frames=$($p.frame)&newart=0"
+      if ($p.params) { foreach ($k in $p.params.PSObject.Properties) { $hash += "&$($k.Name)=$($k.Value)" } }
+      $url = ([Uri]$page).AbsoluteUri + '#' + $hash
+      $dump = Join-Path $env:TEMP "art-pose-$PID.html"
+      Start-Process -FilePath $browser -Wait -WindowStyle Hidden -RedirectStandardOutput $dump -ArgumentList @(
+        '--headless=new', '--dump-dom', '--virtual-time-budget=5000', "--user-data-dir=`"$profile`"", "`"$url`"")
+      $html = [IO.File]::ReadAllText($dump)
+      Remove-Item $dump
+      if ($html -notmatch '<pre id="pose">([^<]*)</pre>') { throw "no pose from $url" }
+      [Web.HttpUtility]::HtmlDecode($Matches[1]).Trim().TrimStart('[').TrimEnd(']')
+    }
+    $name = $jobData.name
+    $posesFile = Join-Path $o "$name.poses.json"
+    [IO.File]::WriteAllText($posesFile, '{"poses":[' + ($poses -join ',') + ']}')
+    [ArtTools]::Context($j, $posesFile, $o)
+  }
+  'cut-context' {
+    $c = Full $Context
+    if (-not $Image) { $Image = (& $PSCommandPath latest) }
+    $o = if ($Out) { Full $Out } else { Join-Path (Split-Path $c) 'parts' }
+    Write-Output "cutting $Image by $(Split-Path $c -Leaf) into $o"
+    [ArtTools]::CutContext($c, (Full $Image), $o, $Only, $KeyLow, $KeyHigh)
+    Write-Output "check: $(Join-Path $o '_check.png')"
   }
   'latest' {
     $dl = Join-Path $env:USERPROFILE 'Downloads'

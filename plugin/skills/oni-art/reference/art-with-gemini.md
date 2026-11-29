@@ -1,14 +1,20 @@
 # New art with an image model (Gemini)
 
 How we get new Oxygen Not Included art (sprites, animation parts) from Gemini's image model: what to extract from the
-game, the template sheet the owner gives Gemini, the prompts, cutting the returned image into game parts, the animated
-preview the owner approves, redoing single parts, and getting the parts into a mod. Tools: `<toolbox>\tools\art\`
-(`art.ps1`, `ArtTools.cs`, `ArtExport.cs`, `preview.html`).
+game, the sheet the owner gives Gemini, the prompts, cutting the returned image into game parts, the animated preview
+the owner approves, redoing single parts, and getting the parts into a mod. Tools: `<toolbox>\tools\art\`
+(`art.ps1`, `ArtTools.cs`, `ArtContext.cs`, `ArtExport.cs`, `preview.html`).
 
 ## Principles
 
 - **Gemini edits, it does not invent.** From nothing it draws generic cartoons; given Klei's own art beside an empty
   slot it matches line, shading and palette well. Every request is an edit of an image that shows the game's parts.
+- **New pieces are drawn on the assembled character, in context, never alone.** Hands drawn by themselves in empty boxes
+  beside the game's parts came out right one by one, but assembled on the walk they looked "put together, not one
+  Duplicant" (owner, 2026-11-29); the concept, where Gemini drew the whole Duplicant at once, looked right. So Gemini
+  gets our render of the whole posed character (from the game's own parts, exactly as the preview poses it) and edits
+  only the pieces that change; we cut them back out into their symbols (a Duplicant is still assembled from shared
+  symbols in game). The empty-box template is only for pieces with no context: icons, stand-alone sprites.
 - **Everything one animation needs, in one generation.** All frames of a hand, all pieces of a fungus, in one sheet,
   so they share style, scale, line weight and lighting. Parts drawn in separate generations do not fit when animated.
 - **One drawing scale per sheet.** Each sheet shows the originals at the same pixels-per-anim-unit as its empty slots,
@@ -27,11 +33,12 @@ preview the owner approves, redoing single parts, and getting the parts into a m
 | Step | Who | Command / file |
 |---|---|---|
 | 1. Spec: list the parts, export the game's own | us | harness test `ArtExport.cs` (below), `art.ps1 render` |
-| 2. Job file and template sheet(s) | us | `<job>.job.json` â†’ `art.ps1 template` â†’ `<name>.png`, `<name>.layout.json` |
+| 2. Sheet in context (parts of a character) | us | `job.js` (the pose) + `ctx.job.json` -> `art.ps1 context` -> `<name>.png`, `<name>.context.json` |
+| 2b. Sheet of empty boxes (icons, stand-alone pieces only) | us | `<job>.job.json` -> `art.ps1 template` -> `<name>.png`, `<name>.layout.json` |
 | 3. (Optional) concept prompt | owner in Gemini | the concept prompt below |
 | 4. Parts prompt | owner in Gemini | sheet attached, prompt pasted; saves the result in Downloads |
-| 5. Cut | us | `art.ps1 cut -Layout <name>.layout.json` (newest image in Downloads by default) â†’ `parts\` |
-| 6. Check, then animated preview | us, then owner | `parts\_check.png`; `job.js` + `art.ps1 preview` â†’ `preview.html` |
+| 5. Cut | us | `art.ps1 cut-context -Context <name>.context.json` (or `art.ps1 cut -Layout <name>.layout.json`); newest image in Downloads by default -> `parts\` |
+| 6. Check, then animated preview | us, then owner | `parts\_check.png`; `job.js` + `art.ps1 preview` -> `preview.html` |
 | 7. Redo failing slots only | owner, us | the redo prompt; `art.ps1 cut ... -Only <ids>` |
 | 8. Into the mod | us | "Into the game" below |
 
@@ -82,9 +89,53 @@ Verified in U60 (`Database/AccessorySlots.cs`, `MinionStartingStats.CreateBodyDa
 - **Snap points** (`snapto_hat`, `snapto_hair`, `snapto_chest`, ...) are symbols whose transform effects can follow
   (`KBatchedAnimTracker`); `snapto_hat` and `snapto_hair` share one pivot.
 
-### 2. Job file and template sheet
+### 2. Context sheet (anything that belongs to a character)
 
-A job file describes one sheet. Slots are drawn as groups: the game's references (grey boxes) then the empty green box.
+The character is posed by the job's `job.js` (the animated preview, step 6), so write that first, with the game's own
+parts as placeholders where new art will go (`e.key`: the sprite drawn while the part does not exist, for example a
+glove frame hanging down). `art.ps1 context -Job ctx.job.json` opens the preview in a headless Edge or Chrome
+(`preview.html#pose&panel=<n>&frames=<f>&newart=0`: the transformed element lists as JSON), renders each pose itself
+from the export at an integer scale on flat #00FF00, beside the target pictures, and writes `<name>.png` (padded to a
+ratio Gemini keeps) and `<name>.context.json` (each panel's place, its elements, the cuts).
+
+```json
+{
+  "name": "zombie-ctx", "data": "game", "scale": 2, "density": 1, "maxWidth": 1600,
+  "pad": [14, 14, 36, 18],                           // anim units of green around the poses: left, top, right, bottom
+  "title": "Oxygen Not Included - zombie Duplicant. Edit only the hands and the face of A and B.",
+  "poses": [ { "label": "A - edit this Duplicant", "panel": 1, "frame": 0 },        // preview panel, loop frame
+             { "label": "B - edit this Duplicant", "panel": 1, "frame": 8, "params": { "look": "tint" } } ],
+  "context": [ { "image": "concept_2x2.jpg", "label": "Target look (reference only)", "background": "#E4E4E0", "height": 0.62 } ],
+  "cuts": [
+    { "id": "hand_a", "pose": 0, "anchor": { "s": "hand_paint", "n": 0 }, "keep": [-30, -20, 50, 80], "seed": [4, 12, 4] },
+    { "pose": 0, "within": "snapto_headshape", "remove": ["snapto_eyes", "snapto_mouth"],
+      "outputs": [ { "id": "eyes", "anchor": { "s": "snapto_eyes" } }, { "id": "mouth", "anchor": { "s": "snapto_mouth" } } ] } ]
+}
+```
+
+- Two or three poses of the same animation (they come back as variants to choose from); `params` sets the preview's
+  controls. A target picture with a `background` has its green keyed out, so it is not taken for background; `height`
+  shrinks it (fraction of a panel).
+- Keep the sheet at about 1500 px on its long side (Gemini returns roughly a megapixel at the same ratio, so 2 px per
+  anim unit on the sheet still gives the game's 1 px per unit after the cut). Look at it before handing it over.
+- A **cut** names the pose it takes the drawing from and the element whose space the part goes into (`anchor`: symbol
+  `s` and its occurrence `n` in the frame, front to back, so `n: 0` is the front hand). The part comes out in that
+  element's own space, pivot included: the transform `job.js` already gives that element places it.
+  - **region** (`keep`: a box in the anchor's space): every non-green pixel in it, except unchanged pixels of symbols
+    in front of the anchor. With `seed` (`[x, y, r]` in the anchor's space, a point inside the new piece): only what is
+    enclosed by the piece's own outline around that point, plus the outline. That separates a hand from the other
+    hand behind it in the same colours. Without `seed`, unchanged pixels of symbols behind the anchor (a cuff) are
+    left out too.
+  - **diff** (`within`: a symbol, `remove`: the symbols the new drawing replaces): the pixels inside `within` (eroded
+    `erode` px, 3; minus whatever is in front of it, such as hair) that differ from our render without the removed
+    symbols, after correcting the returned image's overall colour drift. Alpha grows with the difference
+    (`diffLow`/`diffHigh`, 22/70) and the colour is unmixed from the skin underneath, so line art drawn on one skin
+    tone works on all of them. Each blob goes to the output whose anchor is nearest (eyes, mouth).
+  - `part` (on a cut or an output): the `job.js` part name it stands for in the check (default: its id).
+
+### 2b. Empty-box template (stand-alone pieces only)
+
+For pieces with nothing to attach to (icons, a stand-alone sprite). A job file describes one sheet. Slots are drawn as groups: the game's references (grey boxes) then the empty green box.
 Everything is placed in the **slot's own space**: anim units around the new part's pivot, so the cut part comes back
 with its pivot known.
 
@@ -135,7 +186,20 @@ Attach a picture of the character from the game (an `art.ps1 render` frame, or t
 
 ### 4. Parts prompt
 
-Attach the sheet (and, if needed, one style or colour reference, said to be a reference). The prompt has a fixed part
+**Context sheet.** Attach the sheet first, the target picture second (full size: the copy on the sheet is small).
+
+> Edit the first image. It shows a Duplicant from the game Oxygen Not Included <twice, A and B, two frames of a walk>.
+> The second image is the target look, for reference only. Change only <the pieces>, the same way in A and B:
+> <1. what each new piece looks like and where it may go; 2. ...>. Keep everything else exactly as it is: the same
+> <head shape, hair, skin colour, clothes, arms, legs>, the same pose, size and position in the image. Keep the game's
+> art style: thick dark ink outlines as thick as the existing ones, flat colours with one darker shade, no gradients,
+> no glow. The background around A and B stays flat pure green (#00FF00) with nothing in it: no shadow, no ground, no
+> text. Use no green in the character. Keep the image itself unchanged: same size, same layout, same labels.
+
+Say for every piece where it must stay (a hand below its own wrist, with its own complete outline; a face inside the
+visible face area, below the hair), and for faces: line art only, black, white, grey and pink, no new skin colour.
+
+**Empty-box template.** Attach the sheet (and, if needed, one style or colour reference, said to be a reference). The prompt has a fixed part
 and a per-slot part; write it to be pasted as is:
 
 > Edit this image. It is a work sheet for new parts of Oxygen Not Included game art. The grey boxes show the game's own
@@ -151,7 +215,19 @@ and a per-slot part; write it to be pasted as is:
 
 ### 5. Cut
 
-`art.ps1 cut -Layout <name>.layout.json [-Image <file>] [-Out <dir>]` (default image: the newest in Downloads, default
+**Context sheet.** `art.ps1 cut-context -Context <name>.context.json [-Image <file>] [-Out <dir>] [-Only <ids>]` scales
+the image to the sheet's size, finds each pose's green panel, then registers the returned character to our render:
+it searches scale (+-5 %) and shift (+-12 px) for the best agreement of the two silhouettes (character against green),
+leaving out the areas the cuts take new art from. The log gives each pose's scale, shift and agreement (99 % or more
+is a good fit; under 97 % it warns: Gemini moved or redrew the character, and the cut parts will not sit right). Then
+each cut is resampled into its anchor's space at `density` (3x3 supersampling) into `<id>.png` and `parts.json` /
+`parts.js` (merged, the format of `art.ps1 cut`). `_check.png` shows per pose what came back (registered), our render,
+and the pose re-assembled from the cut parts on the game's own parts: the third must look like the first. Under it,
+each part at 2x on dark and light ground with its pivot. Tested on a fake result (both hands and a face repainted, the
+content scaled 1.03 and shifted 2 %, colours nudged, resized to 1344x756, saved as JPEG): fit 99.8 %, parts within one
+anim unit of where they were painted.
+
+**Empty-box template.** `art.ps1 cut -Layout <name>.layout.json [-Image <file>] [-Out <dir>]` (default image: the newest in Downloads, default
 out: `parts\` next to the layout). It scales the image to the template's size (warns if the aspect changed), finds each
 green box near its expected place by its bright-green area (so a sheet shifted or slightly rescaled by Gemini still cuts
 right), keys the green and the guides out with despill (`-KeyLow`/`-KeyHigh`, green dominance 25/100), scales the box
@@ -206,6 +282,12 @@ Then `art.ps1 cut -Layout ... -Image <new> -Only <id>[,<id>]`: only those slots 
   effects (one behind the Duplicant, one in front) for pieces that pass behind and in front of the hair.
 
 ## Pitfalls
+
+- Parts drawn alone in empty boxes do not look like one character once assembled: draw them in context (step 2).
+- A context cut takes whatever Gemini changed inside its area, wanted or not (a redrawn cheek, a smudge): look at
+  `_check.png` and ask for a redo when the face picked up more than the face.
+- A `seed` must fall inside the new piece; a piece drawn without a closed outline leaks into its neighbour (the check
+  shows it). Hair in front of the face hides the part of the face drawn under it, as in game.
 
 - Green in the art is keyed out: forbid green in the prompt; use another key colour only by changing the tools.
 - Gemini may redraw the grey references or the labels: harmless (only green boxes are cut), but it may also move boxes;

@@ -3,6 +3,16 @@
 Each released version is a git tag `v<version>`; mods name the version they use (see
 `plugin/skills/oni-modding/reference/toolbox-versions.md`).
 
+## Unreleased
+
+- Art in context: `art.ps1 context` renders the character posed by the job's preview (`preview.html#pose`, read with a
+  headless Edge or Chrome) on green beside the target look, so Gemini edits new parts on the whole character;
+  `art.ps1 cut-context` registers the returned image to that render (scale and shift from the silhouettes) and cuts
+  each part into its symbol's space (a region with an optional seed fill for overlapping hands, or the difference from
+  the bare head for a face, unmixed from the skin). The `oni-art` skill now draws new pieces in context, never alone in
+  empty boxes (those stay for icons). `art.ps1 cut` also gained `partScale` on slots; the preview `e.tint`, `J.bar`,
+  `J.extra` and `facing=-1`.
+
 ## 0.5.0 (2026-11-30)
 
 - Workshop uploads are one zip published through Steam's single-file API, as Klei's uploader makes them

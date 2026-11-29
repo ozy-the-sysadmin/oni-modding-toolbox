@@ -12,7 +12,7 @@ using System.Linq;
 using System.Text;
 using System.Web.Script.Serialization;
 
-public static class ArtTools
+public static partial class ArtTools
 {
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
