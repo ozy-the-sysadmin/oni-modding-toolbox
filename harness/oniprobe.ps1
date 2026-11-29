@@ -164,9 +164,9 @@ function Get-MemoryLimits($mem) {
 }
 
 if ($Action -eq 'list') {
-  $procs = Get-GameProcs
-  $inst = Get-HarnessInstances $procs
-  $other = Get-NonHarnessGames $procs
+  $procs = @(Get-GameProcs)
+  $inst = @(Get-HarnessInstances $procs)
+  $other = @(Get-NonHarnessGames $procs)
   $mem = Get-Memory; $lim = Get-MemoryLimits $mem
   Write-Host "harness instances on this machine: $($inst.Count)"
   foreach ($i in $inst) { Write-Host ("  {0,-10} port {1,-5} pid {2,-12} RAM {3,5} GB  {4}" -f $i.Instance, $i.Port, $i.Pids, $i.RamGB, $i.Repo) }
@@ -208,7 +208,8 @@ if ($modId -notmatch '^[A-Za-z0-9_.-]+$') { throw "oniprobe.json: modId '$modId'
 if ($modId -eq $probeId) { throw "oniprobe.json: modId cannot be $probeId" }
 $modTitle  = $(if ($cfg.title) { [string]$cfg.title } else { $modId })
 $modProj   = $(if ($cfg.project) { Join-Path $repoRoot ([string]$cfg.project) } else { $null })
-$testSaves = $(if ($cfg.testSaves) { [string]$cfg.testSaves } else { 'OniProbeTest' })
+# ONIPROBE_TEST_SAVES names the folder on one machine (an older folder name, say) without changing oniprobe.json.
+$testSaves = $(if ($env:ONIPROBE_TEST_SAVES) { $env:ONIPROBE_TEST_SAVES } elseif ($cfg.testSaves) { [string]$cfg.testSaves } else { 'OniProbeTest' })
 if ($testSaves -match '[\\/:*?"<>|]' -or $testSaves -match '^\.') { throw "oniprobe.json: testSaves '$testSaves' must be a plain folder name" }
 $logTag    = $(if ($cfg.logTag) { [string]$cfg.logTag } else { $modId })
 $featReg   = $(if ($cfg.featureRegistry) { [string]$cfg.featureRegistry } else { '' })
@@ -409,7 +410,7 @@ function Exit-StartLock {
 # Refuses (exit 3) when this instance already runs or a game that is not a harness instance runs (unless -AllowOthers),
 # and (exit 4) when memory is short or too many harness instances run. Nothing is started or changed before.
 function Assert-CanStart {
-  $procs = Get-GameProcs
+  $procs = @(Get-GameProcs)
   if ($Background) {
     $mine = @(Get-OurBgGames)
     if ($mine.Count) {
@@ -422,14 +423,14 @@ function Assert-CanStart {
     Write-Host 'refusing: the original player (OxygenNotIncluded) is already running; run "oniprobe.ps1 stop" first, or the owner is playing.'
     exit 3
   }
-  $others = Get-NonHarnessGames $procs
+  $others = @(Get-NonHarnessGames $procs)
   if ($others.Count -and -not $AllowOthers) {
     Write-Host 'refusing: a game that is not a harness instance is running (the owner playing, or another tool); nothing was started or changed:'
     $others | ForEach-Object { Write-Host "  $(Describe-Cim $_)" }
     Write-Host '  (-AllowOthers starts anyway)'
     exit 3
   }
-  $inst = Get-HarnessInstances $procs
+  $inst = @(Get-HarnessInstances $procs)
   $mem = Get-Memory; $lim = Get-MemoryLimits $mem
   $why = @()
   if ($mem.FreeGB -lt $lim.MinFreeGB) { $why += "only $($mem.FreeGB) GB of $($mem.TotalGB) GB free, $($lim.MinFreeGB) GB needed" }
@@ -705,7 +706,7 @@ switch ($Action) {
             # found in front is minimised again (Windows then activates the next one).
             for ($tick = 0; $tick -lt 12; $tick++) {
               Start-Sleep -Milliseconds 250
-              $ps = Get-OurBgGames -Cached
+              $ps = @(Get-OurBgGames -Cached)
               if ($ps.Count) { $seenProc = $true }
               elseif ($seenProc -or ((Get-Date) - $launch).TotalSeconds -gt 90) { Write-Host 'game process exited / never started'; Show-LogTail $launch; throw 'game exited before the colony was ready' }
               $fp = [OniProbeBgWin]::ForegroundPid(); $front = [bool]($ps | Where-Object { $_.Id -eq $fp })
@@ -914,10 +915,10 @@ switch ($Action) {
   'stop' {
     Stop-Game
     if ($Background) {
-      $w = (Get-Date).AddSeconds(30); while ((Get-OurBgGames).Count -and (Get-Date) -lt $w) { Start-Sleep 1 }
+      $w = (Get-Date).AddSeconds(30); while (@(Get-OurBgGames).Count -and (Get-Date) -lt $w) { Start-Sleep 1 }
       Remove-Item "$probeDir\autoload.txt" -Force -ErrorAction SilentlyContinue
       Report-BgEnd
-      if ((Get-OurBgGames).Count) { throw "instance '$Instance' is still running" }
+      if (@(Get-OurBgGames).Count) { throw "instance '$Instance' is still running" }
       break
     }
     if (Get-Game) { throw 'game still running' }
@@ -1042,3 +1043,5 @@ public static class OniProbeOsIn {
     break
   }
 }
+# A command that got here succeeded: report it, whatever exit code a native tool it ran last left behind.
+exit 0

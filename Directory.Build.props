@@ -1,0 +1,4 @@
+<Project>
+  <!-- Stops MSBuild from walking further up: when the toolbox is a submodule of a mod repository, the mod's own
+       Directory.Build.props must not reach the toolbox's projects (mcp/, kit/check/). harness/ has its own. -->
+</Project>
