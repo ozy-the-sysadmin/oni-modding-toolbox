@@ -45,8 +45,16 @@ Enable the plugin for the mod's repository only, in its `.claude/settings.json`:
 }
 ```
 
-then, once per clone, in Claude Code: `/plugin install oni-modding@oni-modding-toolbox --scope project`. The plugin is
-cloned onto the machine with your own git credentials; nothing is uploaded anywhere.
+The `github` source clones over HTTPS; on a machine that reaches GitHub over SSH only, use
+`"source": { "source": "git", "url": "git@github.com:ozy-the-sysadmin/oni-modding-toolbox.git" }` instead.
+
+Then, once per machine, in a local terminal in the mod's repository (`/plugin` does not work over Remote Control):
+
+    claude plugin marketplace add git@github.com:ozy-the-sysadmin/oni-modding-toolbox.git
+    claude plugin install oni-modding@oni-modding-toolbox --scope project
+
+(or the HTTPS address / `ozy-the-sysadmin/oni-modding-toolbox`). New sessions in that repository load the skills and
+hooks. The plugin is cloned onto the machine with your own git credentials; nothing is uploaded anywhere.
 
 The MCP server runs from the mod's toolbox version (an installed plugin carries only `plugin/`), registered in the
 mod repository's `.mcp.json`:
