@@ -1,0 +1,211 @@
+# New art with an image model (Gemini)
+
+How we get new Oxygen Not Included art (sprites, animation parts) from Gemini's image model: what to extract from the
+game, the template sheet the owner gives Gemini, the prompts, cutting the returned image into game parts, the animated
+preview the owner approves, redoing single parts, and getting the parts into a mod. Tools: `<toolbox>\tools\art\`
+(`art.ps1`, `ArtTools.cs`, `ArtExport.cs`, `preview.html`).
+
+## Principles
+
+- **Gemini edits, it does not invent.** From nothing it draws generic cartoons; given Klei's own art beside an empty
+  slot it matches line, shading and palette well. Every request is an edit of an image that shows the game's parts.
+- **Everything one animation needs, in one generation.** All frames of a hand, all pieces of a fungus, in one sheet,
+  so they share style, scale, line weight and lighting. Parts drawn in separate generations do not fit when animated.
+- **One drawing scale per sheet.** Each sheet shows the originals at the same pixels-per-anim-unit as its empty slots,
+  so Gemini copies the line weight that comes out right after scaling. Parts of very different sizes (hands and a
+  fungus crown) go on separate sheets of the same job, generated in the same Gemini chat.
+- **The owner runs Gemini.** We give him the sheet(s), the files to attach and the prompt **pasted in the chat** (never in
+  a file). He saves the result in Downloads; everything after that is ours.
+- **Concept first, parts second.** If the look is not agreed yet, a concept prompt (assembled keyframes) comes first;
+  the parts sheet then shows the approved concept as the target.
+- **Nothing moves into a mod before the owner has seen it move** in the animated preview.
+- **Game art stays local.** Extracted sprites, sheets and previews live in the mod's git-ignored `_previews\art\<job>\`.
+  Edited Klei art (Gemini's output from our sheets) may ship in a mod; the raw extracted sprites never do.
+
+## The pipeline
+
+| Step | Who | Command / file |
+|---|---|---|
+| 1. Spec: list the parts, export the game's own | us | harness test `ArtExport.cs` (below), `art.ps1 render` |
+| 2. Job file and template sheet(s) | us | `<job>.job.json` â†’ `art.ps1 template` â†’ `<name>.png`, `<name>.layout.json` |
+| 3. (Optional) concept prompt | owner in Gemini | the concept prompt below |
+| 4. Parts prompt | owner in Gemini | sheet attached, prompt pasted; saves the result in Downloads |
+| 5. Cut | us | `art.ps1 cut -Layout <name>.layout.json` (newest image in Downloads by default) â†’ `parts\` |
+| 6. Check, then animated preview | us, then owner | `parts\_check.png`; `job.js` + `art.ps1 preview` â†’ `preview.html` |
+| 7. Redo failing slots only | owner, us | the redo prompt; `art.ps1 cut ... -Only <ids>` |
+| 8. Into the mod | us | "Into the game" below |
+
+### 1. Spec from the game
+
+Decide every piece the animation needs from the game data, not from memory: which anim and frames it plays, which
+symbols each frame draws, which of those must change, how many frames each new symbol needs, its size and pivot. Export
+them with the harness (background instance with a save loaded; `oni-testing` skill):
+
+```
+oniprobe.ps1 test <toolbox>\tools\art\ArtExport.cs OniTests.ArtExport.Run "out=<mod>\_previews\art\<job>\game;dupe=0;accessories;anim=anim_loco_new_kanim/floor_floor_1_0_pre/floor_floor_1_0_loop/floor_floor_1_0_pst;part=hand_paint/0-47;face=Neutral,Tired,Sick,Zombie" -Background -Instance a
+```
+
+(the method name is required before the argument). Steps: `out`, `dupe`, `accessories` (which build each part comes
+from), `anims=<kanim>`, `symbols=<kanim>[/<prefix>]`, `anim=<kanim>/<anim>/...` (frames + every sprite they use),
+`part=<symbol>/<frames>` (the Duplicant's resolved sprite, outfit overrides included), `build=<kanim>/<symbol>/<frames>`,
+`face=<face ids>`. It writes `<symbol>_<frame>.png` and `data.json`/`data.js`: anims as element lists
+`[symbol, frame, m00, m01, m02, m10, m11, m12, alpha]` (front to back; x right, y down, anim units) and sprites as
+`[x0, y0, x1, y1, flipped, w, h]` (box in anim units around the symbol's pivot). The exported textures are the game's
+half-resolution atlases (0.5 px per anim unit).
+
+`art.ps1 render -Data <export> -Anim <anim> -Frames 0,4,8 -Scale 1 -Out x.png` draws exported frames (to look at an anim
+without the game, or as the "whole character" picture on a sheet).
+
+### How a Duplicant's look is assembled (decides how new parts are drawn)
+
+Verified in U60 (`Database/AccessorySlots.cs`, `MinionStartingStats.CreateBodyData`, `Accessorizer.ApplyBodyData`,
+`WearableAccessorizer`, `FaceGraph`) and in game (Kai, Higby, Nails; 2026-11-29):
+
+- **No tinting.** Every look is a symbol swap: `SymbolOverrideController` maps a target symbol the anims use
+  (`hand_paint`, `snapto_eyes`, ...) to a source symbol of a swap build. Colours are baked into each source symbol.
+- **Skin tone** is the personality's head shape number N: `headshape_N` (head_swap) and, with the same N,
+  `arm_lower_N`, `arm_upper_N`, `leg_skin_N` (body_swap). Nine tones (001-007, 009, 010; 006 is the Remote Worker's
+  robot head). A new part showing skin must be drawn once per tone, or avoid skin.
+- **Hands are gloves**, not skin: `hand_paint` (48 frames; one default glove for everyone) from body_comp_default,
+  replaced as a whole by an outfit's gloves (`PermitCategory.DupeGloves`, a symbol override from the clothing build;
+  Kai's outfit gives `hand_paint_<outfit hash>`). A new hand frame exists only in the build it is drawn for: draw it in
+  the default glove and accept that glove facades show the default glove in that animation, or tint it in game with
+  `KBatchedAnimController.SetSymbolTint` from a neutral drawing.
+- **Sleeves, torso, legs, shoes** are outfit symbols (dozens of facades): never redraw them, only move them.
+- **Faces carry no skin colour.** `eyes_N` (14 styles, 44-46 frames) and `mouth_N` (9 styles, 55 frames) are line art in
+  black, white, greys and pink, drawn over the head. `FaceGraph.ApplyShape` picks the frame per expression from
+  `head_master_swap_kanim` (anim named after the `Face` id; first frame's `snapto_eyes`/`snapto_mouth` element frame;
+  frames from 29 are the side-view variants). Organic mouths 001-005, 008, 009 look alike; eyes differ by personality
+  (brows, lashes). A new expression is either one generic eyes + one mouth for everyone, or one eyes drawing per style.
+  Existing frames worth knowing: Tired = eyes 4 / mouth 5, Sick = eyes 19 / mouth 23, Spores and Zombie = eyes 17 /
+  mouth 23 (wide eyes, gaping mouth).
+- **Snap points** (`snapto_hat`, `snapto_hair`, `snapto_chest`, ...) are symbols whose transform effects can follow
+  (`KBatchedAnimTracker`); `snapto_hat` and `snapto_hair` share one pivot.
+
+### 2. Job file and template sheet
+
+A job file describes one sheet. Slots are drawn as groups: the game's references (grey boxes) then the empty green box.
+Everything is placed in the **slot's own space**: anim units around the new part's pivot, so the cut part comes back
+with its pivot known.
+
+```json
+{
+  "name": "zombie-body",            "data": "game",          // export folder for "sprite" parts
+  "scale": 2.0,                     "density": 1.0,          // sheet px per anim unit; cut texture px per anim unit
+  "maxWidth": 1500,                 "contextWidth": 260,     // left column for context pictures (0 = none)
+  "guideColor": "#00B400",                                   // guide silhouettes: a darker green, keyed out too
+  "title": "Oxygen Not Included - ... Draw each NEW part on its green box.",
+  "context": [ { "image": "concept_b.png", "label": "Target look" } ],
+  "sections": [ { "title": "Hands (dark green = the forearm and cuff)", "slots": [
+    { "id": "hand_a", "label": "1 NEW: limp hand", "canvas": [-90, -40, 90, 100],
+      "guides": [ { "sprite": "arm_lower_0", "m": [1, 0, -20, 0, 1, 0], "z": 0 } ],
+      "refs":   [ { "label": "1 game: open hand", "parts": [ { "sprite": "hand_paint_3", "m": [...], "z": 1 } ] } ] } ] } ]
+}
+```
+
+- `canvas` `[x0, y0, x1, y1]`: the slot's area in anim units around the pivot (leave room for the new shape).
+- A part is `{ "sprite": key, "data": dir }` (an exported sprite) or `{ "png": file, "box": [x0, y0, x1, y1] }`, with `m`
+  (anim matrix into slot space, default identity) and `z` (draw order).
+- `guides`: neighbouring game parts. In the grey boxes they are drawn in colour; in the green box as a flat darker
+  green silhouette, so Gemini sees where the new part attaches (the cuff a hand hangs from, the head a fungus grows on)
+  and the cutter keys them out with the background.
+- `refs`: grey boxes before the green one ("these are the originals"); a slot may have none (the first slot of a group
+  of frames carries the reference).
+
+`art.ps1 template -Job <file>` writes `<name>.png` (padded to a ratio Gemini keeps: 1:1, 4:3, 3:4, 3:2, 16:9, 5:4 ...)
+and `<name>.layout.json` (each green box's rectangle and canvas). Look at the sheet before handing it over: at most
+about 1500 px wide, every label readable, references at the same scale as the green boxes. Compute slot-space matrices
+from exported frames with a small job-specific script kept next to the job (for example "the forearm along +x with
+the wrist at the origin": the inverse of the forearm's matrix, then a rotation).
+
+### 3. Concept prompt (when the look is not agreed yet)
+
+Attach a picture of the character from the game (an `art.ps1 render` frame, or the export's parts), then:
+
+> Draw a 2x2 grid of four keyframes of this Oxygen Not Included Duplicant <doing X> (<contact pose, passing pose, ...>),
+> facing right, full body, on a flat pure green (#00FF00) background. Keep the game's exact art style: thick dark
+> ink outlines, flat colours with one darker shade, the same proportions (big square head, short limbs), the same
+> outfit, hair and skin colour as the attached picture. <What changes: pose, face, effects.> No text, no ground, no
+> shadow, nothing green in the character.
+
+`art.ps1 key -Image <file> -Out <png> -Background white` takes the green out of a concept for use as a sheet's target.
+
+### 4. Parts prompt
+
+Attach the sheet (and, if needed, one style or colour reference, said to be a reference). The prompt has a fixed part
+and a per-slot part; write it to be pasted as is:
+
+> Edit this image. It is a work sheet for new parts of Oxygen Not Included game art. The grey boxes show the game's own
+> parts: keep them exactly as they are. Draw each new part inside its bright green box, one part per box, as the box's
+> label says. Match the game parts in the grey boxes exactly: the same art style (thick dark ink outlines with the same
+> line thickness, flat colours with one darker shade, slightly rough hand-inked edges, no gradients, no glow), the same
+> colours and the same size, so that a new part could replace the game part beside it. The darker green shapes inside
+> the green boxes are existing game parts shown as guides: do not draw over them or colour them, and attach the new
+> part to them the way the grey example is attached. Keep each green box's background flat pure green with nothing else
+> in it: no shadow, no ground, no text, no frame. Use no green at all in the new parts. Keep the sheet itself unchanged:
+> same size, same layout, same text, boxes in the same places.
+> <Per slot: "1 - ...", "2 - ..." with the shape, angle and expression wanted.>
+
+### 5. Cut
+
+`art.ps1 cut -Layout <name>.layout.json [-Image <file>] [-Out <dir>]` (default image: the newest in Downloads, default
+out: `parts\` next to the layout). It scales the image to the template's size (warns if the aspect changed), finds each
+green box near its expected place by its bright-green area (so a sheet shifted or slightly rescaled by Gemini still cuts
+right), keys the green and the guides out with despill (`-KeyLow`/`-KeyHigh`, green dominance 25/100), scales the box
+to the canvas at `density`, crops to the drawing and writes `<id>.png`, `parts.json`/`parts.js` (boxes in anim units
+around the pivot, the export's sprite format) and `_check.png` (each returned box, then the part at 2x on dark and light
+ground with its pivot as a red cross). The log flags empty boxes, parts touching the box edge (cut off) and boxes not
+found.
+
+### 6. Animated preview
+
+A job's preview is `job.js` (`window.ART_JOB`) next to the export and `parts\`; `art.ps1 preview -Dir <job folder>`
+copies the generic `preview.html` there. `job.js` declares panels (anim pre/loop/pst, play rate, ground speed, a
+`transform(elements, ctx)` that may move elements, set `e.part` (a cut part), `e.key` (another exported sprite) or
+`e.hide`, and return overlays `{symbol, part, layer: "back"|"front"}` that follow a snap point) and controls (sliders or
+choices, also settable in the address: `preview.html#sheet&face=tired`). A missing part falls back to the game sprite,
+so the preview works before the art exists; "New art" off shows the fallback. `#sheet` draws every loop frame of every
+panel for a quick look (also from a headless browser: `msedge --headless=new --screenshot=<png> --window-size=2000,800
+--virtual-time-budget=4000 --user-data-dir=<scratch> "file:///.../preview.html#sheet"`). The owner reviews the playing
+page; give him the path.
+
+### 7. Redo failing slots
+
+Paste in the same Gemini chat, with the last good sheet (Gemini's own output) attached:
+
+> Keep everything in this image exactly as it is, except the green box <N> ("<label>"). Redraw only that part: <what
+> was wrong and what is wanted>. Same style, size and colours as the other parts; the box background stays pure green.
+
+Then `art.ps1 cut -Layout ... -Image <new> -Only <id>[,<id>]`: only those slots are re-cut, the others stay in `parts\`.
+
+## Into the game
+
+- **Mod kanim files** (what the game supports for mods): `anim/<group>/<name>/<name>_0.png`, `<name>_build.bytes`,
+  `<name>_anim.bytes` in the mod folder, loaded as `<name>_kanim` (mod-loading-and-packaging.md). Formats ("BILD",
+  "ANIM"): kanim-data-and-loading-screen.md. Ways to make them: the community tool kanimal-SE (Spriter `.scml` + PNGs to
+  kanim; not checked here), or a small writer from `parts.json` (pivots and boxes are already there; an `art.ps1 kanim`
+  command is the natural next tool). Keep all new parts of a job in one kanim with one texture
+  (`SymbolOverrideController` keeps a capped atlas list per controller).
+- **Anims built at load**: an anim that only re-uses existing symbols with new transforms (the zombie walk) needs no
+  files: build `KAnim.Anim` frames in memory in a postfix on `KAnimGroupFile.LoadAll` (Gravitas Toolkit
+  `_previews/germs/zombie-walk.md`).
+- **New parts on a Duplicant**: a symbol override from the mod kanim's symbol (`SymbolOverrideController.AddSymbolOverride`)
+  while the effect lasts, removed after. Whether a mod kanim needs batch-group setup to serve as an override source is
+  not verified yet: check it in game before relying on it.
+- **New face**: a postfix on `FaceGraph.ApplyShape` that, while the effect lasts, sets the `snapto_eyes`/`snapto_mouth`
+  override from the new symbols (the same `SetSymbolOverride` call it makes), or from other frames of the personality's
+  own `eyes_N`/`mouth_N` (no new art, personality kept).
+- **Things on the head**: an effect kanim made with `FXHelpers.CreateEffect` plus a `KBatchedAnimTracker` on
+  `snapTo_hat` (how carried items follow `snapTo_chest`); author it at final size with the pivot at the snap point; two
+  effects (one behind the Duplicant, one in front) for pieces that pass behind and in front of the hair.
+
+## Pitfalls
+
+- Green in the art is keyed out: forbid green in the prompt; use another key colour only by changing the tools.
+- Gemini may redraw the grey references or the labels: harmless (only green boxes are cut), but it may also move boxes;
+  the cutter tolerates shifts up to a quarter of a box and falls back to the expected place (logged).
+- A part touching its box edge was probably cut off by the box: make the canvas bigger and redo that slot.
+- Gemini's line weight follows what it sees: references at another scale than the green box give wrong lines.
+- Half-resolution exports look soft when blown up on a sheet; that is expected. Cut at `density` 1 (the game's full
+  resolution) unless the part must match a half-resolution neighbour pixel for pixel.
+- The exported sprites and every sheet contain game art: `_previews` only, never committed, never published.

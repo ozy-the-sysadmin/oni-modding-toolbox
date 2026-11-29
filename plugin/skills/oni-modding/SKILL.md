@@ -31,6 +31,12 @@ saved data through `PrefabComponents`, DLC guards, a test, a docs row.
 Windows are drawn with the shared UI kit (`OniKit.Ui`, from the toolbox's `kit/`, compiled into the mod). An HTML mock-up comes
 first and is approved before code. Rules, palette and patterns: [reference/ui-guidelines.md](reference/ui-guidelines.md).
 
+## New art
+
+New sprites or animation parts come from Gemini's image model, drawn by the owner from a template sheet and a prompt we
+give him, then cut, previewed animated and approved before they go into a mod: [reference/art-with-gemini.md](reference/art-with-gemini.md)
+(tools in `<toolbox>\tools\art\`).
+
 ## A new mod
 
 Lay the repository out so it builds against the game with the toolbox's kit, deploys into a test run home and uses

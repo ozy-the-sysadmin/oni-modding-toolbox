@@ -46,6 +46,7 @@ Do not copy decompiled code into a mod or a document; it is Klei's. Patch it wit
 - [toolbox-versions.md](toolbox-versions.md) - which toolbox version a mod uses, fetching it, where the kit, harness and MCP server are, upgrading, releasing.
 - [new-mod.md](new-mod.md) - starting a mod repository with the toolbox (version, kit, harness, Workshop files).
 - [ui-guidelines.md](ui-guidelines.md) - rules for windows drawn with the kit's UI: process (mock-up first), fonts, colours, patterns.
+- [art-with-gemini.md](art-with-gemini.md) - new sprites and animation parts from an image model: game export, template sheet, prompts, cutting, animated preview, into a mod; how skin tones, gloves and faces are assembled.
 - [options-and-saves.md](options-and-saves.md) - options and saved data in a feature-based mod: off leaves no trace, data kept while off.
 - [translations.md](translations.md) - `LocString` tables, keys, the translators' template, pseudo-locale checks.
 

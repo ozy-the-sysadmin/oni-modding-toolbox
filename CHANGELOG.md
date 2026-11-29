@@ -3,6 +3,13 @@
 Each released version is a git tag `v<version>`; mods name the version they use (see
 `plugin/skills/oni-modding/reference/toolbox-versions.md`).
 
+## Unreleased
+
+- New art with Gemini's image model: `tools/art/` (`ArtExport.cs` harness test exporting a Duplicant's resolved parts,
+  anims and faces; `art.ps1` template sheets from a job file, cutting the returned image into parts with pivots, keying,
+  frame rendering; a generic animated `preview.html`) and the process in the `oni-modding` skill,
+  `reference/art-with-gemini.md` (including how skin tones, gloves and faces are assembled).
+
 ## 0.3.0 (2026-11-29)
 
 - MCP tools to drive a game without raw probe commands: `status`, `control` (pause, speed, overlay, dialogs), `camera`,

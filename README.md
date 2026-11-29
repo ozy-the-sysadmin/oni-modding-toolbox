@@ -15,6 +15,7 @@ the game) and the code our mods share. Private; for Oxygen Not Included modding 
 | `kit/` | Shared C# compiled into each mod (build against the game, core helpers, UI kit and style, PLib) |
 | `harness/` | The in-game test harness: probe mod, driver script (instances, memory guard), test kit |
 | `mcp/` | The `oniprobe` MCP server over the harness (C#, .NET 10) |
+| `tools/art/` | New art with an image model: game export (harness test), template sheets, cutting, animated preview |
 
 ## Requirements
 
