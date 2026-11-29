@@ -1,0 +1,62 @@
+---
+name: oni-testing
+description: Testing an Oxygen Not Included mod inside the real game - starting background game instances under Moono (several at once, within free memory), running C# tests in the game, screenshots, probe commands, the oniprobe MCP tools, writing a test. Use whenever a mod change needs checking in game.
+---
+
+# Testing in the game
+
+The harness lives in the mod repository's `toolbox/` submodule: the probe mod (`toolbox/harness/OniProbe`), the driver
+(`toolbox/harness/oniprobe.ps1`) and the test kit. Full reference: `toolbox/harness/README.md` in the mod repository
+(commands, HTTP API, writing tests, input simulation, known traps). Read its "Known traps" before writing a test.
+
+## Prefer the MCP tools
+
+When the repository registers the `oniprobe` MCP server (`.mcp.json`), use its tools; they always run in background
+mode, so they cannot touch the player's real profile:
+
+| Tool | What |
+|---|---|
+| `instances` | Every harness game on the machine (any repository), ports, memory; free memory and the limits |
+| `start` | Build, deploy into the instance's own run home, launch under Moono, load a test save (`save`, `mainMenu`, `size` such as `1280x800`, `withoutMod`, `noBuild`) |
+| `test` | Compile a test file (`tools/tests/<Name>.cs`) and run it in the game; passes when it ends `RESULT PASS n/n` |
+| `send` | One probe command (`status`, `help`, `camera?cell=`, `get?p=`, `ui/click?path=` ...) |
+| `log` | New mod / error / exception lines of the game log |
+| `screenshot` | The game's screen as an image (`maxWidth`, `crop`) |
+| `stop` | Quit the instance cleanly; reports leftovers and the player's-profile check |
+
+Without the MCP server, the same from PowerShell in the mod repository:
+`toolbox\harness\oniprobe.ps1 start|test|send|log|stop|list -Background -Instance a ...`.
+
+## Rules
+
+- **Instances.** Name them (`a`, `b`, ...): each has its own run home under `<repo>\.oniprobe\<instance>\` and port.
+  Several may run at once (one per agent or task). Always `stop` what you started; check `instances` first.
+- **Memory.** Each game takes 6-7 GB. A start is refused when free memory is under 10 GB or the cap (one per 12 GB of
+  RAM) is reached; do not override the guard to squeeze in another game, finish or stop one instead.
+- **Never the player's game.** A start is refused while the player's own game runs. A game started by another agent's
+  older harness shows as "not a harness instance": `-AllowOthers` starts beside it, leave it running.
+- **Batch.** Few launches, many checks per launch; a test takes steps in its argument (`"setup;run;check"`).
+- **What the harness cannot confirm**: looks with real fonts at the player's scale, real mouse and controller feel,
+  touch. List those for the player.
+
+## Writing a test
+
+One `.cs` file in `tools/tests/`, namespace `OniTests`, a `public static class` with
+`public static IEnumerator Run(string arg, StringBuilder output)` (or a one-frame `string Run(string arg)`):
+
+```csharp
+Report r = new Report("MyFeature", output);
+r.Equal(expected, actual, "what");   // failures print got and want
+r.Summary();                         // always last: RESULT PASS n/n or RESULT FAIL k/n
+```
+
+`Kit` (finding objects, frames, seconds, focus, selection, side screens, hover text) and `TestLab` (carving a lab,
+running game time, spawning, building) come from the toolbox; the mod adds its own helpers as `partial` classes in a
+file listed under `testKit` in `oniprobe.json` (e.g. reading the mod's features or setting its options). Restore what
+the test changes in `finally`. Never `Debug.LogError` (the game opens its crash screen).
+
+## Machine settings
+
+- `GameManaged`: the game's Managed folder (or the mod's `_refs\managed-<build>`), for building tests.
+- `ONIPROBE_TEST_SAVES`: this machine's test-save folder under `save_files\` when it differs from `oniprobe.json`.
+- `ONIPROBE_MIN_FREE_GB`, `ONIPROBE_MAX_INSTANCES`: the memory guard, for a machine with less or more RAM.

@@ -9,11 +9,12 @@ the game) and the code our mods share. Private; for Oxygen Not Included modding 
 |---|---|
 | `.claude-plugin/marketplace.json` | Makes this repository a Claude Code plugin marketplace with one plugin, `oni-modding` |
 | `plugin/skills/oni-modding/` | Game knowledge (`reference/`), conventions, adding a feature, UI rules, new mod, decompiling a new game build |
-| `plugin/skills/oni-testing/` | In-game tests under Moono, several game instances, the harness MCP server |
+| `plugin/skills/oni-testing/` | In-game tests under Moono, several game instances, the oniprobe MCP tools |
 | `plugin/skills/oni-publishing/` | Steam Workshop uploads (`scripts/publish.ps1`) |
 | `plugin/hooks/` | Guards: no `Debug.LogError` in mod code; deploying into the real game profile asks first |
-| `kit/` | Shared C# compiled into each mod (UI kit and style, small core helpers) |
-| `harness/` | The in-game test harness (probe mod, driver script, test kit) and its MCP server |
+| `kit/` | Shared C# compiled into each mod (build against the game, core helpers, UI kit and style, PLib) |
+| `harness/` | The in-game test harness: probe mod, driver script (instances, memory guard), test kit |
+| `mcp/` | The `oniprobe` MCP server over the harness (C#, .NET 10) |
 
 ## Using it in a mod repository
 
@@ -34,6 +35,16 @@ and enable the plugin for that repository only, in its `.claude/settings.json`:
 
 then, once per clone, in Claude Code: `/plugin install oni-modding@oni-modding-toolbox --scope project`. The plugin is
 cloned onto the machine with your own git credentials; nothing is uploaded anywhere.
+
+The MCP server runs from the submodule (an installed plugin carries only `plugin/`), registered in the mod
+repository's `.mcp.json`:
+
+```json
+{ "mcpServers": { "oniprobe": { "command": "toolbox\\mcp\\oniprobe-mcp.cmd" } } }
+```
+
+The harness reads the mod's `oniprobe.json` (see `harness/README.md`); the kit is imported from the mod's `.csproj`
+(see `kit/README.md`).
 
 ## Never in this repository
 
