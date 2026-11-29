@@ -1,0 +1,12 @@
+{
+  "name": "oni-modding-toolbox",
+  "description": "Skills, hooks and a game-driving MCP server for modding Oxygen Not Included.",
+  "owner": { "name": "ozy-the-sysadmin" },
+  "plugins": [
+    {
+      "name": "oni-modding",
+      "source": "./plugin",
+      "description": "Oxygen Not Included modding: game knowledge and conventions, in-game testing under Moono, Workshop publishing."
+    }
+  ]
+}

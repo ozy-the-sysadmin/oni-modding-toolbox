@@ -1,0 +1,6 @@
+bin/
+obj/
+*.user
+.vs/
+# The game's own files are never committed (assemblies, decompiled source)
+_refs/
