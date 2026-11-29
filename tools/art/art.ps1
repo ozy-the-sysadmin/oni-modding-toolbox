@@ -16,7 +16,7 @@
 #>
 param(
   [Parameter(Mandatory, Position = 0)][ValidateSet('template', 'cut', 'key', 'render', 'preview', 'latest', 'context', 'cut-context')][string]$Command,
-  [string]$Job, [string]$Layout, [string]$Context, [string]$Image, [string]$Out, [string]$Only,
+  [string]$Job, [string]$Layout, [string]$Context, [string]$Image, [string]$Out, [string[]]$Only,
   [string]$Data, [string]$Anim, [string]$Frames = '0', [double]$Scale = 1, [string]$Parts, [string]$Dir, [string]$Background,
   [int]$KeyLow = 25, [int]$KeyHigh = 100
 )
@@ -43,7 +43,7 @@ switch ($Command) {
     $name = (Split-Path $l -Leaf) -replace '\.layout\.json$', ''
     $o = if ($Out) { Full $Out } else { Join-Path (Split-Path $l) "parts" }
     Write-Output "cutting $Image by $name into $o"
-    [ArtTools]::Cut($l, (Full $Image), $o, $Only, $KeyLow, $KeyHigh)
+    [ArtTools]::Cut($l, (Full $Image), $o, ($Only -join ','), $KeyLow, $KeyHigh)
     Write-Output "check: $(Join-Path $o '_check.png')"
   }
   'key' {
@@ -92,7 +92,7 @@ switch ($Command) {
     if (-not $Image) { $Image = (& $PSCommandPath latest) }
     $o = if ($Out) { Full $Out } else { Join-Path (Split-Path $c) 'parts' }
     Write-Output "cutting $Image by $(Split-Path $c -Leaf) into $o"
-    [ArtTools]::CutContext($c, (Full $Image), $o, $Only, $KeyLow, $KeyHigh)
+    [ArtTools]::CutContext($c, (Full $Image), $o, ($Only -join ','), $KeyLow, $KeyHigh)
     Write-Output "check: $(Join-Path $o '_check.png')"
   }
   'latest' {
