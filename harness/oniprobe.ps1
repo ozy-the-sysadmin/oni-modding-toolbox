@@ -554,6 +554,8 @@ function Write-ProbeSettings([string]$file, [string]$stateDir) {
   $t = ''
   if ($stateDir) { $t += "state=$stateDir`n" }
   $t += "port=$Port`nlogTag=$logTag`nfeatureRegistry=$featReg`ntestSaves=$testSaves`n"
+  # Background: OniProbe's focus guard (hands the desktop focus back whenever the game takes it), off with -KeepOnTop.
+  $t += "focusGuard=$(if ($KeepOnTop) { 0 } else { 1 })`nminimise=$(if ($NoMinimize) { 0 } else { 1 })`n"
   if (-not (Test-Path -LiteralPath $file) -or [IO.File]::ReadAllText($file) -ne $t) { [IO.File]::WriteAllText($file, $t) }
 }
 function Report-BgEnd {
@@ -755,7 +757,7 @@ switch ($Action) {
           foreach ($p in Get-OurBgGames) { if ($p.MainWindowHandle -ne [IntPtr]::Zero) { if ($NoMinimize) { [OniProbeBgWin]::SendToBack($p.MainWindowHandle) | Out-Null } else { [OniProbeBgWin]::Minimize($p.MainWindowHandle) | Out-Null } } }
           Start-Sleep -Milliseconds 500
           $fp = [OniProbeBgWin]::ForegroundPid()
-          Write-Host ("window minimised; foreground now pid {0}{1}" -f $fp, $(if (Get-OurBgGames | Where-Object { $_.Id -eq $fp }) { ' (STILL THE GAME)' } else { '' }))
+          Write-Host ("window $(if ($NoMinimize) { 'sent to the back' } else { 'minimised' }); foreground now pid {0}{1}" -f $fp, $(if (Get-OurBgGames | Where-Object { $_.Id -eq $fp }) { ' (STILL THE GAME)' } else { '' }))
         }
         Write-Host ("{2} ready {0:F0} s after launch ({1:F0} s including build); foreground was the game's in {3} of {4} checks (pid in front before launch: {5}); windows sent to the back: {6}" -f `
             ((Get-Date) - $launch).TotalSeconds, ((Get-Date) - $t0).TotalSeconds, $(if ($MainMenu) { 'main menu' } else { 'colony' }), $fgGame, $fgN, $fgBefore, $backed.Count)
@@ -914,6 +916,7 @@ switch ($Action) {
   }
 
   'stop' {
+    if ($Background) { $fg = Send 'focusguard' 5; if ($fg) { Write-Host "desktop focus during the session: $fg (expect focus_grabs=0)" } }
     Stop-Game
     if ($Background) {
       $w = (Get-Date).AddSeconds(30); while (@(Get-OurBgGames).Count -and (Get-Date) -lt $w) { Start-Sleep 1 }

@@ -162,6 +162,22 @@ What `start -Background` does:
 6. Waits for `state=colony ready=True` on the instance's port, default 420 s, then closes the mod-mismatch dialog. If the
    game reset a Dev entry's `enabledForDlc`, it rewrites `mods.json` and relaunches (up to 3 launches).
 
+**Focus.** A background game never takes the desktop focus, so several can run while the owner works. Before the mods
+load, the launch above sees to it (WMI start without a foreground right, `--no-focus`, minimised, checked every 250 ms).
+From mod load to quit, OniProbe's focus guard (`FocusGuard.cs`) does, with three layers:
+1. at the source: Moono's window calls that activate (GLFW maximise, restore, show, focus, request attention) are
+   patched: maximise, focus and attention do nothing; restore and show become a show without activation (a minimised
+   window stays minimised);
+2. the game's windows get `WS_EX_NOACTIVATE`: Windows does not give them the focus when the user minimises or closes a
+   window, or clicks them;
+3. a thread checks the foreground every 40 ms; if a game window has it anyway, the window goes behind all others and the
+   focus goes back to the window the user had (another harness game never counts as that), else it is minimised.
+
+`status` shows `focus_guard=on focus_grabs=N window_calls_blocked=N`; `stop` prints them; expect `focus_grabs=0`.
+Measured: a focused text field, a resolution change, an unminimised 1280x800 window: no grab, with the guard on or off.
+`-KeepOnTop` (to watch the game) turns the guard off (`focusGuard=0` in `oniprobe-background.cfg`), and so does
+`send "focusguard?on=0"` at run time.
+
 OniProbe in background mode: at load it finds `oniprobe-background.cfg` in `Util.RootFolder()` (the run home's Klei
 folder; the script never writes that file into the owner's profile, so a normal launch never sees it), takes its port,
 state folder and the mod's settings from it, sets `Application.runInBackground`, switches
@@ -269,6 +285,7 @@ colony fail with `ERR ... no colony loaded`.
 | `ui/click?text=|name=|path=|x=&y=[&button=right]` | Clicks a UI element through EventSystem events (enter/down/up/click) without the mouse |
 | `run?dll=&type=&method=Run&arg=&timeout=120` | Runs a static method from a test DLL (what `oniprobe.ps1 test` uses) |
 | `get?p=`, `set?p=&v=`, `call?p=&a=1,2` | Reflection by dotted path from a type name, e.g. `get?p=SpeedControlScreen.Instance.IsPaused`, `get?p=MyMod.Core.FeatureRegistry.All[3].Active`, `call?p=GameClock.Instance.GetCycle`, `set?p=Klei.GenericGameSettings.instance.disableAutosave&v=true`. `[i]` indexes lists/dictionaries |
+| `focusguard[?on=0 or 1]` | Background: the focus guard's state and counts; turns it off or on |
 | `features` | The mod's features from `featureRegistry`: active, wanted, broken, conflict (`ERR no featureRegistry configured` without one) |
 | `log?n=40[&filter=]` | Recent interesting Player.log lines (mod warnings, errors, exceptions, asserts, OniProbe warnings) as seen in-process |
 

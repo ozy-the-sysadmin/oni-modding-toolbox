@@ -27,6 +27,8 @@ namespace OniProbe
         public static string FeatureRegistry = "";
         /// <summary>Folder name under save_files holding the test saves.</summary>
         public static string TestSaves = "OniProbeTest";
+        /// <summary>Background mode: <see cref="FocusGuard"/> on (focusGuard=0 turns it off) and allowed to minimise (minimise=0).</summary>
+        private static bool focusGuard = true, mayMinimise = true;
 
         /// <summary>
         /// Background mode (oniprobe.ps1 -Background): set when the game's user folder holds
@@ -72,6 +74,8 @@ namespace OniProbe
                     // focused. In memory only: GenericGameSettings is never saved here.
                     Application.runInBackground = true;
                     KeepFocusSleepOff();
+                    FocusGuard.Start(focusGuard, mayMinimise);
+                    FocusGuard.PatchWindowCalls(harmony);
                 }
                 // Outside the mod folder: a changed file in a Dev mod's folder can make the game reset its enabled state.
                 string autoload = Path.Combine(OutDir, "autoload.txt");
@@ -93,7 +97,7 @@ namespace OniProbe
                 go.AddComponent<Driver>();
                 Server.Start(port);
                 Debug.Log(Tag + "loaded; serving on http://127.0.0.1:" + port + "/  input patches: " + VirtualInput.PatchReport +
-                    (Background ? "  background mode, state in " + OutDir : ""));
+                    (Background ? "  background mode, state in " + OutDir + ", " + FocusGuard.Report : ""));
             }
             catch (Exception e)
             {
@@ -137,6 +141,14 @@ namespace OniProbe
                 else if (key == "testSaves" && value.Length > 0)
                 {
                     TestSaves = value;
+                }
+                else if (key == "focusGuard")
+                {
+                    focusGuard = value != "0";
+                }
+                else if (key == "minimise")
+                {
+                    mayMinimise = value != "0";
                 }
             }
         }

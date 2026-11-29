@@ -41,7 +41,8 @@ namespace OniProbe
  run?dll=&type=&method=Run&arg=&timeout=120   load a test DLL from bytes and run a static method (string or IEnumerator)
  get?p=Dotted.Path | set?p=&v= | call?p=Type.Instance.Method&a=1,2
  features                       features of the mod under test (featureRegistry in oniprobe.json): id, wanted, broken, conflict, active
- log?n=40[&filter=]             recent mod warnings / error / exception / assert lines seen in-process
+ focusguard[?on=0|1]            background: the guard that hands the desktop focus back if the game takes it; grabs so far
+ log?n=40[&filter=]          recent mod warnings / error / exception / assert lines seen in-process
  mark?text=                     write a marker line to Player.log";
 
         private void Update()
@@ -370,6 +371,8 @@ namespace OniProbe
                     return Reflect.Set(r.Get("p"), r.Get("v"));
                 case "call":
                     return Reflect.Call(r.Get("p"), r.Get("a", ""));
+                case "focusguard":
+                    return Probe.Background ? FocusGuard.Command(r.Get("on", "")) : "ERR background mode only";
                 case "features":
                     return Features();
                 case "log":
@@ -467,7 +470,12 @@ namespace OniProbe
             sb.Append(" frame=").Append(Time.frameCount).Append(" fps=").Append(Fps().ToString("F0", Inv))
               .Append(" focused=").Append(Application.isFocused).Append(" runInBackground=").Append(Application.runInBackground)
               .Append(" screen=").Append(Screen.width).Append('x').Append(Screen.height)
-              .Append(" background=").Append(Probe.Background).Append('\n');
+              .Append(" background=").Append(Probe.Background);
+            if (Probe.Background)
+            {
+                sb.Append(' ').Append(FocusGuard.Report);
+            }
+            sb.Append('\n');
             if (state == "colony")
             {
                 SpeedControlScreen sc = SpeedControlScreen.Instance;

@@ -60,7 +60,7 @@ The MCP server runs from the mod's toolbox version (an installed plugin carries 
 mod repository's `.mcp.json`:
 
 ```json
-{ "mcpServers": { "oniprobe": { "command": "${LOCALAPPDATA}\\oni-modding-toolbox\\v0.2.1\\mcp\\oniprobe-mcp.cmd" } } }
+{ "mcpServers": { "oniprobe": { "command": "${LOCALAPPDATA}\\oni-modding-toolbox\\v0.3.0\\mcp\\oniprobe-mcp.cmd" } } }
 ```
 
 The harness reads the mod's `oniprobe.json` (see `harness/README.md`); the kit is imported from the mod's `.csproj`

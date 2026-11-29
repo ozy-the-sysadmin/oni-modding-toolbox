@@ -12,11 +12,11 @@ namespace OniProbe.Mcp;
 [McpServerToolType]
 internal static class Tools
 {
-    private static readonly TimeSpan Quick = TimeSpan.FromSeconds(60);
+    internal static readonly TimeSpan Quick = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan Launch = TimeSpan.FromMinutes(9);
     private static readonly TimeSpan TestRun = TimeSpan.FromMinutes(10);
 
-    private static CallToolResult Text(Harness.Result result)
+    internal static CallToolResult Text(Harness.Result result)
     {
         return new CallToolResult
         {
@@ -25,7 +25,7 @@ internal static class Tools
         };
     }
 
-    private static List<string> Instance(string command, string? instance)
+    internal static List<string> Instance(string command, string? instance)
     {
         return [command, "-Background", "-Instance", string.IsNullOrWhiteSpace(instance) ? "a" : instance];
     }
@@ -38,7 +38,7 @@ internal static class Tools
         return Text(await Harness.RunAsync(Harness.Repo(repo), ["list"], Quick, cancel).ConfigureAwait(false));
     }
 
-    [McpServerTool(Name = "start"), Description("Builds the mod and the probe into the instance's own run home, launches the game in the background under Moono and loads a test save (or the main menu). Takes 30 s to a few minutes. Refused when the player's own game runs, when this instance already runs, or when free memory or the instance cap does not allow another game (each takes 6-7 GB).")]
+    [McpServerTool(Name = "start"), Description("Builds the mod and the probe into the instance's own run home, launches the game in the background under Moono and loads a test save (or the main menu). Takes 30 s to a few minutes. Refused when a game the harness did not start runs (unless allowOthers), when this instance already runs, or when free memory or the instance cap does not allow another game (each takes 6-7 GB).")]
     public static async Task<CallToolResult> Start(
         [Description("Instance name, e.g. a, b (default a). Use another name to run a second game beside the first.")] string? instance = null,
         [Description("Test save to load, a file name in the mod's test save folder (default: the configured default save).")] string? save = null,
@@ -46,6 +46,7 @@ internal static class Tools
         [Description("Skip the build and use what is already deployed in the run home.")] bool noBuild = false,
         [Description("Window size, e.g. 1280x800 (the Steam Deck); default the harness's own.")] string? size = null,
         [Description("Launch with the mod disabled (\"loads without the mod\" checks).")] bool withoutMod = false,
+        [Description("Start even though a game the harness did not start is running (the player's own, or another tool's). Only when the user said so: their game keeps running beside this one and both need memory.")] bool allowOthers = false,
         [Description("Mod repository (default: the current project).")] string? repo = null,
         CancellationToken cancel = default)
     {
@@ -66,12 +67,16 @@ internal static class Tools
         {
             args.Add("-WithoutMod");
         }
+        if (allowOthers)
+        {
+            args.Add("-AllowOthers");
+        }
         if (!string.IsNullOrWhiteSpace(size))
         {
             string[] wh = size.ToLowerInvariant().Split('x');
             if (wh.Length != 2 || !int.TryParse(wh[0], out int w) || !int.TryParse(wh[1], out int h))
             {
-                return new CallToolResult { IsError = true, Content = [new TextContentBlock { Text = "size must look like 1280x800" }] };
+                return Error("size must look like 1280x800");
             }
             args.AddRange(["-Width", w.ToString(System.Globalization.CultureInfo.InvariantCulture), "-Height", h.ToString(System.Globalization.CultureInfo.InvariantCulture), "-NoMinimize"]);
         }
@@ -142,6 +147,12 @@ internal static class Tools
         [Description("Mod repository (default: the current project).")] string? repo = null,
         CancellationToken cancel = default)
     {
+        return await Shot(Harness.Repo(repo), instance, maxWidth, crop, cancel).ConfigureAwait(false);
+    }
+
+    /// <summary>Screenshot of an instance as an image block plus the probe's reply (the mapping back to screen pixels).</summary>
+    internal static async Task<CallToolResult> Shot(string repoPath, string? instance, int maxWidth, string? crop, CancellationToken cancel)
+    {
         string path = Path.Combine(Path.GetTempPath(), "oniprobe-shot-" + Guid.NewGuid().ToString("N") + ".png");
         string command = "screenshot?path=" + path + "&maxw=" + maxWidth.ToString(System.Globalization.CultureInfo.InvariantCulture);
         if (!string.IsNullOrWhiteSpace(crop))
@@ -149,13 +160,13 @@ internal static class Tools
             string[] r = crop.Split(',');
             if (r.Length != 4)
             {
-                return new CallToolResult { IsError = true, Content = [new TextContentBlock { Text = "crop must be x,y,w,h" }] };
+                return Error("crop must be x,y,w,h");
             }
             command += "&x=" + r[0].Trim() + "&y=" + r[1].Trim() + "&w=" + r[2].Trim() + "&h=" + r[3].Trim();
         }
         List<string> args = Instance("send", instance);
         args.Insert(1, command);
-        Harness.Result result = await Harness.RunAsync(Harness.Repo(repo), args, Quick, cancel).ConfigureAwait(false);
+        Harness.Result result = await Harness.RunAsync(repoPath, args, Quick, cancel).ConfigureAwait(false);
         try
         {
             if (!result.Ok || !File.Exists(path))
@@ -172,5 +183,10 @@ internal static class Tools
         {
             File.Delete(path);
         }
+    }
+
+    internal static CallToolResult Error(string text)
+    {
+        return new CallToolResult { IsError = true, Content = [new TextContentBlock { Text = text }] };
     }
 }

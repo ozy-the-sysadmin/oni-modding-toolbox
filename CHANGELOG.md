@@ -3,6 +3,17 @@
 Each released version is a git tag `v<version>`; mods name the version they use (see
 `plugin/skills/oni-modding/reference/toolbox-versions.md`).
 
+## 0.3.0 (2026-11-29)
+
+- MCP tools to drive a game without raw probe commands: `status`, `control` (pause, speed, overlay, dialogs), `camera`,
+  `find`, `select`, `click`, `key`, `input`, `hover`, `ui_find`, `ui_click`, `inspect`, `features`; action tools return a
+  screenshot taken after the action on request. `start` takes `allowOthers`.
+- Background games never take the desktop focus for the whole session, not only while starting: OniProbe's focus guard
+  blocks Moono's activating window calls, marks the game's windows no-activate, and hands the focus back if anything
+  still takes it. `status` and `stop` report `focus_grabs`. `-KeepOnTop` or `focusguard?on=0` turns it off.
+
+Upgrading from 0.2.x: set `OniToolboxVersion` to 0.3.0 and the version in `.mcp.json`; fetch the tag.
+
 ## 0.2.1 (2026-11-29)
 
 - The harness's memory guard asks for 8 GB free before a start (was 10): a game measured 6.2-6.9 GB, so about 1.5 GB

@@ -19,12 +19,28 @@ mode, so they cannot touch the player's real profile:
 | Tool | What |
 |---|---|
 | `instances` | Every harness game on the machine (any repository), ports, memory; free memory and the limits |
-| `start` | Build, deploy into the instance's own run home, launch under Moono, load a test save (`save`, `mainMenu`, `size` such as `1280x800`, `withoutMod`, `noBuild`) |
+| `start` | Build, deploy into the instance's own run home, launch under Moono, load a test save (`save`, `mainMenu`, `size` such as `1280x800`, `withoutMod`, `noBuild`; `allowOthers` only when the user says so) |
+| `stop` | Quit the instance cleanly; reports leftovers, focus grabs and the player's-profile check |
 | `test` | Compile a test file (`tools/tests/<Name>.cs`) and run it in the game; passes when it ends `RESULT PASS n/n` |
-| `send` | One probe command (`status`, `help`, `camera?cell=`, `get?p=`, `ui/click?path=` ...) |
-| `log` | New mod / error / exception lines of the game log |
+| `status` | Main menu / loading / colony, paused, speed, cycle, world, overlay, camera, selection, dialogs, log counters |
 | `screenshot` | The game's screen as an image (`maxWidth`, `crop`) |
-| `stop` | Quit the instance cleanly; reports leftovers and the player's-profile check |
+| `control` | Pause, unpause, speed 1-3, overlay, list or close dialogs |
+| `camera` | Move to a cell or world point, zoom, switch world; no argument lists the worlds |
+| `find`, `select` | Objects of a prefab with cell and screen point; select one (details panel, side screens) or none |
+| `click`, `key`, `input` | In-world click (screen point, cell, world point; button; Shift/Ctrl/Alt), a key press, a raw input script (drags, holds) |
+| `hover` | The hover card text at a point or cell |
+| `ui_find`, `ui_click` | Interface elements by text or name (rect, path); click one by text, name, path or point |
+| `inspect` | Get, set or call any game or mod member by dotted path |
+| `features` | The mod's features: wanted, active, broken, conflicting |
+| `log` | New mod / error / exception lines of the game log |
+| `send` | Any other probe command (`help` lists them) |
+
+Action tools take `screenshot: true` to return the screen right after the action. Input never uses the real mouse or
+keyboard, so it works with the window minimised and several games at once. Screen coordinates are full-resolution game
+pixels, top-left origin (a `maxWidth: 0` screenshot's); the screenshot reply gives the scale back.
+
+Several instances can be driven at the same time (one per agent or task, calls in parallel). The games never take the
+desktop focus (harness README, "Focus"); `status` and `stop` report `focus_grabs`, expect 0.
 
 Without the MCP server, the same from PowerShell in the mod repository:
 `<toolbox>\harness\oniprobe.ps1 start|test|send|log|stop|list -Background -Instance a ...`.
