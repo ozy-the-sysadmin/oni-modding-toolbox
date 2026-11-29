@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.Text;
 using System.Threading;
 using Steamworks;
 
@@ -200,12 +201,33 @@ namespace OniWorkshopUpload
         private static void Store(string path, string name)
         {
             byte[] data = File.ReadAllBytes(path);
-            if (!SteamRemoteStorage.FileWrite(name, data, data.Length))
+            // Asynchronous write: the blocking FileWrite refused a file while Steam was still syncing an older copy.
+            RemoteStorageFileWriteAsyncComplete_t written = Await<RemoteStorageFileWriteAsyncComplete_t>(
+                SteamRemoteStorage.FileWriteAsync(name, data, (uint)data.Length), "write " + name);
+            if (written.m_eResult != EResult.k_EResultOK)
             {
-                throw new InvalidOperationException("could not write " + name + " to Steam remote storage (" + data.Length + " B; cloud for account " +
-                    SteamRemoteStorage.IsCloudEnabledForAccount() + ", for the game " + SteamRemoteStorage.IsCloudEnabledForApp() + ")");
+                SteamRemoteStorage.GetQuota(out ulong total, out ulong available);
+                throw new InvalidOperationException("could not write " + name + " to Steam remote storage: " + written.m_eResult + " (" + data.Length +
+                    " B; " + available + " of " + total + " B free)");
             }
-            RemoteStorageFileShareResult_t shared = Await<RemoteStorageFileShareResult_t>(SteamRemoteStorage.FileShare(name), "share " + name);
+            // Right after a write that replaces a file, Steam may still answer FileNotFound for a moment.
+            RemoteStorageFileShareResult_t shared = default;
+            for (int attempt = 0; attempt < 6; attempt++)
+            {
+                if (attempt > 0)
+                {
+                    for (int i = 0; i < 20; i++)
+                    {
+                        SteamAPI.RunCallbacks();
+                        Thread.Sleep(100);
+                    }
+                }
+                shared = Await<RemoteStorageFileShareResult_t>(SteamRemoteStorage.FileShare(name), "share " + name);
+                if (shared.m_eResult != EResult.k_EResultFileNotFound)
+                {
+                    break;
+                }
+            }
             if (shared.m_eResult != EResult.k_EResultOK)
             {
                 throw new InvalidOperationException("could not upload " + name + ": " + shared.m_eResult + " (Steam Cloud for the account " +
@@ -214,13 +236,37 @@ namespace OniWorkshopUpload
             Console.WriteLine("uploaded " + name + " (" + data.Length + " B)");
         }
 
+        /// <summary>Deletes this mod's files left in Steam remote storage by earlier uploads.</summary>
+        private static void Cleanup(string modId)
+        {
+            List<string> ours = new List<string>();
+            int count = SteamRemoteStorage.GetFileCount();
+            for (int i = 0; i < count; i++)
+            {
+                string file = SteamRemoteStorage.GetFileNameAndSize(i, out int _);
+                if (file.StartsWith(modId, StringComparison.OrdinalIgnoreCase) || file.StartsWith("mod_publish_", StringComparison.OrdinalIgnoreCase))
+                {
+                    ours.Add(file);
+                }
+            }
+            foreach (string file in ours)
+            {
+                SteamRemoteStorage.FileDelete(file);
+                Console.WriteLine("removed old upload file " + file);
+            }
+        }
+
         private static int Publish(Dictionary<string, string> o)
         {
             string folder = o["folder"];
             string modId = Path.GetFileName(Path.GetFullPath(folder).TrimEnd('\\', '/'));
             string zip = Path.Combine(Path.GetTempPath(), modId + "-workshop.zip");
             Zip(folder, zip);
-            string fileName = modId + ".zip", previewName = modId + "_preview.png";
+            // A fresh name per upload: replacing a file Steam is still syncing fails (FileNotFound on share). Earlier
+            // uploads' files (ours only) are deleted first; the published item keeps its own copy.
+            Cleanup(modId);
+            string stamp = DateTime.UtcNow.ToString("yyyyMMddHHmmss");
+            string fileName = modId + "_" + stamp + ".zip", previewName = modId + "_" + stamp + "_preview.png";
             Store(zip, fileName);
             Store(o["preview"], previewName);
             File.Delete(zip);
