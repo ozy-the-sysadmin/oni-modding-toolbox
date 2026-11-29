@@ -130,7 +130,9 @@ ratio Gemini keeps) and `<name>.context.json` (each panel's place, its elements,
     `erode` px, 3; minus whatever is in front of it, such as hair) that differ from our render without the removed
     symbols, after correcting the returned image's overall colour drift. Alpha grows with the difference
     (`diffLow`/`diffHigh`, 22/70) and the colour is unmixed from the skin underneath, so line art drawn on one skin
-    tone works on all of them. Each blob goes to the output whose anchor is nearest (eyes, mouth).
+    tone works on all of them. Each blob goes to the output whose anchor is nearest; with two
+    outputs (eyes, mouth) the blobs are split at the empty gap across the line between the two anchors, so an eye far
+    to the side or drawn low stays with the eyes.
   - `part` (on a cut or an output): the `job.js` part name it stands for in the check (default: its id).
 
 ### 2b. Empty-box template (stand-alone pieces only)
@@ -286,9 +288,10 @@ Then `art.ps1 cut -Layout ... -Image <new> -Only <id>[,<id>]`: only those slots 
 - Parts drawn alone in empty boxes do not look like one character once assembled: draw them in context (step 2).
 - A context cut takes whatever Gemini changed inside its area, wanted or not (a redrawn cheek, a smudge): look at
   `_check.png` and ask for a redo when the face picked up more than the face.
-- A `seed` must fall inside the new piece; a piece drawn without a closed outline leaks into its neighbour (the check
-  shows it). Hair in front of the face hides the part of the face drawn under it, as in game.
-
+- A `seed` must fall inside the new piece (the log says so when it falls on background: usually Gemini moved the
+  piece, for example redrew the arm shorter; take the variant from the other pose); a piece drawn without a closed
+  outline leaks into its neighbour (the check shows it). Hair in front of the face hides the part of the face drawn
+  under it, as in game.
 - Green in the art is keyed out: forbid green in the prompt; use another key colour only by changing the tools.
 - Gemini may redraw the grey references or the labels: harmless (only green boxes are cut), but it may also move boxes;
   the cutter tolerates shifts up to a quarter of a box and falls back to the expected place (logged).

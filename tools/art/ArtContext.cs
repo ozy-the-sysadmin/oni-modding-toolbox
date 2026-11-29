@@ -370,7 +370,7 @@ public static partial class ArtTools
     }
 
     // One cut output: an RGBA layer (premultiplied floats, panel px) and the element whose space it goes into.
-    sealed class Layer { public string Id, Part; public El Anchor; public float[] Rgba; public int Pose; }
+    sealed class Layer { public string Id, Part, Note; public El Anchor; public float[] Rgba; public int Pose; }
 
     // Cuts the returned image of a context sheet (layout: <name>.context.json) into parts: <out>\<id>.png, parts.json /
     // parts.js (merged, like "art.ps1 cut") and _check.png. Two kinds of cut (the job's "cuts"):
@@ -461,7 +461,14 @@ public static partial class ArtTools
         {
             Pose p = poses[l.Pose];
             Sprite s = ToPart(l, p, scale, density);
-            if (s == null) { log.AppendLine(l.Id + ": EMPTY (nothing new found there)"); continue; }
+            if (s == null)
+            {
+                // An earlier cut of this id would otherwise stay in parts\ and pass for this one.
+                parts.Remove(l.Id);
+                File.Delete(Path.Combine(outDir, l.Id + ".png"));
+                log.AppendLine(l.Id + ": EMPTY (nothing new found there; any earlier cut of it removed)" + (l.Note == null ? "" : "; " + l.Note));
+                continue;
+            }
             s.Image.Save(Path.Combine(outDir, l.Id + ".png"), ImageFormat.Png);
             parts[l.Id] = new object[] { R(s.X0), R(s.Y0), R(s.X1), R(s.Y1), 0, s.Image.Width, s.Image.Height };
             made[l.Id] = s;
@@ -507,15 +514,18 @@ public static partial class ArtTools
                 float fa = al / 255f;
                 rgba[i * 4] = r * fa; rgba[i * 4 + 1] = g * fa; rgba[i * 4 + 2] = b * fa; rgba[i * 4 + 3] = fa;
             }
-        if (seeded) SeedFill(rgba, w, h, p, sm, Nums(cut["seed"]), scale);
+        string note = null;
+        if (seeded && !SeedFill(rgba, w, h, p, sm, Nums(cut["seed"]), scale))
+            note = "the seed fell on background or a line, not inside a drawing: the new piece is not where the anchor is " +
+                "(the model moved it; see the check) or the seed needs moving";
         KeepMain(rgba, w, h);
-        return new Layer { Anchor = a, Rgba = rgba };
+        return new Layer { Anchor = a, Rgba = rgba, Note = note };
     }
 
     // Keeps only the drawing enclosed by its own outline around a seed point: the light pixels reachable from the seed
     // ([x, y, r] in the anchor's space) without crossing a dark line, plus the outline around them. Separates a hand
     // from the other hand drawn behind it in the same colours.
-    static void SeedFill(float[] rgba, int w, int h, Pose p, double[] sm, double[] seed, double scale)
+    static bool SeedFill(float[] rgba, int w, int h, Pose p, double[] sm, double[] seed, double scale)
     {
         int n = w * h;
         Func<int, double> lum = i => rgba[i * 4 + 3] <= 0 ? 0 : (0.3 * rgba[i * 4] + 0.59 * rgba[i * 4 + 1] + 0.11 * rgba[i * 4 + 2]) / rgba[i * 4 + 3];
@@ -531,6 +541,7 @@ public static partial class ArtTools
                 double dx = x + 0.5 - (c.X - p.Rect.X), dy = y + 0.5 - (c.Y - p.Rect.Y);
                 if (dx * dx + dy * dy <= rad * rad && open(i) && !inner[i]) { inner[i] = true; st.Push(i); }
             }
+        bool found = st.Count > 0;
         while (st.Count > 0)
         {
             int q = st.Pop(), qx = q % w, qy = q / w;
@@ -547,6 +558,7 @@ public static partial class ArtTools
         for (int i = 0; i < n; i++)
             if (!inner[i] && !(near[i] && (lum(i) < 150 || rgba[i * 4 + 3] < 0.9f)))
                 rgba[i * 4] = rgba[i * 4 + 1] = rgba[i * 4 + 2] = rgba[i * 4 + 3] = 0;
+        return found;
     }
 
     // Smallest colour distance between (r, g, b) and our render around (x, y) (tolerates a pixel of misregistration).
@@ -668,7 +680,10 @@ public static partial class ArtTools
         }
         List<int> sizes;
         int[] lab = Blobs(all, w, h, (int)Num(cut, "minArea", 8), out sizes);
-        // Each blob goes to the output whose anchor sprite's centre is nearest to the blob's centre.
+        // Each blob goes to the output whose anchor (the centre of what its game sprite draws) is nearest. With two
+        // outputs (eyes and mouth) only the height in the first anchor's own space counts (its y axis: the face's vertical,
+        // tilted with the head), and the blobs are split at the empty gap between the anchors nearest their middle: an
+        // eye far to the side, or drawn lower than the game's, stays with the other eye.
         List<Layer> outs = new List<Layer>();
         List<PointF> centres = new List<PointF>();
         foreach (object oo in List(cut, "outputs"))
@@ -677,26 +692,74 @@ public static partial class ArtTools
             El a = Find(p.Els, Obj(o["anchor"]));
             Sprite s = a.Key != null ? GetSprite(data, a.Key) : null;
             double[] sm = SheetM(p, a, scale);
-            PointF ctr = s != null ? Ap(sm, (s.X0 + s.X1) / 2, (s.Y0 + s.Y1) / 2) : Ap(sm, 0, 0);
+            PointF ctr = s != null ? Ap(sm, DrawnCentre(s).X, DrawnCentre(s).Y) : Ap(sm, 0, 0);
             centres.Add(new PointF(ctr.X - p.Rect.X, ctr.Y - p.Rect.Y));
             outs.Add(new Layer { Id = Str(o, "id", ""), Part = Str(o, "part", Str(o, "id", "")), Anchor = a, Rgba = new float[n * 4] });
         }
         double[] bx = new double[sizes.Count], by = new double[sizes.Count];
-        for (int i = 0; i < n; i++) if (lab[i] != 0) { bx[lab[i]] += i % w; by[lab[i]] += i / w; }
+        int[] cnt = new int[sizes.Count];
+        for (int i = 0; i < n; i++) if (lab[i] != 0) { bx[lab[i]] += i % w; by[lab[i]] += i / w; cnt[lab[i]]++; }
+        for (int b = 1; b < sizes.Count; b++) { sizes[b] = cnt[b]; if (cnt[b] > 0) { bx[b] /= cnt[b]; by[b] /= cnt[b]; } }
         int[] owner = new int[sizes.Count];
-        for (int b = 1; b < sizes.Count; b++)
+        if (centres.Count == 2)
         {
-            if (sizes[b] == 0) continue;
-            double cx = bx[b] / sizes[b], cy = by[b] / sizes[b], bestD = double.MaxValue;
-            for (int o = 0; o < centres.Count; o++)
+            double[] m0 = SheetM(p, outs[0].Anchor, scale);
+            double ul = Math.Sqrt(m0[1] * m0[1] + m0[4] * m0[4]), ux = m0[1] / ul, uy = m0[4] / ul;
+            double len = (centres[1].X - centres[0].X) * ux + (centres[1].Y - centres[0].Y) * uy;
+            // Each blob's extent along the line (0 at the first anchor), then the gaps between them.
+            double[] t0 = Enumerable.Repeat(double.MaxValue, sizes.Count).ToArray(), t1 = Enumerable.Repeat(double.MinValue, sizes.Count).ToArray();
+            for (int i = 0; i < n; i++)
+                if (lab[i] != 0)
+                {
+                    double t = (i % w - centres[0].X) * ux + (i / w - centres[0].Y) * uy;
+                    t0[lab[i]] = Math.Min(t0[lab[i]], t); t1[lab[i]] = Math.Max(t1[lab[i]], t);
+                }
+            List<int> order = Enumerable.Range(1, sizes.Count - 1).Where(b => t0[b] <= t1[b]).OrderBy(b => t0[b]).ToList();
+            double split = len / 2, bestGap = double.MaxValue, reach = double.MinValue;
+            foreach (int b in order)
             {
-                double dd = (cx - centres[o].X) * (cx - centres[o].X) + (cy - centres[o].Y) * (cy - centres[o].Y);
-                if (dd < bestD) { bestD = dd; owner[b] = o; }
+                if (reach > double.MinValue && t0[b] > reach)
+                {
+                    double mid = (reach + t0[b]) / 2;
+                    if (mid > 0 && mid < len && Math.Abs(mid - len / 2) < bestGap) { bestGap = Math.Abs(mid - len / 2); split = mid; }
+                }
+                reach = Math.Max(reach, t1[b]);
+            }
+            foreach (int b in order)
+            {
+                double t = (bx[b] - centres[0].X) * ux + (by[b] - centres[0].Y) * uy;
+                owner[b] = (t < split) == (len > 0) ? 0 : 1;
             }
         }
+        else
+            for (int b = 1; b < sizes.Count; b++)
+            {
+                if (sizes[b] == 0) continue;
+                double cx = bx[b], cy = by[b], bestD = double.MaxValue;
+                for (int o = 0; o < centres.Count; o++)
+                {
+                    double dd = (cx - centres[o].X) * (cx - centres[o].X) + (cy - centres[o].Y) * (cy - centres[o].Y);
+                    if (dd < bestD) { bestD = dd; owner[b] = o; }
+                }
+            }
         for (int i = 0; i < n; i++)
             if (lab[i] != 0) Array.Copy(all, i * 4, outs[owner[lab[i]]].Rgba, i * 4, 4);
         return outs;
+    }
+
+    // The alpha-weighted centre of a sprite's drawing, in its own space (its box is often mostly empty).
+    static PointF DrawnCentre(Sprite s)
+    {
+        byte[] px = Pixels(s.Image);
+        int w = s.Image.Width, h = s.Image.Height;
+        double sx = 0, sy = 0, sa = 0;
+        for (int i = 0; i < w * h; i++)
+        {
+            double a = px[i * 4 + 3];
+            sx += a * (i % w + 0.5); sy += a * (i / w + 0.5); sa += a;
+        }
+        if (sa == 0) return new PointF((float)((s.X0 + s.X1) / 2), (float)((s.Y0 + s.Y1) / 2));
+        return new PointF((float)(s.X0 + sx / sa * (s.X1 - s.X0) / w), (float)(s.Y0 + sy / sa * (s.Y1 - s.Y0) / h));
     }
 
     // Resamples a layer (panel px) into its anchor element's space at density px per anim unit (3x3 supersampling),
