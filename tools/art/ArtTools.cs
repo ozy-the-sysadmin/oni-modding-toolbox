@@ -273,6 +273,7 @@ public static class ArtTools
                     { "rect", new[] { r.X, r.Y, r.Width, r.Height } },
                     { "canvas", cv.Select(R).ToArray() }
                 });
+                if (slot.ContainsKey("partScale")) ((Dictionary<string, object>)slotsOut[slotsOut.Count - 1])["partScale"] = Num(slot, "partScale", 1);
             }
             g.ResetClip();
             g.DrawString(label, labFont, ri >= 0 ? Brushes.DimGray : Brushes.Black, r.X, r.Y - labelH + 2);
@@ -404,6 +405,9 @@ public static class ArtTools
             double kx = (cv[2] - cv[0]) / cell.Width, ky = (cv[3] - cv[1]) / cell.Height;
             cell.Inflate(-3, -3);
             cv = new[] { cv[0] + 3 * kx, cv[1] + 3 * ky, cv[2] - 3 * kx, cv[3] - 3 * ky };
+            // partScale: the drawing came back bigger or smaller than the game's parts; shrink it about the pivot.
+            double ps = Num(slot, "partScale", 1);
+            cv = cv.Select(v => v * ps).ToArray();
             // Key the cell at sheet resolution.
             byte[] cpx = new byte[cell.Width * cell.Height * 4];
             for (int y = 0; y < cell.Height; y++)

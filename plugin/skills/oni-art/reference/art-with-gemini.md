@@ -111,6 +111,9 @@ with its pivot known.
   and the cutter keys them out with the background.
 - `refs`: grey boxes before the green one ("these are the originals"); a slot may have none (the first slot of a group
   of frames carries the reference).
+- `partScale` (optional, default 1): the cut shrinks (or grows) the drawing about the pivot by this factor. Gemini tends
+  to draw new parts bigger than the references (it may redraw the grey reference bigger too): compare the cut part with
+  the game's (opaque area against the game frames, for example) and set it on the slots, then re-cut.
 
 `art.ps1 template -Job <file>` writes `<name>.png` (padded to a ratio Gemini keeps: 1:1, 4:3, 3:4, 3:2, 16:9, 5:4 ...)
 and `<name>.layout.json` (each green box's rectangle and canvas). Look at the sheet before handing it over: at most
@@ -162,8 +165,11 @@ found.
 A job's preview is `job.js` (`window.ART_JOB`) next to the export and `parts\`; `art.ps1 preview -Dir <job folder>`
 copies the generic `preview.html` there. `job.js` declares panels (anim pre/loop/pst, play rate, ground speed, a
 `transform(elements, ctx)` that may move elements, set `e.part` (a cut part), `e.key` (another exported sprite) or
-`e.hide`, and return overlays `{symbol, part, layer: "back"|"front"}` that follow a snap point) and controls (sliders or
-choices, also settable in the address: `preview.html#sheet&face=tired`). A missing part falls back to the game sprite,
+`e.hide`, `e.tint` (`[r, g, b]` multiplied into the colour, like `KBatchedAnimController.SetSymbolTint`), and return
+overlays `{symbol, part, layer: "back"|"front"}` that follow a snap point), controls (sliders or choices, also settable
+in the address: `preview.html#sheet&face=tired`; `facing=-1` faces left), `bar` (the built-in controls to show:
+`play`, `step`, `speed`, `face`, `zoom`, `newart`) and `extra` (`{height, draw(api)}`, a still strip under the panels,
+for example one part on every skin tone). A missing part falls back to the game sprite,
 so the preview works before the art exists; "New art" off shows the fallback. `#sheet` draws every loop frame of every
 panel for a quick look (also from a headless browser: `msedge --headless=new --screenshot=<png> --window-size=2000,800
 --virtual-time-budget=4000 --user-data-dir=<scratch> "file:///.../preview.html#sheet"`). The owner reviews the playing

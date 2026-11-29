@@ -7,7 +7,7 @@
 <!-- Animated preview of an art job (oni-modding skill, reference/art-with-gemini.md). Copied next to the job's job.js by
      "art.ps1 preview"; it reads job.js (window.ART_JOB), the game export <data>/data.js (window.ART_DATA, from
      ArtExport.cs) and the cut parts <parts>/parts.js (window.ART_PARTS, from "art.ps1 cut"). Local only: the sprites are
-     game art. Add #sheet to the address for a contact sheet of the loop frames. -->
+     game art. Add #sheet to the address for a contact sheet of the loop frames; facing=-1 faces left. -->
 <style>
   :root { --bg: #1e2230; --panel: #2a3446; --text: #e8e8e8; --dim: #9aa3b5; --blue: #3a5a8c; --blue-h: #4a6ea8; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, sans-serif; }
@@ -30,12 +30,13 @@
 <div class="bar" id="bar">
   <button id="play">Pause</button>
   <button id="step" title="One frame (while paused)">Step</button>
-  <label>Speed <input id="speed" type="range" min="10" max="150" value="100"><output id="speedV"></output></label>
-  <label>Facing <select id="face"><option value="1">Right</option><option value="-1">Left</option></select></label>
-  <label>Zoom <select id="zoom"><option>0.6</option><option>0.8</option><option selected>1</option><option>1.5</option><option>2</option></select></label>
-  <label><input id="newart" type="checkbox" checked> New art</label>
+  <label id="speedL">Speed <input id="speed" type="range" min="10" max="150" value="100"><output id="speedV"></output></label>
+  <label id="faceL">Facing <select id="face"><option value="1">Right</option><option value="-1">Left</option></select></label>
+  <label id="zoomL">Zoom <select id="zoom"><option>0.6</option><option>0.8</option><option selected>1</option><option>1.5</option><option>2</option></select></label>
+  <label id="newartL"><input id="newart" type="checkbox" checked> New art</label>
 </div>
-<div class="stage"><canvas id="c" width="960" height="440"></canvas><div class="labels" id="labels"></div></div>
+<div class="stage"><canvas id="c" width="960" height="440"></canvas><div class="labels" id="labels"></div>
+  <canvas id="x" width="10" height="10" style="display:none; margin-top:10px"></canvas></div>
 <p class="note" id="note"></p>
 <script>
 "use strict";
@@ -71,6 +72,10 @@ function load(src) {
   await Promise.all(Object.keys(D.sprites).map(k => image(J.data || "game", k)).concat(Object.keys(P).map(k => image(J.parts || "parts", k)))
     .map(i => i.complete ? 0 : new Promise(ok => { i.onload = ok; i.onerror = ok; })));
 
+  // J.bar: the built-in controls to show (default all): play, step, speed, face, zoom, newart.
+  if (J.bar) for (const id of ["play", "step", "speedL", "faceL", "zoomL", "newartL"])
+    if (!J.bar.includes(id.replace(/L$/, ""))) $(id).style.display = "none";
+
   // ---- job controls -----------------------------------------------------------------------------------------------
   const ctl = {};
   for (const c of J.controls || []) {
@@ -86,6 +91,7 @@ function load(src) {
   const q = new URLSearchParams(location.hash.slice(1));
   for (const c of J.controls || []) if (q.has(c.id)) $("j_" + c.id).value = q.get(c.id);
   if (q.has("newart")) $("newart").checked = q.get("newart") !== "0";
+  if (q.has("facing")) $("face").value = q.get("facing") === "-1" ? "-1" : "1";
   function params() {
     for (const c of J.controls || []) {
       const el = $("j_" + c.id);
@@ -98,7 +104,8 @@ function load(src) {
   // ---- playback ---------------------------------------------------------------------------------------------------
   const panels = J.panels;
   const PW = J.panelWidth || 320, H = J.height || 440, GROUND = H - 45;
-  const cv = $("c"), ctx = cv.getContext("2d");
+  const cv = $("c");
+  let ctx = cv.getContext("2d");
   cv.width = PW * panels.length; cv.height = H;
   $("labels").innerHTML = panels.map(p => `<div style="width:${PW}px">${p.label}</div>`).join("");
   // A panel plays a sequence: [{anim, frame, w (pose weight 0-1), phase (0-2pi over a loop), moving}].
@@ -114,13 +121,33 @@ function load(src) {
   panels.forEach(p => { p.seq = sequence(p); p.t = 0; p.ground = 0; });
   const elements = raw => raw.map(e => ({ s: e[0], f: e[1], m: [e[2], e[3], e[4], e[5], e[6], e[7]], a: e[8] }));
 
-  function drawSprite(sp, m, a) {
+  // A tinted copy of an image: colour multiplied by tint [r, g, b] (0-1), alpha kept, like
+  // KBatchedAnimController.SetSymbolTint. Cached per image and tint.
+  const tinted = new Map();
+  function tint(img, t) {
+    const k = img.src + "|" + t.map(v => v.toFixed(3)).join(",");
+    let c = tinted.get(k);
+    if (c) return c;
+    c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const g = c.getContext("2d");
+    g.drawImage(img, 0, 0);
+    g.globalCompositeOperation = "multiply";
+    g.fillStyle = `rgb(${t.map(v => Math.round(255 * Math.max(0, Math.min(1, v)))).join(",")})`;
+    g.fillRect(0, 0, c.width, c.height);
+    g.globalCompositeOperation = "destination-in";
+    g.drawImage(img, 0, 0);
+    if (tinted.size > 2000) tinted.clear();
+    tinted.set(k, c);
+    return c;
+  }
+  // An element may carry tint: [r, g, b] (0-1, multiplied into its colour).
+  function drawSprite(sp, m, a, t) {
     if (!sp || !sp.img.naturalWidth) return;
     ctx.save();
     ctx.globalAlpha = a == null ? 1 : a;
     ctx.transform(m[0], m[3], m[1], m[4], m[2], m[5]);
     const b = sp.b;
-    ctx.drawImage(sp.img, b[0], b[1], b[2] - b[0], b[3] - b[1]);
+    ctx.drawImage(t ? tint(sp.img, t) : sp.img, b[0], b[1], b[2] - b[0], b[3] - b[1]);
     ctx.restore();
   }
   // Overlays: {symbol, part, layer: "back" | "front"} drawn with that symbol's matrix (an effect following a snap point).
@@ -130,10 +157,10 @@ function load(src) {
     ctx.scale(sc * face, sc);
     const over = layer => (overlays || []).filter(o => o.layer === layer).forEach(o => {
       const t = el.find(e => e.s === o.symbol);
-      if (t) drawSprite(sprite({ part: o.part, key: o.key }), t.m, 1);
+      if (t) drawSprite(sprite({ part: o.part, key: o.key }), o.m || t.m, o.a == null ? 1 : o.a, o.tint);
     });
     over("back");
-    for (let i = el.length - 1; i >= 0; i--) if (!el[i].hide) drawSprite(sprite(el[i]), el[i].m, el[i].a);
+    for (let i = el.length - 1; i >= 0; i--) if (!el[i].hide) drawSprite(sprite(el[i]), el[i].m, el[i].a, el[i].tint);
     over("front");
     ctx.restore();
   }
@@ -149,6 +176,18 @@ function load(src) {
       const gx = x0 + ((x - off) % cell + cell) % cell;
       if (gx > x0 && gx < x0 + PW) { ctx.beginPath(); ctx.moveTo(gx, GROUND); ctx.lineTo(gx, H); ctx.stroke(); }
     }
+  }
+  // J.extra = {height, draw(api)}: a still strip under the panels (for example the same part on every skin tone);
+  // api = {ctx, width, height, params, sprite(e), draw(sprite, m, alpha, tint)}.
+  const xc = $("x"), xctx = xc.getContext("2d");
+  function extra(prm) {
+    if (!J.extra) return;
+    xc.style.display = "block"; xc.width = cv.width; xc.height = J.extra.height || 200;
+    xctx.fillStyle = "#2a3446"; xctx.fillRect(0, 0, xc.width, xc.height);
+    const main = ctx;
+    ctx = xctx;
+    try { J.extra.draw({ ctx: xctx, width: xc.width, height: xc.height, params: prm, sprite, draw: drawSprite }); }
+    finally { ctx = main; }
   }
   let playing = true, last = performance.now(), stepOnce = false;
   function tick(now) {
@@ -173,6 +212,7 @@ function load(src) {
       ctx.restore();
     });
     stepOnce = false;
+    extra(prm);
     requestAnimationFrame(tick);
   }
   $("play").onclick = () => { playing = !playing; $("play").textContent = playing ? "Pause" : "Play"; };
@@ -180,20 +220,21 @@ function load(src) {
 
   // ---- contact sheet (#sheet): each panel's loop frames in a row --------------------------------------------------
   function sheet() {
-    const prm = params(), n = Math.max(...panels.map(p => D.anims[p.loop].frames.length)), cw = 120, rh = 230;
+    const prm = params(), n = Math.max(...panels.map(p => D.anims[p.loop].frames.length)), cw = 120, rh = 230, face = +$("face").value;
     cv.width = n * cw; cv.height = panels.length * rh;
     ctx.fillStyle = "#2a3446"; ctx.fillRect(0, 0, cv.width, cv.height);
     panels.forEach((p, r) => {
       const loop = D.anims[p.loop].frames;
       loop.forEach((f, i) => {
         const fr = frameOf(p, { f, w: 1, ph: 2 * Math.PI * i / loop.length, li: i }, prm);
-        drawDupe(i * cw + cw / 2, r * rh + rh - 12, 0.6, 1, fr.el, fr.ov);
+        drawDupe(i * cw + cw / 2, r * rh + rh - 12, 0.6, face, fr.el, fr.ov);
       });
       ctx.fillStyle = "#9aa3b5"; ctx.fillText(p.label, 6, r * rh + 14);
     });
     $("labels").innerHTML = "";
+    extra(prm);
   }
-  if (location.hash.startsWith("#sheet")) { setTimeout(sheet, 400); for (const c of J.controls || []) $("j_" + c.id).oninput = () => setTimeout(sheet, 0); $("newart").onchange = sheet; }
+  if (location.hash.startsWith("#sheet")) { setTimeout(sheet, 400); for (const c of J.controls || []) $("j_" + c.id).oninput = () => setTimeout(sheet, 0); $("newart").onchange = sheet; $("face").onchange = sheet; }
   else requestAnimationFrame(tick);
 })();
 </script>
