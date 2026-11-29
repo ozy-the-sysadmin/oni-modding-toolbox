@@ -6,7 +6,7 @@ holds only the version number; the files are a read-only copy of the tag in a ca
 The mod's `Directory.Build.props` names it:
 
 ```xml
-<OniToolboxVersion>0.2.0</OniToolboxVersion>
+<OniToolboxVersion>0.2.1</OniToolboxVersion>
 <OniToolboxDir Condition="'$(OniToolboxDir)' == ''">$(LOCALAPPDATA)\oni-modding-toolbox\v$(OniToolboxVersion)</OniToolboxDir>
 ```
 

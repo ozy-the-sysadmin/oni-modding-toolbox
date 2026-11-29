@@ -158,7 +158,7 @@ function Get-Memory {
 }
 function Get-MemoryLimits($mem) {
   $min = $MinFreeGB
-  if ($min -lt 0) { $min = $(if ($env:ONIPROBE_MIN_FREE_GB) { [double]$env:ONIPROBE_MIN_FREE_GB } else { 10 }) }
+  if ($min -lt 0) { $min = $(if ($env:ONIPROBE_MIN_FREE_GB) { [double]$env:ONIPROBE_MIN_FREE_GB } else { 8 }) }
   $max = $MaxInstances
   if ($max -le 0) { $max = $(if ($env:ONIPROBE_MAX_INSTANCES) { [int]$env:ONIPROBE_MAX_INSTANCES } else { [math]::Max(1, [int][math]::Floor($mem.TotalGB / 12)) }) }
   [pscustomobject]@{ MinFreeGB = $min; MaxInstances = $max }

@@ -99,7 +99,7 @@ repository), the game processes that are not harness instances, and free and tot
 2. **exit 3** when a game that is not a harness instance runs: the owner playing (`OxygenNotIncluded`, or `OniMoono`
    without an `.oniprobe` run home) or another tool; `-AllowOthers` starts anyway. Other harness instances are allowed;
 3. **exit 4** (memory guard) when free physical memory (`Win32_OperatingSystem.FreePhysicalMemory`) is below
-   `-MinFreeGB` (default 10, or the `ONIPROBE_MIN_FREE_GB` environment variable), or when the running harness instances
+   `-MinFreeGB` (default 8: a game takes 6.2-6.9 GB, so about 1.5 GB stays free, or the `ONIPROBE_MIN_FREE_GB` environment variable), or when the running harness instances
    number `-MaxInstances` or more (default `max(1, floor(total GB / 12))`, or `ONIPROBE_MAX_INSTANCES`). The message
    gives free and total GB, the instances running (name, repository, RAM) and these overrides.
 

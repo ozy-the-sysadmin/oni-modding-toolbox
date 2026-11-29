@@ -33,7 +33,7 @@ Without the MCP server, the same from PowerShell in the mod repository:
 
 - **Instances.** Name them (`a`, `b`, ...): each has its own run home under `<repo>\.oniprobe\<instance>\` and port.
   Several may run at once (one per agent or task). Always `stop` what you started; check `instances` first.
-- **Memory.** Each game takes 6-7 GB. A start is refused when free memory is under 10 GB or the cap (one per 12 GB of
+- **Memory.** Each game takes 6-7 GB. A start is refused when free memory is under 8 GB or the cap (one per 12 GB of
   RAM) is reached; do not override the guard to squeeze in another game, finish or stop one instead.
 - **Never the player's game.** A start is refused while the player's own game runs. A game started by another agent's
   older harness shows as "not a harness instance": `-AllowOthers` starts beside it, leave it running.

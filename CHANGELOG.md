@@ -3,6 +3,11 @@
 Each released version is a git tag `v<version>`; mods name the version they use (see
 `plugin/skills/oni-modding/reference/toolbox-versions.md`).
 
+## 0.2.1 (2026-11-29)
+
+- The harness's memory guard asks for 8 GB free before a start (was 10): a game measured 6.2-6.9 GB, so about 1.5 GB
+  stays free, enough for a simple test; below that Windows pages. `-MinFreeGB` / `ONIPROBE_MIN_FREE_GB` still override.
+
 ## 0.2.0 (2026-11-29)
 
 - Works wherever the game is installed: `kit/OniGamePaths.props` finds the game's Managed folder through Moono's
