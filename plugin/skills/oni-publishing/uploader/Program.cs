@@ -95,7 +95,19 @@ namespace OniWorkshopUpload
             }
             try
             {
-                Console.WriteLine("Steam user " + SteamFriends.GetPersonaName() + " (" + SteamUser.GetSteamID() + ")");
+                // Remote storage answers NotLoggedOn until the client has finished connecting this app.
+                DateTime ready = DateTime.UtcNow.AddSeconds(15);
+                while (!SteamUser.BLoggedOn() && DateTime.UtcNow < ready)
+                {
+                    SteamAPI.RunCallbacks();
+                    Thread.Sleep(100);
+                }
+                for (int i = 0; i < 30; i++)
+                {
+                    SteamAPI.RunCallbacks();
+                    Thread.Sleep(100);
+                }
+                Console.WriteLine("Steam user " + SteamFriends.GetPersonaName() + " (" + SteamUser.GetSteamID() + "), connected " + SteamUser.BLoggedOn());
                 return action();
             }
             finally
@@ -181,14 +193,25 @@ namespace OniWorkshopUpload
             }
         }
 
-        /// <summary>Writes a local file into Steam remote storage under <paramref name="name"/>.</summary>
+        /// <summary>
+        /// Writes a local file into Steam remote storage under <paramref name="name"/> and shares it, which uploads it:
+        /// publishing refers to the uploaded file.
+        /// </summary>
         private static void Store(string path, string name)
         {
             byte[] data = File.ReadAllBytes(path);
             if (!SteamRemoteStorage.FileWrite(name, data, data.Length))
             {
-                throw new InvalidOperationException("could not write " + name + " to Steam remote storage (" + data.Length + " B)");
+                throw new InvalidOperationException("could not write " + name + " to Steam remote storage (" + data.Length + " B; cloud for account " +
+                    SteamRemoteStorage.IsCloudEnabledForAccount() + ", for the game " + SteamRemoteStorage.IsCloudEnabledForApp() + ")");
             }
+            RemoteStorageFileShareResult_t shared = Await<RemoteStorageFileShareResult_t>(SteamRemoteStorage.FileShare(name), "share " + name);
+            if (shared.m_eResult != EResult.k_EResultOK)
+            {
+                throw new InvalidOperationException("could not upload " + name + ": " + shared.m_eResult + " (Steam Cloud for the account " +
+                    SteamRemoteStorage.IsCloudEnabledForAccount() + ", for Oxygen Not Included " + SteamRemoteStorage.IsCloudEnabledForApp() + ")");
+            }
+            Console.WriteLine("uploaded " + name + " (" + data.Length + " B)");
         }
 
         private static int Publish(Dictionary<string, string> o)

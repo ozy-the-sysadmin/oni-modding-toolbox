@@ -148,10 +148,14 @@ if ($DryRun) {
     return
 }
 
-$out = @(& $exe @upArgs)
+# steam_api writes notes on stderr; Windows PowerShell would turn them into errors under 'Stop'.
+$ErrorActionPreference = 'Continue'
+$out = @(& $exe @upArgs 2>&1 | ForEach-Object { "$_" })
+$code = $LASTEXITCODE
+$ErrorActionPreference = 'Stop'
 $out | ForEach-Object { Write-Host $_ }
-if ($LASTEXITCODE -ne 0) {
-    throw "Upload failed (exit code $LASTEXITCODE). Nothing was recorded."
+if ($code -ne 0) {
+    throw "Upload failed (exit code $code). Nothing was recorded."
 }
 $itemId = ($out | Select-String -Pattern '^ITEM (\d+)$' | Select-Object -Last 1).Matches[0].Groups[1].Value
 if ($isNew) {
