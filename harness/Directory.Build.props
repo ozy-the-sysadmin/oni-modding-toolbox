@@ -14,7 +14,7 @@
     <!-- Game assemblies to compile against. Override with -p:GameManaged=<path> or a GameManaged environment variable.
          Otherwise the newest _refs\managed-* folder (a local, git-ignored reference copy of the game's Managed folder)
          of the mod repository running the build: -p:ModRepo=<repo> (oniprobe.ps1 passes it), else the folder two levels
-         up (the mod repository when this toolbox is its submodule), else the toolbox itself. Last, the game's Managed
+         up (a toolbox placed inside a mod repository), else the toolbox itself. Last, the game's Managed
          folder in the default Steam library. -->
     <OniRefsRoot Condition="'$(OniRefsRoot)' == '' and '$(ModRepo)' != '' and Exists('$(ModRepo)\_refs')">$(ModRepo)\_refs</OniRefsRoot>
     <OniRefsRoot Condition="'$(OniRefsRoot)' == '' and Exists('$(MSBuildThisFileDirectory)..\..\_refs')">$(MSBuildThisFileDirectory)..\..\_refs</OniRefsRoot>

@@ -18,11 +18,12 @@ the game) and the code our mods share. Private; for Oxygen Not Included modding 
 
 ## Using it in a mod repository
 
-Add the toolbox as a git submodule, so the shared code is pinned with the mod and builds anywhere:
+A mod uses one released version (a tag `v<version>`), named in its `Directory.Build.props`; each machine keeps a
+read-only copy of that tag in `%LOCALAPPDATA%\oni-modding-toolbox\v<version>`. The steps (fetching, where the kit,
+harness and MCP server are, upgrading, releasing a new version) are in
+`plugin/skills/oni-modding/reference/toolbox-versions.md`; what each version changed: `CHANGELOG.md`.
 
-    git submodule add https://github.com/ozy-the-sysadmin/oni-modding-toolbox toolbox
-
-and enable the plugin for that repository only, in its `.claude/settings.json`:
+Enable the plugin for the mod's repository only, in its `.claude/settings.json`:
 
 ```json
 {
@@ -36,11 +37,11 @@ and enable the plugin for that repository only, in its `.claude/settings.json`:
 then, once per clone, in Claude Code: `/plugin install oni-modding@oni-modding-toolbox --scope project`. The plugin is
 cloned onto the machine with your own git credentials; nothing is uploaded anywhere.
 
-The MCP server runs from the submodule (an installed plugin carries only `plugin/`), registered in the mod
-repository's `.mcp.json`:
+The MCP server runs from the mod's toolbox version (an installed plugin carries only `plugin/`), registered in the
+mod repository's `.mcp.json`:
 
 ```json
-{ "mcpServers": { "oniprobe": { "command": "toolbox\\mcp\\oniprobe-mcp.cmd" } } }
+{ "mcpServers": { "oniprobe": { "command": "${LOCALAPPDATA}\\oni-modding-toolbox\\v0.1.0\\mcp\\oniprobe-mcp.cmd" } } }
 ```
 
 The harness reads the mod's `oniprobe.json` (see `harness/README.md`); the kit is imported from the mod's `.csproj`

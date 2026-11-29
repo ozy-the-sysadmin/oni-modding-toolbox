@@ -7,6 +7,9 @@ description: Writing or changing an Oxygen Not Included mod (C#, Harmony, Klei's
 
 ## First, every time
 
+- **The toolbox version.** The mod's `Directory.Build.props` names the toolbox version it uses (`OniToolboxVersion`);
+  that version must be in `%LOCALAPPDATA%\oni-modding-toolbox\v<version>` before building or testing. Fetching it,
+  upgrading, changing the toolbox: [reference/toolbox-versions.md](reference/toolbox-versions.md).
 - **Verify, don't remember.** Every game type, member and behaviour you rely on is checked in the decompiled game
   (`_refs/game-src-<build>/` in the mod's repository, local and git-ignored). No decompile yet, or the game updated:
   [reference/decompiling.md](reference/decompiling.md).
@@ -25,13 +28,13 @@ saved data through `PrefabComponents`, DLC guards, a test, a docs row.
 
 ## UI
 
-Windows are drawn with the shared UI kit (`kit/OniKit/Ui` in this toolbox, compiled into the mod). An HTML mock-up comes
+Windows are drawn with the shared UI kit (`OniKit.Ui`, from the toolbox's `kit/`, compiled into the mod). An HTML mock-up comes
 first and is approved before code. Rules, palette and patterns: [reference/ui-guidelines.md](reference/ui-guidelines.md).
 
 ## A new mod
 
-Start from the toolbox template so the project builds against the game, deploys into a test run home and carries the
-shared kit, test harness and these conventions: [reference/new-mod.md](reference/new-mod.md).
+Lay the repository out so it builds against the game with the toolbox's kit, deploys into a test run home and uses
+the harness and these conventions: [reference/new-mod.md](reference/new-mod.md).
 
 ## Testing and publishing
 

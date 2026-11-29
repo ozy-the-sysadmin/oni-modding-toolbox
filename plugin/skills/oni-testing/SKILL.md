@@ -5,9 +5,11 @@ description: Testing an Oxygen Not Included mod inside the real game - starting 
 
 # Testing in the game
 
-The harness lives in the mod repository's `toolbox/` submodule: the probe mod (`toolbox/harness/OniProbe`), the driver
-(`toolbox/harness/oniprobe.ps1`) and the test kit. Full reference: `toolbox/harness/README.md` in the mod repository
-(commands, HTTP API, writing tests, input simulation, known traps). Read its "Known traps" before writing a test.
+The harness is part of the mod's toolbox version, `<toolbox>` = `%LOCALAPPDATA%\oni-modding-toolbox\v<version>`
+(fetch it first if missing: the `oni-modding` skill, `reference/toolbox-versions.md`): the probe mod
+(`<toolbox>\harness\OniProbe`), the driver (`<toolbox>\harness\oniprobe.ps1`) and the test kit. Full reference:
+`<toolbox>\harness\README.md` (commands, HTTP API, writing tests, input simulation, known traps). Read its "Known traps"
+before writing a test.
 
 ## Prefer the MCP tools
 
@@ -25,7 +27,7 @@ mode, so they cannot touch the player's real profile:
 | `stop` | Quit the instance cleanly; reports leftovers and the player's-profile check |
 
 Without the MCP server, the same from PowerShell in the mod repository:
-`toolbox\harness\oniprobe.ps1 start|test|send|log|stop|list -Background -Instance a ...`.
+`<toolbox>\harness\oniprobe.ps1 start|test|send|log|stop|list -Background -Instance a ...`.
 
 ## Rules
 

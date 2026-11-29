@@ -4,7 +4,7 @@
 
 .DESCRIPTION
   Works on the mod repository given by -Repo, else the git repository of the current folder (its superproject when the
-  current folder is inside this toolbox as a submodule), else the nearest folder above holding oniprobe.json. That file
+  current folder is inside a toolbox placed in it), else the nearest folder above holding oniprobe.json. That file
   names the mod (modId, title, project, testSaves, logTag, featureRegistry, defaultSaves, testKit; see README.md).
   Run homes, script state and build output live in <repo>\.oniprobe\ (git-ignored by a .gitignore written there).
 

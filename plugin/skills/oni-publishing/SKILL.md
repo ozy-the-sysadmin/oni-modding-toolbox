@@ -26,7 +26,7 @@ terminal**, not through a tool call. Give them the command:
 
 ```powershell
 cd <mod repository>
-& "<toolbox>\plugin\skills\oni-publishing\scripts\publish.ps1" -SteamUser <account>
+& "$env:LOCALAPPDATA\oni-modding-toolbox\v<version>\plugin\skills\oni-publishing\scripts\publish.ps1" -SteamUser <account>
 ```
 
 - First upload: creates the item **Private** (only the owner sees and subscribes; good for testing on another

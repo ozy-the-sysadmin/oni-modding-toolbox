@@ -1,6 +1,6 @@
 @echo off
 rem Starts the harness MCP server for Claude Code (stdio). Registered in a mod repository's .mcp.json:
-rem   { "mcpServers": { "oniprobe": { "command": "toolbox\\mcp\\oniprobe-mcp.cmd" } } }
+rem   { "mcpServers": { "oniprobe": { "command": "${LOCALAPPDATA}\\oni-modding-toolbox\\v<version>\\mcp\\oniprobe-mcp.cmd" } } }
 rem Builds the server first if needed, quietly: anything printed on stdout before the server starts would break the
 rem protocol, so build output goes to the log file instead.
 setlocal

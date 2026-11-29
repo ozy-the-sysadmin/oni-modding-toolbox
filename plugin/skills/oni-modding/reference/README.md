@@ -43,7 +43,8 @@ Do not copy decompiled code into a mod or a document; it is Klei's. Patch it wit
 ### Our conventions
 
 - [conventions.md](conventions.md) - the standard our mods follow (code, build, tests, UI, reviews), adding a feature, project rules, the done list.
-- [new-mod.md](new-mod.md) - starting a mod repository with the toolbox (submodule, kit, harness, Workshop files).
+- [toolbox-versions.md](toolbox-versions.md) - which toolbox version a mod uses, fetching it, where the kit, harness and MCP server are, upgrading, releasing.
+- [new-mod.md](new-mod.md) - starting a mod repository with the toolbox (version, kit, harness, Workshop files).
 - [ui-guidelines.md](ui-guidelines.md) - rules for windows drawn with the kit's UI: process (mock-up first), fonts, colours, patterns.
 - [options-and-saves.md](options-and-saves.md) - options and saved data in a feature-based mod: off leaves no trace, data kept while off.
 - [translations.md](translations.md) - `LocString` tables, keys, the translators' template, pseudo-locale checks.

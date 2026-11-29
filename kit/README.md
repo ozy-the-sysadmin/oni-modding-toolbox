@@ -16,8 +16,8 @@ game as a mod assembly). Types are `internal`, so several mods built with the ki
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
-  <Import Project="..\..\toolbox\kit\OniGame.props" />
-  <Import Project="..\..\toolbox\kit\OniKit.props" />
+  <Import Project="$(OniToolboxDir)\kit\OniGame.props" />
+  <Import Project="$(OniToolboxDir)\kit\OniKit.props" />
   <PropertyGroup>
     <AssemblyName>MyMod</AssemblyName>
   </PropertyGroup>
@@ -27,4 +27,5 @@ game as a mod assembly). Types are `internal`, so several mods built with the ki
 First thing in the mod's `OnLoad`: `OniKit.Log.Tag = "MyMod";`. Ship `kit/THIRD-PARTY-NOTICES` with the mod (PLib's
 MIT notice must travel with it).
 
-Change the kit here, check it builds (`check/`), then update the submodule in each mod and rebuild it.
+`$(OniToolboxDir)` is the mod's toolbox version (`plugin/skills/oni-modding/reference/toolbox-versions.md`). Change the
+kit here, check it builds (`check/`), release a new version, then upgrade the mods that want it.

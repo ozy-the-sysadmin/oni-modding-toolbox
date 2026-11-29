@@ -1,7 +1,10 @@
 {
   "name": "oni-modding",
+  "version": "0.1.0",
   "description": "Oxygen Not Included modding: game knowledge and conventions, in-game testing under Moono, Workshop publishing.",
-  "author": { "name": "ozy-the-sysadmin" },
+  "author": {
+    "name": "ozy-the-sysadmin"
+  },
   "repository": "https://github.com/ozy-the-sysadmin/oni-modding-toolbox",
   "license": "SEE LICENSE IN LICENSE"
 }

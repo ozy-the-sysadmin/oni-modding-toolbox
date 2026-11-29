@@ -22,7 +22,7 @@ Run everything from PowerShell 5.1, with a .NET SDK that builds `net48` projects
 Framework 4.8). Builds compile against `$(GameManaged)`: `-p:GameManaged=<path>` or a `GameManaged` environment
 variable; else the newest `_refs\managed-*` folder (a local, git-ignored copy of the game's `Managed` folder) of the mod
 repository (`oniprobe.ps1` passes it as `-p:ModRepo`; a plain build looks two folders up, where the mod repository is
-when the toolbox is its submodule, then in the toolbox itself); else the game in the default Steam library.
+when the toolbox sits inside it, then in the toolbox itself); else the game in the default Steam library.
 
 ## The mod's `oniprobe.json`
 
@@ -123,7 +123,8 @@ instance) to every command of the session:
 .\oniprobe.ps1 stop -Background                        # quit; leftover check; owner-profile diff; Player.log path
 ```
 
-(The script's path depends on where the toolbox sits, e.g. `toolbox\harness\oniprobe.ps1` from the mod repository's root.)
+(The script is `<toolbox>\harness\oniprobe.ps1`, `<toolbox>` being the mod's toolbox version folder,
+`%LOCALAPPDATA%\oni-modding-toolbox\v<version>`; run it from the mod repository's root.)
 
 What `start -Background` does:
 1. The checks above (exit 3 or 4, nothing touched).

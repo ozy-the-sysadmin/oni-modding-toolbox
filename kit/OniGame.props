@@ -3,7 +3,7 @@
     Builds a mod against Oxygen Not Included: .NET Framework 4.8, the game's assemblies (never copied into the output),
     their private members made visible with Krafs.Publicizer, a deterministic DLL that carries no path of the building
     machine. Import it from the mod's .csproj before anything else:
-      <Import Project="..\..\toolbox\kit\OniGame.props" />
+      <Import Project="$(OniToolboxDir)\kit\OniGame.props" />
 
     The game's Managed folder: -p:GameManaged=<path> or a GameManaged environment variable; else the default Steam
     library. A mod repository keeps a local reference copy of it in _refs\managed-<build> (git-ignored) and points

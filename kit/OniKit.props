@@ -5,8 +5,9 @@
     mod folder would be loaded by the game as a mod assembly. Types are internal or per assembly, so several mods using
     the kit do not clash.
 
-    Import it from the mod's .csproj (the toolbox as a git submodule at the repository root):
-      <Import Project="..\..\toolbox\kit\OniKit.props" />
+    Import it from the mod's .csproj ($(OniToolboxDir): the mod's toolbox version, see
+    plugin/skills/oni-modding/reference/toolbox-versions.md):
+      <Import Project="$(OniToolboxDir)\kit\OniKit.props" />
     The mod sets its log tag first thing in OnLoad: OniKit.Log.Tag = "MyMod";
     The mod keeps its own Krafs.Publicizer setup; the DoNotPublicize entries below are the ones PLib needs.
   -->
