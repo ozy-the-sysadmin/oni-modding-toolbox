@@ -152,7 +152,7 @@ function load(src) {
   }
   let playing = true, last = performance.now(), stepOnce = false;
   function tick(now) {
-    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now;
     const prm = params(), face = +$("face").value, zoom = +$("zoom").value, speed = $("speed").value / 100;
     $("speedV").textContent = $("speed").value + " %";
     const sc = 0.95 * zoom, cell = 200 * sc;
