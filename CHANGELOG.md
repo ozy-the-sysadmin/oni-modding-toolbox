@@ -3,6 +3,16 @@
 Each released version is a git tag `v<version>`; mods name the version they use (see
 `plugin/skills/oni-modding/reference/toolbox-versions.md`).
 
+## 0.5.0 (2026-11-30)
+
+- Workshop uploads are one zip published through Steam's single-file API, as Klei's uploader makes them
+  (`plugin/skills/oni-publishing/uploader/`), instead of a SteamCMD folder upload. A folder item loads in the game, but
+  the Mod Updater mod reports it out of date for good and cannot force-update it ("No file found to download").
+  `publish.ps1` needs Steam running and signed in, asks no password, takes no `-SteamUser`; `-NewItem` publishes a new
+  item (a folder item cannot become a single file).
+
+Upgrading: a mod whose item was uploaded with 0.1.0-0.4.0 publishes a new item once (`-NewItem`) and retires the old one.
+
 ## 0.4.0 (2026-11-30)
 
 - New art with Gemini's image model: `tools/art/` (`ArtExport.cs` harness test exporting a Duplicant's resolved parts,

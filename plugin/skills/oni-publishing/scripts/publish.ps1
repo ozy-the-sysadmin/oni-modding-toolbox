@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Builds an Oxygen Not Included mod from its committed tree and uploads it to the Steam Workshop with SteamCMD.
+    Builds an Oxygen Not Included mod from its committed tree and uploads it to the Steam Workshop as Klei's uploader does.
 
 .DESCRIPTION
     Works on the mod repository given by -Repo (default: the git repository of the current folder). The mod's own
@@ -11,34 +11,38 @@
     the same item and keep its visibility, title and description unless -Visibility or -UpdateDescription is given
     (changes made on the Workshop page are kept).
 
-    Run it in a terminal you type into: SteamCMD asks for the Steam password and Steam Guard confirmation itself and
-    caches the login under %LOCALAPPDATA%\oni-modding-toolbox\steamcmd for later runs. Nothing about the account is
-    written to any repository.
+    The upload is one zip of the mod's files, published through Steam's single-file Workshop API by the uploader in
+    ..\uploader (built against the game's Steamworks.NET): the format of every item made with Klei's uploader. The game
+    reads a zip or a folder, but tools such as the Mod Updater mod (half a million players) only handle the zip: a
+    SteamCMD folder upload shows "out of date" there and cannot be force-updated. Steam must be running and signed in as
+    the item's owner; no password is asked. Nothing about the account is written to any repository.
+
+    An item first uploaded as a folder (SteamCMD) cannot become a single file: publish a new item with -NewItem.
 
     Packaging reuses the mod's own deploy step (dotnet build -p:Deploy=true -p:OniUserDir=<staging>), so the upload holds
     exactly the files a local install gets.
 
 .EXAMPLE
-    publish.ps1 -SteamUser myaccount                         # first upload: creates the item, Private
-    publish.ps1 -SteamUser myaccount                         # update: new build, change note from the last commit
-    publish.ps1 -SteamUser myaccount -Visibility Unlisted    # testers with the link can subscribe
-    publish.ps1 -SteamUser myaccount -UpdateDescription      # push description.bbcode and the title again
-    publish.ps1 -DryRun                                      # build and write the upload file, upload nothing
+    publish.ps1                          # first upload: creates the item, Private
+    publish.ps1                          # update: new build, change note from the last commit
+    publish.ps1 -Visibility Unlisted     # testers with the link can subscribe
+    publish.ps1 -UpdateDescription       # push description.bbcode and the title again
+    publish.ps1 -NewItem                 # a new item even though item-id.txt names one
+    publish.ps1 -DryRun                  # build and zip, upload nothing
 #>
 param(
-    [string]$SteamUser,
     [ValidateSet('Private', 'FriendsOnly', 'Unlisted', 'Public')]
     [string]$Visibility,
     [switch]$UpdateDescription,
     [string]$ChangeNote,
     [switch]$DryRun,
+    [switch]$NewItem,
     [string]$Repo,
     [string]$Project,
     [string]$GameManaged = $env:GameManaged
 )
 
 $ErrorActionPreference = 'Stop'
-$AppId = '457140'
 if (-not $Repo) {
     $Repo = (git rev-parse --show-toplevel).Trim()
 }
@@ -58,14 +62,9 @@ $modName = [IO.Path]::GetFileNameWithoutExtension($Project)
 $cache = Join-Path $env:LOCALAPPDATA 'oni-modding-toolbox'
 $work = Join-Path $cache "workshop\$modName"
 $content = Join-Path $work "home\mods\Dev\$modName"
-$vdf = Join-Path $work 'item.vdf'
 $idFile = Join-Path $here 'item-id.txt'
-$steamCmdDir = Join-Path $cache 'steamcmd'
-$steamCmd = Join-Path $steamCmdDir 'steamcmd.exe'
-
-if (-not $DryRun -and -not $SteamUser) {
-    throw 'Give -SteamUser <account name> (or -DryRun to only build and write the upload file).'
-}
+$uploader = Join-Path $PSScriptRoot '..\uploader\OniWorkshopUpload.csproj'
+$exe = Join-Path $PSScriptRoot '..\uploader\bin\Release\OniWorkshopUpload.exe'
 
 # The upload must match a commit: a change note names it and the build is reproducible from it.
 $dirty = git -C $repo status --porcelain --untracked-files=no
@@ -100,7 +99,7 @@ if ($dllText -match 'Users\\') {
 }
 
 $itemId = '0'
-if (Test-Path $idFile) {
+if ((Test-Path $idFile) -and -not $NewItem) {
     $itemId = (Get-Content $idFile -Raw).Trim()
 }
 $isNew = $itemId -eq '0'
@@ -111,69 +110,52 @@ if (-not $ChangeNote) {
     $ChangeNote = $commit
 }
 
-function Format-VdfValue([string]$text) {
-    # SteamCMD reads this file without escape sequences: a backslash is literal and \" would end the value, so a
-    # double quote inside a value becomes a typographic one.
-    $quoted = [regex]::Replace($text, '"([^"]*)"', ([char]0x201C + '$1' + [char]0x201D)).Replace('"', [string][char]0x201D)
-    return '"' + $quoted + '"'
+$upArgs = @('publish', '--folder', $content, '--preview', (Join-Path $here 'preview.png'), '--note', $ChangeNote)
+if (-not $isNew) {
+    $upArgs += @('--id', $itemId)
 }
-
-$visibilityCode = @{ Public = '0'; FriendsOnly = '1'; Private = '2'; Unlisted = '3' }
-$lines = @(
-    '"workshopitem"',
-    '{',
-    "`t""appid""`t`t""$AppId""",
-    "`t""publishedfileid""`t`t""$itemId""",
-    "`t""contentfolder""`t`t" + (Format-VdfValue $content),
-    "`t""previewfile""`t`t" + (Format-VdfValue (Join-Path $here 'preview.png')),
-    "`t""changenote""`t`t" + (Format-VdfValue $ChangeNote)
-)
 if ($isNew -or $UpdateDescription) {
     $title = (Select-String -Path (Join-Path (Split-Path $Project) 'mod.yaml') -Pattern '^title:\s*"?([^"]+)"?\s*$').Matches[0].Groups[1].Value
-    $description = [IO.File]::ReadAllText((Join-Path $here 'description.bbcode'), [Text.Encoding]::UTF8)
-    if ($description.Length -gt 8000) {
-        throw "description.bbcode has $($description.Length) characters; the Workshop allows 8000."
+    $descriptionFile = Join-Path $here 'description.bbcode'
+    $length = [IO.File]::ReadAllText($descriptionFile, [Text.Encoding]::UTF8).Length
+    if ($length -gt 8000) {
+        throw "description.bbcode has $length characters; the Workshop allows 8000."
     }
-    $lines += "`t""title""`t`t" + (Format-VdfValue $title)
-    $lines += "`t""description""`t`t" + (Format-VdfValue $description)
+    $upArgs += @('--title', $title, '--description-file', $descriptionFile)
 }
 if ($Visibility) {
-    $lines += "`t""visibility""`t`t""$($visibilityCode[$Visibility])"""
+    $upArgs += @('--visibility', $Visibility)
 }
-$lines += '}'
-[IO.File]::WriteAllText($vdf, ($lines -join "`r`n") + "`r`n", (New-Object Text.UTF8Encoding $false))
 
-Write-Host "Package: $content"
-Write-Host "Upload file: $vdf"
+# Against the installed game (kit\OniGamePaths.props), never a reference copy: it needs the game's steam_api64.dll.
+$savedManaged = $env:GameManaged
+$env:GameManaged = $null
+try {
+    dotnet build $uploader -c Release -nologo -v q | Out-Null
+} finally {
+    $env:GameManaged = $savedManaged
+}
+if ($LASTEXITCODE -ne 0) {
+    throw "Building the uploader failed: dotnet build $uploader"
+}
+
+Write-Host "Package: $content (uploaded as one zip, as Klei's uploader does)"
 Write-Host ("Item: " + $(if ($isNew) { 'new' } else { $itemId }) + "; visibility: " + $(if ($Visibility) { $Visibility } else { 'unchanged' }) + "; change note: $ChangeNote")
 if ($DryRun) {
-    Write-Host 'Dry run: nothing uploaded.'
+    $zip = Join-Path $work "$modName.zip"
+    & $exe zip $content $zip
+    Write-Host "Dry run: nothing uploaded; the zip players would get: $zip"
     return
 }
 
-if (-not (Test-Path $steamCmd)) {
-    Write-Host "Getting SteamCMD (Valve) into $steamCmdDir ..."
-    New-Item -ItemType Directory -Force $steamCmdDir | Out-Null
-    $zip = Join-Path $steamCmdDir 'steamcmd.zip'
-    Invoke-WebRequest -UseBasicParsing -Uri 'https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip' -OutFile $zip
-    Expand-Archive -Path $zip -DestinationPath $steamCmdDir -Force
-    Remove-Item $zip
-}
-
-& $steamCmd +login $SteamUser +workshop_build_item $vdf +quit
+$out = @(& $exe @upArgs)
+$out | ForEach-Object { Write-Host $_ }
 if ($LASTEXITCODE -ne 0) {
-    throw "SteamCMD failed (exit code $LASTEXITCODE). Nothing was recorded."
+    throw "Upload failed (exit code $LASTEXITCODE). Nothing was recorded."
 }
-
+$itemId = ($out | Select-String -Pattern '^ITEM (\d+)$' | Select-Object -Last 1).Matches[0].Groups[1].Value
 if ($isNew) {
-    # SteamCMD writes the new item's id back into the upload file.
-    $match = Select-String -Path $vdf -Pattern '"publishedfileid"\s+"(\d+)"'
-    $newId = if ($match) { $match.Matches[0].Groups[1].Value } else { '0' }
-    if ($newId -eq '0') {
-        throw "Uploaded, but the new item id was not found in the upload file: copy it from the Workshop page into $idFile."
-    }
-    Set-Content -Path $idFile -Value $newId -Encoding ascii
-    $itemId = $newId
+    Set-Content -Path $idFile -Value $itemId -Encoding ascii
     Write-Host "New item created; commit $idFile."
 }
 Write-Host "https://steamcommunity.com/sharedfiles/filedetails/?id=$itemId"
