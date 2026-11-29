@@ -1,0 +1,3 @@
+title: "ONI Probe"
+description: "Developer-only in-game test harness for Oxygen Not Included mods: loopback HTTP control server. Never ship."
+staticID: OniProbe

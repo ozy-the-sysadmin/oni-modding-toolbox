@@ -1,0 +1,79 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Builds ONE test file (+ TestKit.cs, TestLab.cs and the mod's own test kit files) into a uniquely named DLL for
+       OniProbe's run command. Driven by oniprobe.ps1 test:
+         dotnet build TestBuild.csproj -p:TestFile=<abs path> -p:TestAsm=<unique name> -p:ModName=<staticID>
+           -p:ModDll=<deployed mod dll> -p:OniProbeDll=<deployed OniProbe.dll> -p:TestOut=<bin dir>
+           -p:BaseIntermediateOutputPath=<obj dir> [-p:TestKitFiles=<a.cs%3Bb.cs>]
+       Game assemblies, the mod and OniProbe are publicized, so tests can use private and internal members. -->
+  <PropertyGroup>
+    <AssemblyName>$(TestAsm)</AssemblyName>
+    <AssemblyName Condition="'$(TestAsm)' == ''">OniTest</AssemblyName>
+    <RootNamespace>OniTests</RootNamespace>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <OutputPath Condition="'$(TestOut)' != ''">$(TestOut)</OutputPath>
+    <!-- Must stay on: Publicizer's [assembly: IgnoresAccessChecksTo(...)] attributes are written by the AssemblyInfo
+         step. Mono ignores member access, CoreCLR (Moono) refuses private/internal access without them. -->
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <!-- CS0618: tests may drive the game through members it marks obsolete but still uses. CS0162: tests switch steps
+         off with constant flags, leaving unreachable code. -->
+    <NoWarn>$(NoWarn);CS0618;CS0162</NoWarn>
+    <ModDll Condition="'$(ModDll)' == '' and '$(ModName)' != ''">$(OniUserDir)\mods\Dev\$(ModName)\$(ModName).dll</ModDll>
+    <OniProbeDll Condition="'$(OniProbeDll)' == ''">$(OniUserDir)\mods\Dev\OniProbe\OniProbe.dll</OniProbeDll>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(TestFile)" Condition="'$(TestFile)' != ''" />
+    <Compile Include="$(MSBuildThisFileDirectory)TestKit.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)TestLab.cs" />
+    <!-- The mod's own additions to Kit and TestLab (partial classes), from oniprobe.json's testKit. -->
+    <Compile Include="$(TestKitFiles)" Condition="'$(TestKitFiles)' != ''" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="Krafs.Publicizer" Version="2.3.2" PrivateAssets="all" />
+    <Publicize Include="Assembly-CSharp;Assembly-CSharp-firstpass;OniProbe" />
+    <DoNotPublicize Include="Assembly-CSharp-firstpass:KButton.onClick" />
+    <DoNotPublicize Include="Assembly-CSharp-firstpass:KToggle.onValueChanged" />
+    <DoNotPublicize Include="Assembly-CSharp-firstpass:KSlider.onDrag" />
+    <DoNotPublicize Include="Assembly-CSharp:Components+Cmps`1.OnAdd" />
+    <DoNotPublicize Include="Assembly-CSharp:Components+Cmps`1.OnRemove" />
+    <DoNotPublicize Include="Assembly-CSharp:DiscoveredResources.OnDiscover" />
+    <!-- Publicizer's own internal attribute, compiled into each publicized mod: publicized, it clashes with the test's
+         copy (CS0436). -->
+    <DoNotPublicize Include="OniProbe:System.Runtime.CompilerServices.IgnoresAccessChecksToAttribute" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(ModName)' != ''">
+    <Publicize Include="$(ModName)" />
+    <DoNotPublicize Include="$(ModName):System.Runtime.CompilerServices.IgnoresAccessChecksToAttribute" />
+    <Reference Include="$(ModName)" HintPath="$(ModDll)" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(ExtraNames)' != ''">
+    <ExtraName Include="$(ExtraNames)" />
+    <Publicize Include="@(ExtraName)" />
+    <DoNotPublicize Include="@(ExtraName->'%(Identity):System.Runtime.CompilerServices.IgnoresAccessChecksToAttribute')" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="OniProbe" HintPath="$(OniProbeDll)" Private="false" />
+    <!-- Other mods deployed for the session (oniprobe.ps1 start -ExtraMods): their DLL paths and assembly names. -->
+    <Reference Include="$(ExtraRefs)" Private="false" Condition="'$(ExtraRefs)' != ''" />
+    <Reference Include="Assembly-CSharp" HintPath="$(GameManaged)\Assembly-CSharp.dll" Private="false" />
+    <Reference Include="Assembly-CSharp-firstpass" HintPath="$(GameManaged)\Assembly-CSharp-firstpass.dll" Private="false" />
+    <Reference Include="0Harmony" HintPath="$(GameManaged)\0Harmony.dll" Private="false" />
+    <Reference Include="Newtonsoft.Json" HintPath="$(GameManaged)\Newtonsoft.Json.dll" Private="false" />
+    <Reference Include="UnityEngine" HintPath="$(GameManaged)\UnityEngine.dll" Private="false" />
+    <Reference Include="UnityEngine.CoreModule" HintPath="$(GameManaged)\UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="UnityEngine.ImageConversionModule" HintPath="$(GameManaged)\UnityEngine.ImageConversionModule.dll" Private="false" />
+    <Reference Include="UnityEngine.InputLegacyModule" HintPath="$(GameManaged)\UnityEngine.InputLegacyModule.dll" Private="false" />
+    <Reference Include="UnityEngine.PhysicsModule" HintPath="$(GameManaged)\UnityEngine.PhysicsModule.dll" Private="false" />
+    <Reference Include="UnityEngine.UIModule" HintPath="$(GameManaged)\UnityEngine.UIModule.dll" Private="false" />
+    <Reference Include="UnityEngine.UI" HintPath="$(GameManaged)\UnityEngine.UI.dll" Private="false" />
+    <Reference Include="UnityEngine.TextRenderingModule" HintPath="$(GameManaged)\UnityEngine.TextRenderingModule.dll" Private="false" />
+    <Reference Include="Unity.TextMeshPro" HintPath="$(GameManaged)\Unity.TextMeshPro.dll" Private="false" />
+    <Reference Include="FMODUnity" HintPath="$(GameManaged)\FMODUnity.dll" Private="false" />
+  </ItemGroup>
+</Project>

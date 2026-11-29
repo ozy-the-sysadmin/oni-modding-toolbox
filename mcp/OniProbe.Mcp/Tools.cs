@@ -1,0 +1,176 @@
+using System.ComponentModel;
+using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
+
+namespace OniProbe.Mcp;
+
+/// <summary>
+/// The tools Claude Code sees. Every call runs the game in background mode only (Moono, an isolated run home inside the
+/// mod repository): nothing here can touch the player's real profile. Instances are named ("a", "b", ...) so several
+/// can run at once; the harness refuses a start when free memory or the instance cap does not allow it.
+/// </summary>
+[McpServerToolType]
+internal static class Tools
+{
+    private static readonly TimeSpan Quick = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan Launch = TimeSpan.FromMinutes(9);
+    private static readonly TimeSpan TestRun = TimeSpan.FromMinutes(10);
+
+    private static CallToolResult Text(Harness.Result result)
+    {
+        return new CallToolResult
+        {
+            IsError = !result.Ok,
+            Content = [new TextContentBlock { Text = result.Output.Length > 0 ? result.Output : "(no output)" }],
+        };
+    }
+
+    private static List<string> Instance(string command, string? instance)
+    {
+        return [command, "-Background", "-Instance", string.IsNullOrWhiteSpace(instance) ? "a" : instance];
+    }
+
+    [McpServerTool(Name = "instances"), Description("Lists the game instances the test harness runs on this machine (any mod repository): instance, repository, port, process, memory. Also shows free and total memory.")]
+    public static async Task<CallToolResult> Instances(
+        [Description("Mod repository (default: the current project).")] string? repo = null,
+        CancellationToken cancel = default)
+    {
+        return Text(await Harness.RunAsync(Harness.Repo(repo), ["list"], Quick, cancel).ConfigureAwait(false));
+    }
+
+    [McpServerTool(Name = "start"), Description("Builds the mod and the probe into the instance's own run home, launches the game in the background under Moono and loads a test save (or the main menu). Takes 30 s to a few minutes. Refused when the player's own game runs, when this instance already runs, or when free memory or the instance cap does not allow another game (each takes 6-7 GB).")]
+    public static async Task<CallToolResult> Start(
+        [Description("Instance name, e.g. a, b (default a). Use another name to run a second game beside the first.")] string? instance = null,
+        [Description("Test save to load, a file name in the mod's test save folder (default: the configured default save).")] string? save = null,
+        [Description("Open the main menu instead of loading a save (world generation, Mods screen).")] bool mainMenu = false,
+        [Description("Skip the build and use what is already deployed in the run home.")] bool noBuild = false,
+        [Description("Window size, e.g. 1280x800 (the Steam Deck); default the harness's own.")] string? size = null,
+        [Description("Launch with the mod disabled (\"loads without the mod\" checks).")] bool withoutMod = false,
+        [Description("Mod repository (default: the current project).")] string? repo = null,
+        CancellationToken cancel = default)
+    {
+        List<string> args = Instance("start", instance);
+        if (!string.IsNullOrWhiteSpace(save))
+        {
+            args.AddRange(["-Save", save]);
+        }
+        if (mainMenu)
+        {
+            args.Add("-MainMenu");
+        }
+        if (noBuild)
+        {
+            args.Add("-NoBuild");
+        }
+        if (withoutMod)
+        {
+            args.Add("-WithoutMod");
+        }
+        if (!string.IsNullOrWhiteSpace(size))
+        {
+            string[] wh = size.ToLowerInvariant().Split('x');
+            if (wh.Length != 2 || !int.TryParse(wh[0], out int w) || !int.TryParse(wh[1], out int h))
+            {
+                return new CallToolResult { IsError = true, Content = [new TextContentBlock { Text = "size must look like 1280x800" }] };
+            }
+            args.AddRange(["-Width", w.ToString(System.Globalization.CultureInfo.InvariantCulture), "-Height", h.ToString(System.Globalization.CultureInfo.InvariantCulture), "-NoMinimize"]);
+        }
+        return Text(await Harness.RunAsync(Harness.Repo(repo), args, Launch, cancel).ConfigureAwait(false));
+    }
+
+    [McpServerTool(Name = "stop"), Description("Quits an instance's game cleanly and reports leftovers and the player's-profile check. Always stop what you started.")]
+    public static async Task<CallToolResult> Stop(
+        [Description("Instance name (default a).")] string? instance = null,
+        [Description("Mod repository (default: the current project).")] string? repo = null,
+        CancellationToken cancel = default)
+    {
+        return Text(await Harness.RunAsync(Harness.Repo(repo), Instance("stop", instance), Launch, cancel).ConfigureAwait(false));
+    }
+
+    [McpServerTool(Name = "send"), Description("Sends one command to an instance's probe over HTTP and returns the reply, e.g. status, help, camera?cell=123, select?x=&y=, get?p=SpeedControlScreen.Instance.IsPaused, ui/click?path=. 'help' lists them all.")]
+    public static async Task<CallToolResult> Send(
+        [Description("The probe command with its query string.")] string command,
+        [Description("Instance name (default a).")] string? instance = null,
+        [Description("Mod repository (default: the current project).")] string? repo = null,
+        CancellationToken cancel = default)
+    {
+        List<string> args = Instance("send", instance);
+        args.Insert(1, command);
+        return Text(await Harness.RunAsync(Harness.Repo(repo), args, Quick, cancel).ConfigureAwait(false));
+    }
+
+    [McpServerTool(Name = "test"), Description("Compiles a C# test file of the mod (tools/tests/*.cs) and runs it inside an instance's game. Returns the test's report; a passing test ends with 'RESULT PASS n/n'.")]
+    public static async Task<CallToolResult> Test(
+        [Description("Test file, relative to the mod repository, e.g. tools/tests/MyFeatureTest.cs.")] string file,
+        [Description("Argument passed to the test's Run method (its steps), optional.")] string? arg = null,
+        [Description("Entry point Namespace.Type.Method when it is not the file's Run (optional).")] string? method = null,
+        [Description("Instance name (default a).")] string? instance = null,
+        [Description("Mod repository (default: the current project).")] string? repo = null,
+        CancellationToken cancel = default)
+    {
+        string repoPath = Harness.Repo(repo);
+        List<string> args = Instance("test", instance);
+        args.Insert(1, Path.GetFullPath(Path.Combine(repoPath, file)));
+        if (!string.IsNullOrWhiteSpace(method) || !string.IsNullOrWhiteSpace(arg))
+        {
+            string entry = !string.IsNullOrWhiteSpace(method) ? method : "OniTests." + Path.GetFileNameWithoutExtension(file) + ".Run";
+            args.Insert(2, entry);
+            if (!string.IsNullOrWhiteSpace(arg))
+            {
+                args.Insert(3, arg);
+            }
+        }
+        Harness.Result result = await Harness.RunAsync(repoPath, args, TestRun, cancel).ConfigureAwait(false);
+        bool passed = result.Ok && result.Output.Contains("RESULT PASS", StringComparison.Ordinal);
+        return new CallToolResult { IsError = !passed, Content = [new TextContentBlock { Text = result.Output }] };
+    }
+
+    [McpServerTool(Name = "log"), Description("New mod, probe, error, exception and assert lines from an instance's game log since the last call.")]
+    public static async Task<CallToolResult> Log(
+        [Description("Instance name (default a).")] string? instance = null,
+        [Description("Mod repository (default: the current project).")] string? repo = null,
+        CancellationToken cancel = default)
+    {
+        return Text(await Harness.RunAsync(Harness.Repo(repo), Instance("log", instance), Quick, cancel).ConfigureAwait(false));
+    }
+
+    [McpServerTool(Name = "screenshot"), Description("Takes a screenshot of an instance's game (all UI included) and returns it as an image. Optional crop in screen pixels.")]
+    public static async Task<CallToolResult> Screenshot(
+        [Description("Instance name (default a).")] string? instance = null,
+        [Description("Width the image is scaled down to (default 1280; 0 = full size).")] int maxWidth = 1280,
+        [Description("Crop rectangle x,y,w,h in screen pixels (optional).")] string? crop = null,
+        [Description("Mod repository (default: the current project).")] string? repo = null,
+        CancellationToken cancel = default)
+    {
+        string path = Path.Combine(Path.GetTempPath(), "oniprobe-shot-" + Guid.NewGuid().ToString("N") + ".png");
+        string command = "screenshot?path=" + path + "&maxw=" + maxWidth.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (!string.IsNullOrWhiteSpace(crop))
+        {
+            string[] r = crop.Split(',');
+            if (r.Length != 4)
+            {
+                return new CallToolResult { IsError = true, Content = [new TextContentBlock { Text = "crop must be x,y,w,h" }] };
+            }
+            command += "&x=" + r[0].Trim() + "&y=" + r[1].Trim() + "&w=" + r[2].Trim() + "&h=" + r[3].Trim();
+        }
+        List<string> args = Instance("send", instance);
+        args.Insert(1, command);
+        Harness.Result result = await Harness.RunAsync(Harness.Repo(repo), args, Quick, cancel).ConfigureAwait(false);
+        try
+        {
+            if (!result.Ok || !File.Exists(path))
+            {
+                return Text(result with { ExitCode = result.Ok ? 1 : result.ExitCode });
+            }
+            byte[] png = await File.ReadAllBytesAsync(path, cancel).ConfigureAwait(false);
+            return new CallToolResult
+            {
+                Content = [ImageContentBlock.FromBytes(png, "image/png"), new TextContentBlock { Text = result.Output }],
+            };
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+}

@@ -1,0 +1,28 @@
+<Project>
+  <!-- Shared settings for the harness projects (OniProbe, tests\TestBuild.csproj). -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Optimize>true</Optimize>
+    <!-- No PDB and no debug directory, deterministic output, and source paths mapped to a neutral root: a DLL carries no
+         path of the machine that built it (CallerFilePath, exception stack traces). -->
+    <DebugType>none</DebugType>
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildThisFileDirectory)=/_/</PathMap>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+
+    <!-- Game assemblies to compile against. Override with -p:GameManaged=<path> or a GameManaged environment variable.
+         Otherwise the newest _refs\managed-* folder (a local, git-ignored reference copy of the game's Managed folder)
+         of the mod repository running the build: -p:ModRepo=<repo> (oniprobe.ps1 passes it), else the folder two levels
+         up (the mod repository when this toolbox is its submodule), else the toolbox itself. Last, the game's Managed
+         folder in the default Steam library. -->
+    <OniRefsRoot Condition="'$(OniRefsRoot)' == '' and '$(ModRepo)' != '' and Exists('$(ModRepo)\_refs')">$(ModRepo)\_refs</OniRefsRoot>
+    <OniRefsRoot Condition="'$(OniRefsRoot)' == '' and Exists('$(MSBuildThisFileDirectory)..\..\_refs')">$(MSBuildThisFileDirectory)..\..\_refs</OniRefsRoot>
+    <OniRefsRoot Condition="'$(OniRefsRoot)' == '' and Exists('$(MSBuildThisFileDirectory)..\_refs')">$(MSBuildThisFileDirectory)..\_refs</OniRefsRoot>
+    <_OniManagedDirs Condition="'$(GameManaged)' == '' and '$(OniRefsRoot)' != ''">$([System.IO.Directory]::GetDirectories('$(OniRefsRoot)', 'managed-*'))</_OniManagedDirs>
+    <!-- The last one: build numbers have the same width, so the last in name order is the newest. -->
+    <GameManaged Condition="'$(GameManaged)' == '' and '$(_OniManagedDirs)' != ''">$(_OniManagedDirs.Substring($([MSBuild]::Add($(_OniManagedDirs.LastIndexOf(';')), 1))))</GameManaged>
+    <GameManaged Condition="'$(GameManaged)' == ''">$(MSBuildProgramFiles32)\Steam\steamapps\common\OxygenNotIncluded\OxygenNotIncluded_Data\Managed</GameManaged>
+    <OniUserDir Condition="'$(OniUserDir)' == ''">$(USERPROFILE)\Documents\Klei\OxygenNotIncluded</OniUserDir>
+  </PropertyGroup>
+</Project>
