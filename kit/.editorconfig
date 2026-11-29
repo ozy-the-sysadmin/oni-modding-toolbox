@@ -1,0 +1,34 @@
+# Analyzer rules for the mod (AnalysisLevel latest-recommended in the csproj). Each rule turned off says why.
+
+[*.cs]
+# Public and internal instance fields are how Unity and the game declare components ([Serialize], [MyCmpGet],
+# [SerializeField]) and plain data; the game's own types are written that way.
+dotnet_diagnostic.CA1051.severity = none
+# Culture: the game runs its threads on the invariant culture (Util.ApplyInvariantCultureToThread), and the mod's own
+# thread sets it too, so formatting and parsing without a culture argument are invariant already.
+dotnet_diagnostic.CA1304.severity = none
+dotnet_diagnostic.CA1305.severity = none
+# Names shown to the player are sorted with the culture on purpose (alphabetical, accents included).
+dotnet_diagnostic.CA1309.severity = none
+# The standard requires catching every exception at a patch or callback boundary, logged once.
+dotnet_diagnostic.CA1031.severity = none
+# Unity calls message methods (Update, OnApplicationFocus) by name on the instance; making them static breaks them.
+dotnet_diagnostic.CA1822.severity = none
+# Harmony transpilers must return IEnumerable<CodeInstruction>, PLib builders return IUIComponent; a concrete type
+# for an unmeasured gain would cost clarity.
+dotnet_diagnostic.CA1859.severity = none
+# Names that clash only in other .NET languages (Step, Error, Single, Children/children): the mod has no API that
+# another assembly, let alone another language, consumes.
+dotnet_diagnostic.CA1708.severity = none
+dotnet_diagnostic.CA1716.severity = none
+dotnet_diagnostic.CA1720.severity = none
+
+# PLib (MIT) is kept as upstream wrote it.
+[ThirdParty/**/*.cs]
+generated_code = true
+dotnet_analyzer_diagnostic.severity = none
+
+# The kit's API fields (callbacks such as UiSlider.Changed, menu item settings) are assigned by the mods that use
+# them; a mod that does not use one would otherwise get "never assigned" for code it did not write.
+[OniKit/**/*.cs]
+dotnet_diagnostic.CS0649.severity = none

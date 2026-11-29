@@ -1,0 +1,24 @@
+<Project>
+  <!--
+    Compiles the shared kit into the importing mod: OniKit (core helpers, namespace OniKit), OniKit.Ui (the UI kit) and
+    PLib (Peter Han, MIT; namespace PeterHan.PLib). Everything is compiled into the mod's own DLL: a second DLL in a
+    mod folder would be loaded by the game as a mod assembly. Types are internal or per assembly, so several mods using
+    the kit do not clash.
+
+    Import it from the mod's .csproj (the toolbox as a git submodule at the repository root):
+      <Import Project="..\..\toolbox\kit\OniKit.props" />
+    The mod sets its log tag first thing in OnLoad: OniKit.Log.Tag = "MyMod";
+    The mod keeps its own Krafs.Publicizer setup; the DoNotPublicize entries below are the ones PLib needs.
+  -->
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)OniKit\**\*.cs" Link="OniKit\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="$(MSBuildThisFileDirectory)ThirdParty\PLib\**\*.cs" Link="ThirdParty\PLib\%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)ThirdParty\PLib\Core\translations\*.po"
+                      LogicalName="PeterHan.PLib.Core.PLibStrings.%(Filename)%(Extension)" />
+    <!-- PLib's UI overrides these protected virtuals as protected. -->
+    <DoNotPublicize Include="Assembly-CSharp-firstpass:KMonoBehaviour.OnPrefabInit" />
+    <DoNotPublicize Include="Assembly-CSharp-firstpass:KScreen.OnDeactivate" />
+    <DoNotPublicize Include="Assembly-CSharp-firstpass:KScreen.OnCleanUp" />
+    <DoNotPublicize Include="Assembly-CSharp-firstpass:KScreen.OnSpawn" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compiles the kit alone (OniGame.props + OniKit.props), to check a change to it builds with 0 warnings before a mod
+       picks it up: dotnet build kit\check\OniKit.Check.csproj -c Release -p:GameManaged=<game Managed folder> -->
+  <Import Project="..\OniGame.props" />
+  <Import Project="..\OniKit.props" />
+  <PropertyGroup>
+    <AssemblyName>OniKit.Check</AssemblyName>
+    <PathMap>$(MSBuildThisFileDirectory)..\..\=/_/</PathMap>
+  </PropertyGroup>
+</Project>

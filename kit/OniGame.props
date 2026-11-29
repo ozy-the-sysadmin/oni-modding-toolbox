@@ -1,0 +1,61 @@
+<Project>
+  <!--
+    Builds a mod against Oxygen Not Included: .NET Framework 4.8, the game's assemblies (never copied into the output),
+    their private members made visible with Krafs.Publicizer, a deterministic DLL that carries no path of the building
+    machine. Import it from the mod's .csproj before anything else:
+      <Import Project="..\..\toolbox\kit\OniGame.props" />
+
+    The game's Managed folder: -p:GameManaged=<path> or a GameManaged environment variable; else the default Steam
+    library. A mod repository keeps a local reference copy of it in _refs\managed-<build> (git-ignored) and points
+    GameManaged at it from its own Directory.Build.props, so builds never read the live install.
+    OniUserDir (the game's user folder, for -p:Deploy=true) defaults to Documents\Klei\OxygenNotIncluded.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <Optimize>true</Optimize>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <DebugType>none</DebugType>
+    <Deterministic>true</Deterministic>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GameManaged Condition="'$(GameManaged)' == ''">$(MSBuildProgramFiles32)\Steam\steamapps\common\OxygenNotIncluded\OxygenNotIncluded_Data\Managed</GameManaged>
+    <OniUserDir Condition="'$(OniUserDir)' == ''">$(USERPROFILE)\Documents\Klei\OxygenNotIncluded</OniUserDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="Krafs.Publicizer" Version="2.3.2" PrivateAssets="all" />
+    <Publicize Include="Assembly-CSharp;Assembly-CSharp-firstpass" />
+    <!-- Event vs backing-field clashes: publicizing makes an event's backing field public, and the compiler then sees
+         two members of that name. -->
+    <DoNotPublicize Include="Assembly-CSharp-firstpass:KButton.onClick" />
+    <DoNotPublicize Include="Assembly-CSharp-firstpass:KToggle.onValueChanged" />
+    <DoNotPublicize Include="Assembly-CSharp-firstpass:KSlider.onDrag" />
+    <DoNotPublicize Include="Assembly-CSharp:Components+Cmps`1.OnAdd" />
+    <DoNotPublicize Include="Assembly-CSharp:Components+Cmps`1.OnRemove" />
+    <DoNotPublicize Include="Assembly-CSharp:DiscoveredResources.OnDiscover" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Private=false: a game DLL copied into the mod folder would be loaded as a mod assembly. -->
+    <Reference Include="Assembly-CSharp" HintPath="$(GameManaged)\Assembly-CSharp.dll" Private="false" />
+    <Reference Include="Assembly-CSharp-firstpass" HintPath="$(GameManaged)\Assembly-CSharp-firstpass.dll" Private="false" />
+    <Reference Include="0Harmony" HintPath="$(GameManaged)\0Harmony.dll" Private="false" />
+    <Reference Include="Newtonsoft.Json" HintPath="$(GameManaged)\Newtonsoft.Json.dll" Private="false" />
+    <Reference Include="UnityEngine" HintPath="$(GameManaged)\UnityEngine.dll" Private="false" />
+    <Reference Include="UnityEngine.CoreModule" HintPath="$(GameManaged)\UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="UnityEngine.ImageConversionModule" HintPath="$(GameManaged)\UnityEngine.ImageConversionModule.dll" Private="false" />
+    <Reference Include="UnityEngine.IMGUIModule" HintPath="$(GameManaged)\UnityEngine.IMGUIModule.dll" Private="false" />
+    <Reference Include="UnityEngine.UIModule" HintPath="$(GameManaged)\UnityEngine.UIModule.dll" Private="false" />
+    <Reference Include="UnityEngine.UI" HintPath="$(GameManaged)\UnityEngine.UI.dll" Private="false" />
+    <Reference Include="UnityEngine.TextRenderingModule" HintPath="$(GameManaged)\UnityEngine.TextRenderingModule.dll" Private="false" />
+    <Reference Include="UnityEngine.InputLegacyModule" HintPath="$(GameManaged)\UnityEngine.InputLegacyModule.dll" Private="false" />
+    <Reference Include="UnityEngine.TextCoreFontEngineModule" HintPath="$(GameManaged)\UnityEngine.TextCoreFontEngineModule.dll" Private="false" />
+    <Reference Include="Unity.TextMeshPro" HintPath="$(GameManaged)\Unity.TextMeshPro.dll" Private="false" />
+    <Reference Include="FMODUnity" HintPath="$(GameManaged)\FMODUnity.dll" Private="false" />
+    <Reference Include="com.rlabrecque.steamworks.net" HintPath="$(GameManaged)\com.rlabrecque.steamworks.net.dll" Private="false" />
+    <!-- No reference to the game's netstandard.dll: the net48 reference set already provides netstandard, and a
+         second copy breaks type identity. -->
+  </ItemGroup>
+</Project>
