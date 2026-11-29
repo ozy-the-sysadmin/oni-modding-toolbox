@@ -74,7 +74,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $harness  = $PSScriptRoot
-$ownerDoc = "$env:USERPROFILE\Documents\Klei\OxygenNotIncluded"
+# Windows' Documents folder wherever it is redirected (OneDrive), as the game resolves it.
+$ownerDoc = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Klei\OxygenNotIncluded'
 $ownerLL  = "$env:USERPROFILE\AppData\LocalLow\Klei\Oxygen Not Included"
 $probeId  = 'OniProbe'
 $probeTitle = 'ONI Probe'
@@ -619,7 +620,7 @@ switch ($Action) {
       Enter-StartLock
       try {
         Assert-CanStart
-        if (-not (Test-Path $moonoExePath)) { throw "Moono player not found: $moonoExePath (install it with oni-moono's setup, or pass -MoonoExe)" }
+        if (-not (Test-Path $moonoExePath)) { throw "Moono player not found: $moonoExePath. The toolbox needs Moono: subscribe to Moono on the Oxygen Not Included Steam Workshop and start it once (its launcher installs the player), or pass -MoonoExe <OniMoono.exe>" }
         $saveName = $(if ($Save) { [IO.Path]::GetFileName($Save) } else { '' })
         if ($Save -and [IO.Path]::IsPathRooted($Save)) {
           $full = [IO.Path]::GetFullPath($Save)

@@ -3,6 +3,17 @@
 Each released version is a git tag `v<version>`; mods name the version they use (see
 `plugin/skills/oni-modding/reference/toolbox-versions.md`).
 
+## 0.2.0 (2026-11-29)
+
+- Works wherever the game is installed: `kit/OniGamePaths.props` finds the game's Managed folder through Moono's
+  install record (the Steam library it came from), then Steam's registry entry, then the default Steam folder; an
+  explicit `GameManaged` still wins. Used by the kit and the harness.
+- The game's user folder is Windows' Documents folder wherever it is redirected (OneDrive), in builds and in the harness.
+- Moono is a stated requirement (README, `toolbox-versions.md`); the harness says how to get it when it is missing.
+
+Upgrading from 0.1.0: a mod that set its own default `GameManaged` (the Steam folder under Program Files) should drop
+that default and keep only its `_refs` copy, so the lookup above applies.
+
 ## 0.1.0 (2026-11-29)
 
 First release.

@@ -5,11 +5,10 @@
     machine. Import it from the mod's .csproj before anything else:
       <Import Project="$(OniToolboxDir)\kit\OniGame.props" />
 
-    The game's Managed folder: -p:GameManaged=<path> or a GameManaged environment variable; else the default Steam
-    library. A mod repository keeps a local reference copy of it in _refs\managed-<build> (git-ignored) and points
-    GameManaged at it from its own Directory.Build.props, so builds never read the live install.
-    OniUserDir (the game's user folder, for -p:Deploy=true) defaults to Documents\Klei\OxygenNotIncluded.
+    The game's Managed folder and user folder: OniGamePaths.props (found wherever the game is installed; a mod may set
+    GameManaged to a local reference copy in _refs\managed-<build>, git-ignored, so builds never read the live install).
   -->
+  <Import Project="$(MSBuildThisFileDirectory)OniGamePaths.props" />
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework>
     <LangVersion>latest</LangVersion>
@@ -19,8 +18,6 @@
     <DebugType>none</DebugType>
     <Deterministic>true</Deterministic>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
-    <GameManaged Condition="'$(GameManaged)' == ''">$(MSBuildProgramFiles32)\Steam\steamapps\common\OxygenNotIncluded\OxygenNotIncluded_Data\Managed</GameManaged>
-    <OniUserDir Condition="'$(OniUserDir)' == ''">$(USERPROFILE)\Documents\Klei\OxygenNotIncluded</OniUserDir>
   </PropertyGroup>
 
   <ItemGroup>

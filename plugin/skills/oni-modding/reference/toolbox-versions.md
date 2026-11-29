@@ -6,11 +6,19 @@ holds only the version number; the files are a read-only copy of the tag in a ca
 The mod's `Directory.Build.props` names it:
 
 ```xml
-<OniToolboxVersion>0.1.0</OniToolboxVersion>
+<OniToolboxVersion>0.2.0</OniToolboxVersion>
 <OniToolboxDir Condition="'$(OniToolboxDir)' == ''">$(LOCALAPPDATA)\oni-modding-toolbox\v$(OniToolboxVersion)</OniToolboxDir>
 ```
 
 Below, **`<toolbox>`** is that folder: `%LOCALAPPDATA%\oni-modding-toolbox\v<version>`.
+
+## Requirements of a machine
+
+Windows with PowerShell 5.1, git with access to the toolbox repository, the .NET 10 SDK, Oxygen Not Included from
+Steam (any library), and **Moono**: subscribed on the game's Steam Workshop and started once, so its player is in
+`%LOCALAPPDATA%\oni-moono`. Check: `Test-Path "$env:LOCALAPPDATA\oni-moono\versioned\state\source"`. If it is
+missing, ask the player to install Moono; do not work around it. The build finds the game through Moono's install
+record (`kit/OniGamePaths.props`); the harness runs the game under it.
 
 ## Before building or testing a mod
 

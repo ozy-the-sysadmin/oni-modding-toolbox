@@ -16,6 +16,17 @@ the game) and the code our mods share. Private; for Oxygen Not Included modding 
 | `harness/` | The in-game test harness: probe mod, driver script (instances, memory guard), test kit |
 | `mcp/` | The `oniprobe` MCP server over the harness (C#, .NET 10) |
 
+## Requirements
+
+- Windows, PowerShell 5.1 (built in), git with access to this private repository, the .NET 10 SDK.
+- Oxygen Not Included from Steam, installed in any Steam library.
+- **Moono**, subscribed on the Oxygen Not Included Steam Workshop and started once (its launcher installs the player
+  under `%LOCALAPPDATA%\oni-moono`). The harness runs the game under it, and the build finds the game through it:
+  Moono's install record names the Steam library that holds the game, wherever that is (`kit/OniGamePaths.props`).
+  Without Moono, set `GameManaged` to the game's `OxygenNotIncluded_Data\Managed` folder for builds; tests need Moono.
+
+Nothing else is configured per machine: the game's user folder is Windows' Documents folder, wherever it is redirected.
+
 ## Using it in a mod repository
 
 A mod uses one released version (a tag `v<version>`), named in its `Directory.Build.props`; each machine keeps a
@@ -41,7 +52,7 @@ The MCP server runs from the mod's toolbox version (an installed plugin carries 
 mod repository's `.mcp.json`:
 
 ```json
-{ "mcpServers": { "oniprobe": { "command": "${LOCALAPPDATA}\\oni-modding-toolbox\\v0.1.0\\mcp\\oniprobe-mcp.cmd" } } }
+{ "mcpServers": { "oniprobe": { "command": "${LOCALAPPDATA}\\oni-modding-toolbox\\v0.2.0\\mcp\\oniprobe-mcp.cmd" } } }
 ```
 
 The harness reads the mod's `oniprobe.json` (see `harness/README.md`); the kit is imported from the mod's `.csproj`
