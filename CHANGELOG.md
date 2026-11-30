@@ -3,7 +3,7 @@
 Each released version is a git tag `v<version>`; mods name the version they use (see
 `plugin/skills/oni-modding/reference/toolbox-versions.md`).
 
-## Unreleased
+## 0.5.1 (2026-11-30)
 
 - Art in context: `art.ps1 context` renders the character posed by the job's preview (`preview.html#pose`, read with a
   headless Edge or Chrome) on green beside the target look, so Gemini edits new parts on the whole character;
@@ -12,6 +12,15 @@ Each released version is a git tag `v<version>`; mods name the version they use 
   the bare head for a face, unmixed from the skin). The `oni-art` skill now draws new pieces in context, never alone in
   empty boxes (those stay for icons). `art.ps1 cut` also gained `partScale` on slots; the preview `e.tint`, `J.bar`,
   `J.extra` and `facing=-1`.
+- Preview transitions: a panel's `blendIn` / `blendOut` set over how many frames the pose weight rises from the start
+  of pre and falls from the start of pst (into the hold), instead of the pre and pst lengths; `#sheet&seq=in` /
+  `seq=out` draws the start or stop frames instead of the loop. The preview never steps backwards in time.
+- `oni-art` skill: lessons from posing on the game's anim - use the game's own pieces where a pose allows (its glove
+  frame carried along the forearm), blend a posed limb as a chain (each part relative to its parent, mirrored parts
+  kept mirrored, no crossfades), keep mouth sets that carry facial hair or the bionic screen, tint effects drawn over
+  the face too, and zoom into hands and faces on every start and stop frame before showing.
+
+Upgrading from 0.5.0: set `OniToolboxVersion` to 0.5.1 and the version in `.mcp.json`; fetch the tag.
 
 ## 0.5.0 (2026-11-30)
 
