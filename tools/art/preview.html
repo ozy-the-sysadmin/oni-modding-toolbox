@@ -7,8 +7,8 @@
 <!-- Animated preview of an art job (oni-modding skill, reference/art-with-gemini.md). Copied next to the job's job.js by
      "art.ps1 preview"; it reads job.js (window.ART_JOB), the game export <data>/data.js (window.ART_DATA, from
      ArtExport.cs) and the cut parts <parts>/parts.js (window.ART_PARTS, from "art.ps1 cut"). Local only: the sprites are
-     game art. Add #sheet to the address for a contact sheet of the loop frames; facing=-1 faces left; #pose dumps
-     posed frames for art.ps1 context. -->
+     game art. Add #sheet to the address for a contact sheet of the loop frames (#sheet&seq=in or &seq=out: the start
+     or stop frames instead); facing=-1 faces left; #pose dumps posed frames for art.ps1 context. -->
 <style>
   :root { --bg: #1e2230; --panel: #2a3446; --text: #e8e8e8; --dim: #9aa3b5; --blue: #3a5a8c; --blue-h: #4a6ea8; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, sans-serif; }
@@ -113,10 +113,15 @@ function load(src) {
   function sequence(p) {
     const seq = [], A = n => D.anims[n].frames;
     const pre = p.pre ? A(p.pre) : [], loop = A(p.loop), pst = p.pst ? A(p.pst) : [];
-    pre.forEach((f, i) => seq.push({ f, w: (i + 1) / pre.length, ph: 0, moving: true }));
-    for (let k = 0; k < (p.loops || 6); k++) loop.forEach((f, i) => seq.push({ f, w: 1, ph: 2 * Math.PI * i / loop.length, moving: true, li: i }));
-    pst.forEach((f, i) => seq.push({ f, w: 1 - i / Math.max(1, pst.length - 1), ph: 0, moving: false }));
-    for (let k = 0; k < (p.hold || 15); k++) if (pst.length) seq.push({ f: pst[pst.length - 1], w: 0, ph: 0, moving: false });
+    // The pose weight w rises over the first blendIn frames (default: the pre anim) and falls over the blendOut frames
+    // after the loop (default: the pst anim), counted on through the hold.
+    const bin = p.blendIn || pre.length || 1, bout = p.blendOut || pst.length || 1;
+    let n = 0;
+    const win = () => Math.min(1, ++n / bin);
+    pre.forEach(f => seq.push({ f, w: win(), ph: 0, moving: true }));
+    for (let k = 0; k < (p.loops || 6); k++) loop.forEach((f, i) => seq.push({ f, w: win(), ph: 2 * Math.PI * i / loop.length, moving: true, li: i }));
+    const end = pst.concat(Array(pst.length ? (p.hold || 15) : 0).fill(pst[pst.length - 1]));
+    end.forEach((f, i) => seq.push({ f, w: Math.max(0, 1 - i / Math.max(1, bout - 1)), ph: 0, moving: false }));
     return seq;
   }
   panels.forEach(p => { p.seq = sequence(p); p.t = 0; p.ground = 0; });
@@ -221,13 +226,20 @@ function load(src) {
 
   // ---- contact sheet (#sheet): each panel's loop frames in a row --------------------------------------------------
   function sheet() {
-    const prm = params(), n = Math.max(...panels.map(p => D.anims[p.loop].frames.length)), cw = 120, rh = 230, face = +$("face").value;
+    // seq=in / seq=out: instead of the loop, each panel's start (the frames until the pose weight is full, plus 4) or
+    // stop (from the end of the loop to the end of the hold) - to check a transition frame by frame.
+    const which = q.get("seq"), rows = panels.map(p => {
+      if (which === "in") return p.seq.slice(0, p.seq.findIndex(x => x.w >= 1) + 5);
+      if (which === "out") return p.seq.slice(p.seq.findIndex(x => !x.moving) - 2);
+      const loop = D.anims[p.loop].frames;
+      return loop.map((f, i) => ({ f, w: 1, ph: 2 * Math.PI * i / loop.length, li: i }));
+    });
+    const prm = params(), n = Math.max(...rows.map(r => r.length)), cw = 120, rh = 230, face = +$("face").value;
     cv.width = n * cw; cv.height = panels.length * rh;
     ctx.fillStyle = "#2a3446"; ctx.fillRect(0, 0, cv.width, cv.height);
     panels.forEach((p, r) => {
-      const loop = D.anims[p.loop].frames;
-      loop.forEach((f, i) => {
-        const fr = frameOf(p, { f, w: 1, ph: 2 * Math.PI * i / loop.length, li: i }, prm);
+      rows[r].forEach((st, i) => {
+        const fr = frameOf(p, st, prm);
         drawDupe(i * cw + cw / 2, r * rh + rh - 12, 0.6, face, fr.el, fr.ov);
       });
       ctx.fillStyle = "#9aa3b5"; ctx.fillText(p.label, 6, r * rh + 14);

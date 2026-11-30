@@ -241,17 +241,39 @@ found.
 ### 6. Animated preview
 
 A job's preview is `job.js` (`window.ART_JOB`) next to the export and `parts\`; `art.ps1 preview -Dir <job folder>`
-copies the generic `preview.html` there. `job.js` declares panels (anim pre/loop/pst, play rate, ground speed, a
-`transform(elements, ctx)` that may move elements, set `e.part` (a cut part), `e.key` (another exported sprite) or
+copies the generic `preview.html` there. `job.js` declares panels (anim pre/loop/pst, `loops` (6), `hold` (15 frames
+on the last pst frame), play rate, ground speed, `blendIn`/`blendOut` (the pose weight `ctx.w` rises over the first
+`blendIn` frames from the start of pre, by default the pre anim, and falls over `blendOut` frames from the start of
+pst, by default the pst anim, counted on into the hold), a `transform(elements, ctx)` that may move elements, set `e.part` (a cut part), `e.key` (another exported sprite) or
 `e.hide`, `e.tint` (`[r, g, b]` multiplied into the colour, like `KBatchedAnimController.SetSymbolTint`), and return
 overlays `{symbol, part, layer: "back"|"front"}` that follow a snap point), controls (sliders or choices, also settable
 in the address: `preview.html#sheet&face=tired`; `facing=-1` faces left), `bar` (the built-in controls to show:
 `play`, `step`, `speed`, `face`, `zoom`, `newart`) and `extra` (`{height, draw(api)}`, a still strip under the panels,
 for example one part on every skin tone). A missing part falls back to the game sprite,
 so the preview works before the art exists; "New art" off shows the fallback. `#sheet` draws every loop frame of every
-panel for a quick look (also from a headless browser: `msedge --headless=new --screenshot=<png> --window-size=2000,800
---virtual-time-budget=4000 --user-data-dir=<scratch> "file:///.../preview.html#sheet"`). The owner reviews the playing
-page; give him the path.
+panel for a quick look; `#sheet&seq=in` / `&seq=out` draws each panel's start (until the weight is full, plus 4) or
+stop (from the end of the loop to the end of the hold) instead, to check a transition frame by frame (also from a
+headless browser: `msedge --headless=new --screenshot=<png> --window-size=2000,800 --virtual-time-budget=4000
+--user-data-dir=<scratch> "file:///.../preview.html#sheet"`). The owner reviews the playing page; give him the path.
+
+Before showing it, zoom into every Duplicant's hands and face on every start and stop frame (`seq=in`, `seq=out`), not
+only full rows: full-row screenshots hide a glove off its cuff or a lost mustache.
+
+**Posing on the game's anim** (learned on the zombie walk):
+
+- **Prefer the game's own pieces** when the pose allows it; draw new art only where the game has nothing. A drawn limp
+  hand never joined a straight forearm cleanly (the bent wrist rose above the arm line; trimming left black marks).
+  The game's own glove frame, carried along the forearm, attaches as in vanilla and keeps every outfit, suit and
+  bionic glove.
+- **Blend a posed limb into the game's anim as a chain.** Blend the upper arm alone; blend each child relative to its
+  parent (`inv(parent) * child`, in the game frame and in the target) and compose it with the blended parent. Blending
+  each part's matrix on its own moves pivots in straight lines while the arm turns, so gloves float off the cuff (most
+  visibly with suits). Mirror a part the game draws mirrored (determinant < 0) through the blend, or it squashes. No
+  crossfades: they read as an afterimage.
+- **Faces.** Some mouth sets carry facial hair painted into every frame (Higby's mustache, `mouth_008`), and the bionic
+  screen mouth is `mouth_006`. Replacing the mouth symbol erases them: keep those sets' own expression frame.
+- **Tints.** Stage tints go on the skin symbols with `SetSymbolTint` (`e.tint` in the preview). A game effect drawn
+  over the face (the Zombie Spores head mask) needs its own tint to match the preview.
 
 ### 7. Redo failing slots
 

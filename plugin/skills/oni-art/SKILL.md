@@ -13,6 +13,9 @@ is defined in the `oni-modding` skill.
 
 ## Rules, every time
 
+- **The game's own pieces first.** When a pose can be made from the game's parts (its glove frame carried along a
+  posed forearm), use them: they attach as in vanilla and keep every outfit, suit and bionic part. Draw new art only
+  where the game has nothing.
 - **Gemini edits, it never invents.** Every request attaches the game's own art (extracted locally into the mod's
   git-ignored `_previews\art\<job>\`) and asks for a matching new piece beside it. Never a prompt from nothing.
 - **New pieces are drawn on the assembled character**, never alone in empty boxes: Gemini edits our render of the
@@ -27,7 +30,8 @@ is defined in the `oni-modding` skill.
 - **Redo only what failed**: "keep everything, redraw only the hands of A" (or "only box N").
 - **What ships**: Gemini's edited output from our sheets may ship in a mod; raw extracted Klei sprites never do.
 - **Look at every image yourself** (the returned sheet, `parts\_check.png`, the preview) before showing the owner, and
-  say what looks off.
+  say what looks off. For an animation, zoom into every character's hands and face on every start and stop frame
+  (`preview.html#sheet&seq=in` / `seq=out`), not only full rows.
 
 ## Quick paths
 
