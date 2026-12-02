@@ -305,6 +305,44 @@ Then `art.ps1 cut -Layout ... -Image <new> -Only <id>[,<id>]`: only those slots 
   `snapTo_hat` (how carried items follow `snapTo_chest`); author it at final size with the pivot at the snap point; two
   effects (one behind the Duplicant, one in front) for pieces that pass behind and in front of the hair.
 
+## Building skins and artworks
+
+Learned on a mod's Christmas skins (2026-12-02: a Comfy Bed, a Ceiling Light, two ice sculptures).
+
+- **One prompt per job.** The owner's Gemini quota is small. Put everything a job needs on one sheet: four variants
+  (2x2), every state side by side in each cell (a lamp lit and unlit), every animation frame. Avoid a second prompt
+  for the same job. A bed drawn with a sleeping Duplicant in it needed a second prompt ("the same beds, empty") for the
+  part hidden behind the sleeper; next time show the sleeper as a thin darker-green outline guide, keyed out with the
+  background, and ask Gemini to draw the bed through it, then fill the thin keyed gaps (not yet tried).
+- **Skins change the shape.** A recoloured vanilla shape (new quilt and holly on the glass pod bed) was rejected:
+  Klei's own skins reshape the whole building (Comfy Bed: boat, race car, rocket, giant hand). Put Klei's skins of the
+  same building on the sheet as references (apply them in game with `BuildingFacade.ApplyBuildingFacade` and
+  screenshot), and ask for a different object of about the same size. Keep only what gameplay uses: the floor line,
+  ports, where a Duplicant lies, sits or works.
+- **Gemini does not keep new pieces inside an outline**, whatever the prompt says. Do not rely on the vanilla kanim's
+  piece sizes: write the skin's own kanim, whose symbols may be larger.
+- **The owner chooses in an in-game mock-up**, never from the raw sheet: an HTML page over a real screenshot of a room
+  with the vanilla buildings, a Duplicant for scale, each variant at game scale, a switch per building and per state.
+  How: screenshot the room twice, with the buildings and with them hidden (`KBatchedAnimController.SetVisiblity(false)`;
+  a `TintColour` with alpha 0 still draws them, white); a building's anim origin on screen is
+  `Camera.main.WorldToScreenPoint(transform.position + kbac.Offset)` (y from the top: `Screen.height - y`); one anim
+  unit is `0.005 * Screen.height / (2 * orthographicSize)` screen px. Render the vanilla building from the export at
+  that scale over the screenshot to check the placement (it should match exactly), fit each variant to the vanilla
+  render by mask agreement, and multiply by the game's brightness on the vanilla building (median luminance ratio).
+
+Game facts met on the way:
+
+- An unassigned bed is drawn at half brightness (`Ownable` sets `unownedTint`, RGB 128); show beds owned in a mock-up.
+- A sleeping Duplicant is drawn in front of the bed, on the `Move` layer at the bed's origin, by `anim_sleep_bed_kanim`
+  (`working_loop`). A Duplicant moved while the game is paused is not redrawn, so draw the sleeper from the export
+  (`dupe=0;accessories;anim=anim_sleep_bed_kanim/working_loop`) instead of a screenshot.
+- Ice sculptures have two qualities only: `IceSculpture_Bad` (`icesculpture_crap_kanim`) and `IceSculpture_Average`
+  (`icesculpture_idle_kanim`). Built by a test at 20 °C they melt as soon as the game runs: unpause before building
+  them, or build them cold.
+- `ArtExport.cs` `anim=` writes building sprites only for symbols it can resolve through a Duplicant; export a
+  building's pieces with `build=<kanim>/<symbol>/<frames>` (`symbols=<kanim>` lists them).
+- `art.ps1` needs Windows PowerShell 5.1 (`powershell.exe -File art.ps1 ...`); under PowerShell 7 its `Add-Type`
+  fails ("Dictionary<,> not found").
 ## Pitfalls
 
 - Parts drawn alone in empty boxes do not look like one character once assembled: draw them in context (step 2).

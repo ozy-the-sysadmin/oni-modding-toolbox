@@ -40,4 +40,5 @@ is defined in the `oni-modding` skill.
 | A single icon (diagnostic, status, overlay) | Reference sheet of 4-5 game icons of the same family; prompt for a 2x2 of variations on #00FF00, readable at 24 px; `art.ps1 key` to cut; show it in the UI mock-up |
 | Animation parts (hands, faces, poses) | The full pipeline in the reference: export, `job.js` pose, `ctx.job.json`, `art.ps1 context`, prompt, `art.ps1 cut-context`, `preview.html` |
 | Fixing one part | The redo prompt in the reference, then `art.ps1 cut-context -Only <ids>` (or `cut -Only`) |
+| A building skin or an artwork | "Building skins and artworks" in the reference: one sheet, Klei's skins as shape references, the owner picks in an in-game mock-up |
 | Putting approved parts in the mod | "Into the game" in the reference |
