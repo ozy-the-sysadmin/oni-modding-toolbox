@@ -2,13 +2,15 @@
   <!--
     Builds a mod against Oxygen Not Included: .NET Framework 4.8, the game's assemblies (never copied into the output),
     their private members made visible with Krafs.Publicizer, a deterministic DLL that carries no path of the building
-    machine. Import it from the mod's .csproj before anything else:
+    machine, versioned from git tags (OniModVersion.props). Import it from the mod's .csproj before anything else:
       <Import Project="$(OniToolboxDir)\kit\OniGame.props" />
 
     The game's Managed folder and user folder: OniGamePaths.props (found wherever the game is installed; a mod may set
     GameManaged to a local reference copy in _refs\managed-<build>, git-ignored, so builds never read the live install).
   -->
   <Import Project="$(MSBuildThisFileDirectory)OniGamePaths.props" />
+  <!-- The mod's version from git tags, written into the DLL and the output's mod_info.yaml. -->
+  <Import Project="$(MSBuildThisFileDirectory)OniModVersion.props" />
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework>
     <LangVersion>latest</LangVersion>

@@ -6,7 +6,7 @@ holds only the version number; the files are a read-only copy of the tag in a ca
 The mod's `Directory.Build.props` names it:
 
 ```xml
-<OniToolboxVersion>0.5.1</OniToolboxVersion>
+<OniToolboxVersion>0.6.0</OniToolboxVersion>
 <OniToolboxDir Condition="'$(OniToolboxDir)' == ''">$(LOCALAPPDATA)\oni-modding-toolbox\v$(OniToolboxVersion)</OniToolboxDir>
 ```
 
@@ -41,7 +41,9 @@ record (`kit/OniGamePaths.props`); the harness runs the game under it.
 | PLib's notice shipped with the mod | `<toolbox>\kit\THIRD-PARTY-NOTICES` |
 | Test harness | `<toolbox>\harness\oniprobe.ps1` (run from the mod repository's root), reference `<toolbox>\harness\README.md` |
 | MCP server | `<toolbox>\mcp\oniprobe-mcp.cmd`, registered in the mod's `.mcp.json` as `${LOCALAPPDATA}\\oni-modding-toolbox\\v<version>\\mcp\\oniprobe-mcp.cmd` |
-| Workshop upload | `<toolbox>\plugin\skills\oni-publishing\scripts\publish.ps1` |
+| Workshop release (version, tag, upload) | `<toolbox>\plugin\skills\oni-publishing\scripts\publish.ps1` |
+| What is new since the last release | `<toolbox>\plugin\skills\oni-publishing\scripts\whats-new.ps1` |
+| The mod's version from git tags | `<toolbox>\kit\OniModVersion.props` (imported by `OniGame.props`) |
 
 ## Upgrading a mod to a newer toolbox
 

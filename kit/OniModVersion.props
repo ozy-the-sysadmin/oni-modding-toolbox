@@ -1,0 +1,72 @@
+<Project>
+  <!--
+    The mod's version, from git tags: nobody types a version, so agents working in parallel never conflict over one.
+    Imported by OniGame.props. Releases are tagged v<major>.<minor>.<patch> by the oni-publishing script.
+
+      at a release tag, clean tree    0.3.0
+      7 commits after v0.3.0          0.3.1-dev.7+2d76b2d
+      uncommitted changes             0.3.1-dev.7+2d76b2d.dirty
+      no tag yet                      0.0.0-dev.<commits>+<hash>
+      git missing                     0.0.0-dev
+
+    -p:OniModVersion=<version> sets it outright (the publish script's dry run builds with the version it would release).
+    The version goes into the DLL (InformationalVersion; AssemblyVersion stays <major>.<minor>.0.0) and into the
+    "version:" line of the mod_info.yaml copied to the output folder: the source mod_info.yaml carries no version.
+  -->
+  <PropertyGroup>
+    <!-- The SDK would append "+<commit>" itself; the version below already names the commit. -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+
+  <Target Name="OniModVersion" BeforeTargets="GetAssemblyVersion;GenerateAssemblyInfo">
+    <Exec Condition="'$(OniModVersion)' == ''" Command="git describe --tags --match &quot;v[0-9]*&quot; --long --dirty --abbrev=7"
+          WorkingDirectory="$(MSBuildProjectDirectory)" ConsoleToMSBuild="true" IgnoreExitCode="true"
+          StandardOutputImportance="low" StandardErrorImportance="low" EchoOff="true">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_OniDescribe" />
+    </Exec>
+    <Exec Condition="'$(OniModVersion)' == '' and !$([System.Text.RegularExpressions.Regex]::IsMatch('$(_OniDescribe)', '^v\d+\.\d+\.\d+-\d+-g[0-9a-f]+'))"
+          Command="git rev-parse --short=7 HEAD &amp;&amp; git rev-list --count HEAD"
+          WorkingDirectory="$(MSBuildProjectDirectory)" ConsoleToMSBuild="true" IgnoreExitCode="true"
+          StandardOutputImportance="low" StandardErrorImportance="low" EchoOff="true">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_OniUntagged" />
+    </Exec>
+
+    <PropertyGroup Condition="'$(OniModVersion)' == '' and $([System.Text.RegularExpressions.Regex]::IsMatch('$(_OniDescribe)', '^v\d+\.\d+\.\d+-\d+-g[0-9a-f]+'))">
+      <_OniPat>^v(\d+)\.(\d+)\.(\d+)-(\d+)-g([0-9a-f]+)(-dirty)?$</_OniPat>
+      <_OniMajor>$([System.Text.RegularExpressions.Regex]::Replace('$(_OniDescribe)', '$(_OniPat)', '$1'))</_OniMajor>
+      <_OniMinor>$([System.Text.RegularExpressions.Regex]::Replace('$(_OniDescribe)', '$(_OniPat)', '$2'))</_OniMinor>
+      <_OniPatch>$([System.Text.RegularExpressions.Regex]::Replace('$(_OniDescribe)', '$(_OniPat)', '$3'))</_OniPatch>
+      <_OniDistance>$([System.Text.RegularExpressions.Regex]::Replace('$(_OniDescribe)', '$(_OniPat)', '$4'))</_OniDistance>
+      <_OniHash>$([System.Text.RegularExpressions.Regex]::Replace('$(_OniDescribe)', '$(_OniPat)', '$5'))</_OniHash>
+      <_OniDirty>$([System.Text.RegularExpressions.Regex]::Replace('$(_OniDescribe)', '$(_OniPat)', '$6'))</_OniDirty>
+      <OniModVersion Condition="'$(_OniDistance)' == '0' and '$(_OniDirty)' == ''">$(_OniMajor).$(_OniMinor).$(_OniPatch)</OniModVersion>
+      <OniModVersion Condition="'$(OniModVersion)' == ''">$(_OniMajor).$(_OniMinor).$([MSBuild]::Add($(_OniPatch), 1))-dev.$(_OniDistance)+$(_OniHash)</OniModVersion>
+      <OniModVersion Condition="'$(_OniDirty)' != ''">$(OniModVersion).dirty</OniModVersion>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(OniModVersion)' == '' and $([System.Text.RegularExpressions.Regex]::IsMatch('$(_OniUntagged)', '^[0-9a-f]+;\d+$'))">
+      <OniModVersion>0.0.0-dev.$([System.Text.RegularExpressions.Regex]::Replace('$(_OniUntagged)', '^([0-9a-f]+);(\d+)$', '$2+$1'))</OniModVersion>
+    </PropertyGroup>
+    <PropertyGroup>
+      <OniModVersion Condition="'$(OniModVersion)' == ''">0.0.0-dev</OniModVersion>
+      <_OniCore>$([System.Text.RegularExpressions.Regex]::Replace('$(OniModVersion)', '^(\d+)\.(\d+)\.(\d+).*$', '$1.$2.$3'))</_OniCore>
+      <Version>$(OniModVersion)</Version>
+      <InformationalVersion>$(OniModVersion)</InformationalVersion>
+      <AssemblyVersion>$([System.Text.RegularExpressions.Regex]::Replace('$(_OniCore)', '^(\d+)\.(\d+)\..*$', '$1.$2.0.0'))</AssemblyVersion>
+      <FileVersion>$(_OniCore).0</FileVersion>
+    </PropertyGroup>
+  </Target>
+
+  <!-- Writes the version into the output's mod_info.yaml (replacing a version line, or adding one). -->
+  <Target Name="OniModInfoVersion" AfterTargets="CopyFilesToOutputDirectory" DependsOnTargets="OniModVersion"
+          Condition="Exists('$(MSBuildProjectDirectory)\mod_info.yaml')">
+    <PropertyGroup>
+      <_OniModInfo>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\mod_info.yaml'))</_OniModInfo>
+      <_OniModInfo>$([System.Text.RegularExpressions.Regex]::Replace('$(_OniModInfo)', '(?m)^version:.*\r?\n?', ''))</_OniModInfo>
+      <_OniModInfo>$(_OniModInfo.TrimEnd())
+version: "$(OniModVersion)"
+</_OniModInfo>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(OutDir)mod_info.yaml" Lines="$(_OniModInfo)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <Message Importance="high" Text="$(MSBuildProjectName) version $(OniModVersion)" />
+  </Target>
+</Project>

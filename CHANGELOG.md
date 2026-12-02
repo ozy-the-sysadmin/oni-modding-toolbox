@@ -3,6 +3,23 @@
 Each released version is a git tag `v<version>`; mods name the version they use (see
 `plugin/skills/oni-modding/reference/toolbox-versions.md`).
 
+## 0.6.0 (2026-12-02)
+
+- Versions from git tags: `kit/OniModVersion.props` (imported by `OniGame.props`) sets the mod's version from the
+  last `v<x.y.z>` tag (`0.3.0` at the tag, `0.3.1-dev.7+<hash>` after it, `.dirty` with uncommitted changes) and
+  writes it into the DLL and the output's `mod_info.yaml`; the source `mod_info.yaml` drops its version line.
+  `OniKit.ModVersion.Current` reads it for the load log.
+- Every Workshop upload is a release: `publish.ps1` requires a clean checkout of `origin/main`, picks the next version
+  (minor when a note is `new`, patch otherwise; `-Bump`, `-Version`), gathers the change notes waiting in
+  `changes/<topic>.<kind>.md` into `CHANGELOG.md` and the Workshop change note, commits and tags the release, builds
+  and uploads that commit, then pushes the commit and tag (merging if someone pushed meanwhile). A failed build or upload
+  takes the release back.
+- `whats-new.ps1`: commits since the last release, waiting notes, commits without a note, the next version.
+- Conventions: a player-visible change adds its note in `changes/` in the same commit; nobody types a version.
+
+Upgrading from 0.5.1: set `OniToolboxVersion` to 0.6.0 and the version in `.mcp.json`; fetch the tag; remove the
+`version:` line from `mod_info.yaml`; add `changes/README.md`; tag the last uploaded commit `v<its version>` (an
+annotated tag, pushed) so the next release counts from it.
 ## 0.5.1 (2026-11-30)
 
 - Art in context: `art.ps1 context` renders the character posed by the job's preview (`preview.html#pose`, read with a

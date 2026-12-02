@@ -5,9 +5,10 @@ game as a mod assembly). Types are `internal`, so several mods built with the ki
 
 | File | What |
 |---|---|
-| `OniGame.props` | Builds a mod against the game: net48, the game's assemblies (never copied), Krafs.Publicizer, deterministic DLL without local paths, analyzers |
+| `OniGame.props` | Builds a mod against the game: net48, the game's assemblies (never copied), Krafs.Publicizer, deterministic DLL without local paths, analyzers, the version (below) |
+| `OniModVersion.props` | Imported by `OniGame.props`: the mod's version from git tags (`0.3.0` at tag `v0.3.0`, `0.3.1-dev.7+<hash>` after it), written into the DLL and the output's `mod_info.yaml`; `-p:OniModVersion=<v>` overrides |
 | `OniKit.props` | Compiles `OniKit/` and PLib into the mod, embeds PLib's translations, PLib's DoNotPublicize entries |
-| `OniKit/` | Core helpers (namespace `OniKit`): `Log` (tagged, never `Debug.LogError`), `Patching` (patch or mark broken), `Ticker` (one per-frame callback host), `KeyInput`, `GameBuild`, `SaveBracket` (run code around the save body), `PrefabComponents` (add/keep saved components), `TagListSideScreen`, `QueueBadge`, `PLibBootstrapFix` |
+| `OniKit/` | Core helpers (namespace `OniKit`): `Log` (tagged, never `Debug.LogError`), `Patching` (patch or mark broken), `Ticker` (one per-frame callback host), `KeyInput`, `GameBuild`, `SaveBracket` (run code around the save body), `PrefabComponents` (add/keep saved components), `TagListSideScreen`, `QueueBadge`, `PLibBootstrapFix`, `ModVersion` (the build's version, for the load log) |
 | `OniKit/Ui/` | The UI kit (namespace `OniKit.Ui`): stage, palette, text and fonts, buttons, switches, segments, sliders, steppers, fields, menus, popovers, sheets, scroll, glyph painter, game art lookup. Rules for using it: `plugin/skills/oni-modding/reference/ui-guidelines.md` |
 | `ThirdParty/PLib/` | PLib by Peter Han (MIT), Core, UI and Options; local changes listed in `THIRD-PARTY-NOTICES` |
 | `check/` | Builds the kit alone: `dotnet build kit\check\OniKit.Check.csproj -c Release -p:GameManaged=<game Managed folder>` |

@@ -290,7 +290,9 @@ VersionUpdate, AvailableContentChanged, RestartRequested, BadWorldGen, Deactivat
 - Upload with the "Oxygen Not Included Uploader" Steam tool (Library -> Tools). Upload the folder with `mod.yaml`,
   `mod_info.yaml`, the DLL and assets; no game files. Tag Base Game and/or Spaced Out. First upload is private.
   [web: https://github.com/Cairath/Oxygen-Not-Included-Modding/wiki/Publishing, unverified]
-- Bump `version` and `minimumSupportedBuild` per upload; use `archived_versions` to keep support for an older build.
+- Our mods never type `version`: the build writes it from git tags (`kit/OniModVersion.props`) and every upload is a
+  release with its own tag (`oni-publishing`). Raise `minimumSupportedBuild` when the mod needs a newer game build;
+  use `archived_versions` to keep support for an older build.
   [web: https://forums.kleientertainment.com/forums/topic/158363-setting-up-mod_infoyaml-and-archived_versions/, unverified]
 - On subscribe the game copies the Workshop download into `mods\Steam\<id>` (`Mod.Install` -> `TryCopyTo`); the Workshop
   title from Steam is replaced by `mod.yaml`'s title. [code: AC/KMod/Mod.cs Install; AC/KMod/Steam.cs MakeMod]

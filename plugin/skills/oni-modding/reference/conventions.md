@@ -164,6 +164,8 @@ it off, saved data that survives removal.
    game member against the decompiled game, not memory.
 9. **Test and document.** A test in `tools/tests/<Id>Test.cs`; a row in the mod's feature list; a design file for a
    big feature.
+10. **Change note.** Anything a player would notice adds `changes/<topic>.<kind>.md` (kind `new`, `changed`, `fixed`)
+   in the same commit: one plain line for players. See Versions below.
 
 ## Project rules
 
@@ -192,6 +194,20 @@ it off, saved data that survives removal.
   "<mod name> by ozy-the-sysadmin" and the mod's GitHub address where their users can see it. Credit the Workshop mods
   whose ideas a feature re-implements (`IdeaBy`/`IdeaMod` in `[FeatureInfo]`, a README credits table).
 
+## Versions and releases
+
+- **Nobody types a version.** The build takes it from git tags (`kit/OniModVersion.props`): `0.3.0` at the release
+  tag, `0.3.1-dev.7+2d76b2d` seven commits later. It goes into the DLL and the shipped `mod_info.yaml`; the source
+  `mod_info.yaml` has no version line. The mod logs it at load (`Log.Info("version " + ModVersion.Current)`), so a
+  player's log names the exact commit.
+- **Every push to main carries its change notes.** A player-visible change adds a file in `changes/` (step 10 above):
+  separate files, so parallel work never conflicts. Internal changes (tests, docs, refactors) add none.
+- **Every Workshop upload is a release:** the `oni-publishing` script picks the next version (minor when a note is
+  `new`, patch otherwise), writes `CHANGELOG.md` from the notes, tags `v<version>`, uploads and pushes. Never upload
+  any other way, never move or delete a release tag.
+- **What is new since the last release:** `<toolbox>\plugin\skills\oni-publishing\scripts\whats-new.ps1` (commits,
+  waiting notes, commits without a note, the next version).
+
 ## Before you say done
 
 - [ ] Builds with 0 warnings, 0 errors.
@@ -204,5 +220,6 @@ it off, saved data that survives removal.
 - [ ] Screenshots you mention were looked at; UI checked at 100 % and 135 % and 1280x800.
 - [ ] What needs the original player is listed for the owner.
 - [ ] The mod's feature list and the design file updated (status, tests, defaults).
+- [ ] A player-visible change has its note in `changes/`.
 - [ ] No owner name or local path in anything you wrote.
 - [ ] Committed with explicit paths; fetched and merged before any push.

@@ -10,7 +10,8 @@ Workshop from day one.
   src/<Mod>/<Mod>.csproj       imports $(OniToolboxDir)\kit\OniGame.props and OniKit.props
   src/<Mod>/<Mod>Mod.cs        UserMod2 entry point; first line of OnLoad: OniKit.Log.Tag = "<Mod>";
   src/<Mod>/mod.yaml           title, description, staticID <Mod>
-  src/<Mod>/mod_info.yaml      supportedContent, minimumSupportedBuild, version, APIVersion: 2
+  src/<Mod>/mod_info.yaml      supportedContent, minimumSupportedBuild, APIVersion: 2 (no version: the build writes it)
+  changes/README.md            change notes waiting for the next release (copy Gravitas Toolkit's)
   tools/tests/                 in-game tests (namespace OniTests), see the oni-testing skill
   workshop/                    description.bbcode, preview.png (item-id.txt after the first upload)
   oniprobe.json                the test harness's view of the mod (oni-testing skill)
