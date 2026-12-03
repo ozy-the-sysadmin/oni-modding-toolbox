@@ -41,4 +41,5 @@ is defined in the `oni-modding` skill.
 | Animation parts (hands, faces, poses) | The full pipeline in the reference: export, `job.js` pose, `ctx.job.json`, `art.ps1 context`, prompt, `art.ps1 cut-context`, `preview.html` |
 | Fixing one part | The redo prompt in the reference, then `art.ps1 cut-context -Only <ids>` (or `cut -Only`) |
 | A building skin or an artwork | "Building skins and artworks" in the reference: one sheet, Klei's skins as shape references, the owner picks in an in-game mock-up |
+| A new decor building | "New decor buildings" in the reference: the game's own objects inside it at their real size, a game object beside it in the mock, light from the game |
 | Putting approved parts in the mod | "Into the game" in the reference |

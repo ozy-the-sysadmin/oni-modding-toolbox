@@ -330,6 +330,35 @@ Learned on a mod's Christmas skins (2026-12-02: a Comfy Bed, a Ceiling Light, tw
   that scale over the screenshot to check the placement (it should match exactly), fit each variant to the vanilla
   render by mask agreement, and multiply by the game's brightness on the vanilla building (median luminance ratio).
 
+### New decor buildings
+
+Learned on a holiday tree (2026-12-03: a lit 2x3 gathering point, a plant in a pot, twinkling bulbs).
+
+- **Reuse the game's own objects inside new art.** A plant in a pot stands in the game's Flower Pot, at the Flower
+  Pot's own size; the owner rejected every pot Gemini drew (rounded bottoms, "gonna tilt"), a pot squared off in code
+  ("looks bad") and a Gemini redraw from the game pot ("still bad"). What worked: a paste-up (the approved tree cut at
+  its trunk, the game's pot pieces from `build=` placed at their in-game size, the trunk going into the soil) that the
+  owner touched up by hand. Do that first next time, before spending generations.
+- **Anything standing on the floor gets a flat base in the first prompt** ("its bottom edge is one straight horizontal
+  line, square corners"), and the sheet's panels must not crop it.
+- **Size is judged against the game, in the mock.** Put the game's own object of the same family beside the new art
+  (a toggle) as well as Duplicants. A tree 4.6 tiles tall in a pot 1.5 times the Flower Pot was "gigantic"; resizing
+  the tree and its pot separately fixed it.
+- **Measure the game object in an in-game screenshot**, not from the export's sprite boxes: place and size the pieces
+  so they match the screenshot (rim width, rim and soil height above the floor). The bottom of a floor building often
+  goes into the floor tile, which the game draws in front.
+- **Light comes from the game.** A light source's rays in normal view and its Light overlay are drawn by the game's
+  light, not by the building's art: screenshot a lit Floor Lamp with its art hidden and draw the new art over that.
+- **Twinkling lights**: a dim base (the lit drawing with the bulbs darkened) plus a few bulb layers faded on separate
+  rhythms; unpowered shows the dim base. Find bulbs by local contrast (luminance minus a median filter), saturation and
+  size. The finder also takes baubles and paint marks: label every spot it found with its coordinates on the check
+  image, and skip the wrong ones by position, kept with the cut command so a re-cut does not bring them back.
+- **Resizing parts of a cut separately**: size the canvas from the art's real left and right extents (the art is
+  rarely centred on its base; a centred canvas cut the tree's left side), and never fill or extend geometry in layers
+  drawn on top (a bulb row carried down with the trunk became a streak over the pot).
+- **Guides in a mock** (footprint ticks, origin marks) are named in the page's note; otherwise the owner asks whether
+  they are part of the art.
+
 Game facts met on the way:
 
 - An unassigned bed is drawn at half brightness (`Ownable` sets `unownedTint`, RGB 128); show beds owned in a mock-up.
@@ -339,7 +368,8 @@ Game facts met on the way:
 - Ice sculptures have two qualities only: `IceSculpture_Bad` (`icesculpture_crap_kanim`) and `IceSculpture_Average`
   (`icesculpture_idle_kanim`). Built by a test at 20 °C they melt as soon as the game runs: unpause before building
   them, or build them cold.
-- `ArtExport.cs` `anim=` writes building sprites only for symbols it can resolve through a Duplicant; export a
+- `ArtExport.cs` `anim=` writes building sprites only for symbols it can resolve through a Duplicant, and their boxes
+  can be wrong (half size for the Flower Pot): export a
   building's pieces with `build=<kanim>/<symbol>/<frames>` (`symbols=<kanim>` lists them).
 - `art.ps1` needs Windows PowerShell 5.1 (`powershell.exe -File art.ps1 ...`); under PowerShell 7 its `Add-Type`
   fails ("Dictionary<,> not found").
