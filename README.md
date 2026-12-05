@@ -11,6 +11,7 @@ the game) and the code our mods share. Private; for Oxygen Not Included modding 
 | `plugin/skills/oni-modding/` | Game knowledge (`reference/`), conventions, adding a feature, UI rules, new mod, decompiling a new game build |
 | `plugin/skills/oni-testing/` | In-game tests under Moono, several game instances, the oniprobe MCP tools |
 | `plugin/skills/oni-publishing/` | Steam Workshop uploads (`scripts/publish.ps1`) |
+| `plugin/skills/oni-playing/` | How an advanced player plays: who plays, a colony phase by phase, actions and their frequency, piloting the game through the harness, auditing controller (Steam Deck) UI |
 | `plugin/skills/oni-art/` | New art with Gemini's image model: reference sheets, prompts, cutting, animated preview (tools in `tools/art/`) |
 | `plugin/hooks/` | Guards: no `Debug.LogError` in mod code; deploying into the real game profile asks first |
 | `kit/` | Shared C# compiled into each mod (build against the game, core helpers, UI kit and style, PLib) |

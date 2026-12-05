@@ -3,6 +3,15 @@
 Each released version is a git tag `v<version>`; mods name the version they use (see
 `plugin/skills/oni-modding/reference/toolbox-versions.md`).
 
+## Unreleased
+
+- New skill `oni-playing`: how an advanced Oxygen Not Included player plays, for agents that pilot the game through
+  the harness or judge a feature, a UI or controls from a player's view. Who plays (public numbers, the progress
+  funnel, the typical and the advanced player, three advanced colonies compared), how a colony is run phase by phase
+  with the standard designs and the numbers read in the game, the actions and how often they happen (mouse and
+  keyboard, the game's Steam Deck layout, the harness tools), a loop to pilot a colony, and the principles, checklist
+  and task list for auditing a controller (Steam Deck) UI.
+
 ## 0.6.0 (2026-12-02)
 
 - Versions from git tags: `kit/OniModVersion.props` (imported by `OniGame.props`) sets the mod's version from the

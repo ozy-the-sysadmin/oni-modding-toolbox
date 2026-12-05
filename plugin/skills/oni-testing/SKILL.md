@@ -56,6 +56,8 @@ Without the MCP server, the same from PowerShell in the mod repository:
 - **Batch.** Few launches, many checks per launch; a test takes steps in its argument (`"setup;run;check"`).
 - **What the harness cannot confirm**: looks with real fonts at the player's scale, real mouse and controller feel,
   touch. List those for the player.
+- **Playing like a player** (piloting a colony, judging a feature or a controller UI from a player's view): the
+  `oni-playing` skill.
 
 ## Writing a test
 
