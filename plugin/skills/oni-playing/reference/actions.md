@@ -131,8 +131,7 @@ Each entry: what the player wants; mouse and keyboard; the Deck's default layout
   praised action; big repeated designs are built this way.
 - **Mouse and keyboard**: select a building, press B (or the copy button of the build menu); the build tool opens with
   everything copied from the last selected building (`PlanScreen.CopyBuildingOrder`).
-- **Deck**: a back button: L4 (upper left) in the layout file as Steam names its buttons; the second player calls it
-  L5. See the layout note in [controller-ui.md](controller-ui.md).
+- **Deck**: the upper-left back button in the default layout. See the layout note in [controller-ui.md](controller-ui.md).
 - **Harness**: `select` the source, `key B`, then `click` or `input` drag to place; check with a `screenshot`. If `key B`
   does not open the tool, use `ui_find` for the copy button.
 - **Goes wrong**: the last selected building is not the one meant (selection moved); the copied material has run out.

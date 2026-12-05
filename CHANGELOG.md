@@ -3,7 +3,7 @@
 Each released version is a git tag `v<version>`; mods name the version they use (see
 `plugin/skills/oni-modding/reference/toolbox-versions.md`).
 
-## Unreleased
+## 0.7.0 (2026-12-05)
 
 - New skill `oni-playing`: how an advanced Oxygen Not Included player plays, for agents that pilot the game through
   the harness or judge a feature, a UI or controls from a player's view. Who plays (public numbers, the progress

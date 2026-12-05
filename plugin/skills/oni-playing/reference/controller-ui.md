@@ -21,10 +21,10 @@ player's view comes from [players.md](players.md) and [actions.md](actions.md).
 Read from the Deck configuration Steam caches for the game (`steamapps/workshop/content/241100/`, the file whose
 `controller_type` is `controller_neptune`, action set `MainGameActionSet`, dated January 2022; it carries Steam's
 default-save title, and we take it to be the layout the game ships for the Deck). Players may run a community layout or their
-own instead; check which one before judging. The file names the back buttons `button_back_left_upper` (Copy Building)
-and `button_back_left` (Resources); Steam's own Deck template maps those names to L4 (upper) and L5 (lower), which
-is what the table shows. The second player calls the Copy Building button L5: confirm on a real Deck which back
-button copies.
+own instead; check which one before judging. The file binds Copy Building and Rotate to the upper back buttons
+(`button_back_left_upper` / `right_upper`) and the Resources and Diagnostics panels to the lower ones
+(`button_back_left` / `right`). A mod reacts to the game's actions, never to a physical button, and Steam reports
+which button sends an action (its glyph): texts name the action ("hold Copy Building"), not L4 or L5.
 
 | Input | Action |
 |---|---|
