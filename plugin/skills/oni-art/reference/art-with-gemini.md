@@ -20,8 +20,9 @@ the owner approves, redoing single parts, and getting the parts into a mod. Tool
 - **One drawing scale per sheet.** Each sheet shows the originals at the same pixels-per-anim-unit as its empty slots,
   so Gemini copies the line weight that comes out right after scaling. Parts of very different sizes (hands and a
   fungus crown) go on separate sheets of the same job, generated in the same Gemini chat.
-- **The owner runs Gemini.** We give him the sheet(s), the files to attach and the prompt **pasted in the chat** (never in
-  a file). He saves the result in Downloads; everything after that is ours.
+- **The owner decides every generation.** We give the sheet(s), the files to attach and the prompt **pasted in the
+  chat** (never in a file). Either the owner runs it in Gemini and saves the result in Downloads, or the owner says yes
+  to that exact request and we send it through the API ("Gemini API" below). Everything after that is ours.
 - **Concept first, parts second.** If the look is not agreed yet, a concept prompt (assembled keyframes) comes first;
   the parts sheet then shows the approved concept as the target.
 - **Nothing moves into a mod before the owner has seen it move** in the animated preview.
@@ -36,11 +37,49 @@ the owner approves, redoing single parts, and getting the parts into a mod. Tool
 | 2. Sheet in context (parts of a character) | us | `job.js` (the pose) + `ctx.job.json` -> `art.ps1 context` -> `<name>.png`, `<name>.context.json` |
 | 2b. Sheet of empty boxes (icons, stand-alone pieces only) | us | `<job>.job.json` -> `art.ps1 template` -> `<name>.png`, `<name>.layout.json` |
 | 3. (Optional) concept prompt | owner in Gemini | the concept prompt below |
-| 4. Parts prompt | owner in Gemini | sheet attached, prompt pasted; saves the result in Downloads |
+| 4. Parts prompt | owner in Gemini, or us by API after the owner's yes | sheet attached, prompt pasted; the result in Downloads (or the job's `gemini\`) |
 | 5. Cut | us | `art.ps1 cut-context -Context <name>.context.json` (or `art.ps1 cut -Layout <name>.layout.json`); newest image in Downloads by default -> `parts\` |
 | 6. Check, then animated preview | us, then owner | `parts\_check.png`; `job.js` + `art.ps1 preview` -> `preview.html` |
 | 7. Redo failing slots only | owner, us | the redo prompt; `art.ps1 cut ... -Only <ids>` |
 | 8. Into the mod | us | "Into the game" below |
+
+### Gemini API (steps 3, 4 and 7 without the Gemini app)
+
+**Approval first, every call.** Show in the chat the prompt, the attached files in order, the model, the size and the
+number of images, then wait for the owner's yes to that request. One yes is one call: a redo, a retry or a changed
+prompt asks again. Never from a script, a loop, a test or a subagent. After the call, show the image and the token
+count (`usageMetadata`). If the owner's answer is not a clear yes, do not send.
+
+**Key.** `~/.config/gemini-api.json` (`%USERPROFILE%\.config\gemini-api.json`): `api_key`, plus the project's name and
+number. The same key is in the user environment variable `GEMINI_API_KEY`. It is the owner's: never copy it into a
+repository, a log, a command line others see or a file of ours. No file and no variable: the owner runs Gemini.
+
+**Call.** `POST https://generativelanguage.googleapis.com/v1beta/models/<model>:generateContent`, key in the header
+`x-goog-api-key`. Model `gemini-3.1-flash-image` (Nano Banana 2); `gemini-3-pro-image` (Nano Banana Pro) only when
+the owner asks for it. Attached images go first as `inlineData` parts, then the prompt as a text part:
+
+```powershell
+$cfg  = Get-Content "$env:USERPROFILE\.config\gemini-api.json" -Raw | ConvertFrom-Json
+$imgs = @('<sheet.png>', '<target.png>') | ForEach-Object {
+  @{ inlineData = @{ mimeType = 'image/png'; data = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_)) } } }
+$body = @{ contents = @(@{ parts = @($imgs) + @(@{ text = '<the approved prompt>' }) })
+           generationConfig = @{ responseModalities = @('IMAGE'); imageConfig = @{ imageSize = '1K' } } } |
+        ConvertTo-Json -Depth 10
+$r = Invoke-RestMethod -Method Post -ContentType 'application/json' -Body $body `
+       -Uri 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent' `
+       -Headers @{ 'x-goog-api-key' = $cfg.api_key }
+$img = $r.candidates[0].content.parts | Where-Object inlineData | Select-Object -First 1
+$ext = if ($img.inlineData.mimeType -eq 'image/png') { 'png' } else { 'jpg' }
+[IO.File]::WriteAllBytes("<job>\gemini\<name>.$ext", [Convert]::FromBase64String($img.inlineData.data))
+$r.usageMetadata
+```
+
+- Save into the job's `_previews\art\<job>\gemini\`, then cut with `-Image <file>` (the cut tools otherwise take the
+  newest image in Downloads). The answer is often JPEG; the art tools read PNG and JPEG alike.
+- `imageSize`: `512` for a quick icon try, `1K` by default, `2K` for a sheet with many small slots; the same aspect as
+  the sheet (`imageConfig.aspectRatio`, e.g. `1:1`, `4:3`, `16:9`). A bigger size costs more.
+- Nothing comes back but text, or a `finishReason` other than `STOP`: show the owner the answer and ask before trying
+  again.
 
 ### 1. Spec from the game
 

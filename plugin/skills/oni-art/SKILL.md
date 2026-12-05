@@ -5,14 +5,22 @@ description: New art for an Oxygen Not Included mod - icons, sprites, building o
 
 # New art with Gemini
 
-The owner draws nothing and we draw nothing: the owner runs Gemini's image model with prompts and reference images we
-prepare, saves the result in Downloads, and we do everything after that. Full process, tools and the game facts it
+The owner draws nothing and we draw nothing: Gemini's image model does, from prompts and reference images we prepare.
+Either the owner runs it in Gemini and saves the result in Downloads, or, once the owner approves the exact request in
+the chat, we send it through the Gemini API with the owner's key (`~/.config/gemini-api.json`; "Gemini API" in the
+reference). We do everything after that. Full process, tools and the game facts it
 relies on (how skin tones, gloves and faces are assembled): [reference/art-with-gemini.md](reference/art-with-gemini.md).
 Tools: `<toolbox>\tools\art\` (`art.ps1`, `ArtTools.cs`, `ArtContext.cs`, `ArtExport.cs`, `preview.html`); `<toolbox>`
 is defined in the `oni-modding` skill.
 
 ## Rules, every time
 
+- **Never generate without the owner's yes, every single time.** Each call to the Gemini API costs the owner money.
+  Before every call, show in the chat the exact prompt, the files attached, the model, the image size and how many
+  images, then stop and wait. Send only after the owner answers yes to that request. A yes covers that one call only:
+  a redo, a variation, a retry after an error or a changed prompt needs a new yes. Never call it from a script, a
+  loop, a test or a subagent, and never to "check" something. After each call, show the result and say what it cost
+  in tokens.
 - **The game's own pieces first.** When a pose can be made from the game's parts (its glove frame carried along a
   posed forearm), use them: they attach as in vanilla and keep every outfit, suit and bionic part. Draw new art only
   where the game has nothing.
@@ -23,7 +31,8 @@ is defined in the `oni-modding` skill.
   only for pieces with no context (icons).
 - **Everything that must fit together comes from one generation**: one sheet with all frames or pieces of a
   job, so style, scale, line weight and shading match. Separate generations do not fit when animated.
-- **Prompts are pasted in the chat** for the owner to copy, with the exact files to attach. Never in a text file.
+- **Prompts are pasted in the chat**, with the exact files to attach, never in a text file: the owner copies them into
+  Gemini, or approves them for the API.
 - **Ask for a flat #00FF00 background** and no green in the art; several variations (2x2) for a single icon.
 - **Anything that moves gets an animated HTML/JS preview** at the game's own frame rate before it goes into the mod;
   static art is shown in place in the mod's UI mock-up. The owner approves first.
