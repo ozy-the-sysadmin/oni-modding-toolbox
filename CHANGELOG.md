@@ -3,6 +3,13 @@
 Each released version is a git tag `v<version>`; mods name the version they use (see
 `plugin/skills/oni-modding/reference/toolbox-versions.md`).
 
+## 0.8.1 (2026-12-08)
+
+- The standard forbids micro tests in plain words: a test pilots the game like a player and asserts what can be
+  observed; tests that read prefabs, registries or internal state, probes and dumps are deleted, not upgraded; no test
+  is required per feature. "Option off leaves no trace" and "loads without the mod" are checked by running the game.
+  `conventions.md`, `options-and-saves.md`, `debugging-and-testing.md`, the `oni-testing` skill and the harness README.
+
 ## 0.8.0 (2026-12-08)
 
 - Background test games no longer sign into Steam: they run on an offline stand-in for `steam_api64.dll`, generated
