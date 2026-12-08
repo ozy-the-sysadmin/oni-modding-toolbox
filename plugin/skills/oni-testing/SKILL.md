@@ -53,6 +53,9 @@ Without the MCP server, the same from PowerShell in the mod repository:
   RAM) is reached; do not override the guard to squeeze in another game, finish or stop one instead.
 - **Never the player's game.** A start is refused while the player's own game runs. A game started by another agent's
   older harness shows as "not a harness instance": `-AllowOthers` starts beside it, leave it running.
+- **No Steam.** Test games run on an offline Steam stand-in (all DLCs owned, no Workshop items), so they never take
+  the player's Steam session on another device (a Steam Deck). `-RealSteam` (script only) signs a test game in;
+  only for something that needs the Workshop or Steam itself, and only when the player is not playing elsewhere.
 - **Batch.** Few launches, many checks per launch; a test takes steps in its argument (`"setup;run;check"`).
 - **What the harness cannot confirm**: looks with real fonts at the player's scale, real mouse and controller feel,
   touch. List those for the player.

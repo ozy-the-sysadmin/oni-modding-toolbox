@@ -3,6 +3,15 @@
 Each released version is a git tag `v<version>`; mods name the version they use (see
 `plugin/skills/oni-modding/reference/toolbox-versions.md`).
 
+## 0.8.0 (2026-12-08)
+
+- Background test games no longer sign into Steam: they run on an offline stand-in for `steam_api64.dll`, generated
+  from the game's own Steamworks.NET and built once per game build with llvm-mingw (downloaded once, checked against its
+  SHA-256). Steam allows one device to play at a time, so a test game used to disconnect the player's own game on
+  another device (a Steam Deck) and knock this PC's Steam offline, which then broke Workshop uploads. `-RealSteam`
+  restores the old behaviour. Harness README, "Steam".
+- Harness README, "Updating Moono": the harness never installs Moono's updates by itself; how to install one.
+
 ## 0.7.0 (2026-12-05)
 
 - New skill `oni-playing`: how an advanced Oxygen Not Included player plays, for agents that pilot the game through

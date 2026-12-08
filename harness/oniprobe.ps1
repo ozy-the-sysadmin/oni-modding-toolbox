@@ -69,6 +69,7 @@ param(
   [switch]$VSyncOff,
   [ValidateSet('borderless', 'windowed', 'exclusive')][string]$WindowMode = 'borderless',
   [string[]]$MoonoArgs = @(),
+  [switch]$RealSteam,    # sign the test game into Steam (default: the offline stand-in, see README "Steam")
   [switch]$Headless,
   [ValidateSet('Idle', 'BelowNormal', 'Normal')][string]$Priority = 'BelowNormal'
 )
@@ -489,6 +490,22 @@ public static class OniProbeBgWin {
 }
 '@
 }
+# The game's install folder: ONIPROBE_GAME_DIR, else the Steam library that holds it.
+function Find-GameDir {
+  if ($env:ONIPROBE_GAME_DIR) { return $env:ONIPROBE_GAME_DIR }
+  $steam = (Get-ItemProperty 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).SteamPath
+  if (-not $steam) { throw 'Oxygen Not Included not found: set ONIPROBE_GAME_DIR to its install folder' }
+  $libraries = @($steam)
+  $vdf = Join-Path $steam 'steamapps\libraryfolders.vdf'
+  if (Test-Path -LiteralPath $vdf) {
+    foreach ($m in [regex]::Matches([IO.File]::ReadAllText($vdf), '"path"\s+"([^"]+)"')) { $libraries += $m.Groups[1].Value.Replace('\\', '\') }
+  }
+  foreach ($l in $libraries) {
+    $dir = Join-Path $l 'steamapps\common\OxygenNotIncluded'
+    if (Test-Path -LiteralPath (Join-Path $dir 'OxygenNotIncluded_Data')) { return $dir }
+  }
+  throw 'Oxygen Not Included not found in the Steam libraries: set ONIPROBE_GAME_DIR to its install folder'
+}
 function FH([string]$p) { if (Test-Path -LiteralPath $p) { (Get-FileHash -LiteralPath $p).Hash } else { 'ABSENT' } }
 function Listing([string]$tag, [string]$dir) {
   if (-not (Test-Path -LiteralPath $dir)) { return @("$tag ($dir absent)") }
@@ -678,6 +695,16 @@ switch ($Action) {
         if ($LockInput) { $mArgs += '--background' }
         if ($GameTweak -ne 'default') { $mArgs += @('--game-tweak', $GameTweak) }
         if ($VSyncOff) { $mArgs += @('--vsync-count', '0') }
+        # Steam lets one device play at a time: a test game signed in as the player would disconnect the player's own
+        # game (a Steam Deck). The stand-in answers for Steam; Moono takes it only in a test run (ONI_HOST_NO_DIALOG=1,
+        # which also keeps its dialogs and launcher away).
+        $gameEnv = @()
+        if (-not $RealSteam) {
+          $standIn = & "$harness\SteamStandIn\build.ps1" -GameDir (Find-GameDir) | Select-Object -Last 1
+          $mArgs += @('--native-override', "steam_api64=$standIn")
+          $gameEnv = @(Get-ChildItem env: | ForEach-Object { "$($_.Name)=$($_.Value)" }) + 'ONI_HOST_NO_DIALOG=1'
+          Write-Host "Steam: offline stand-in ($standIn); -RealSteam signs the test game into Steam"
+        }
         if ($MoonoArgs.Count) { $mArgs += $MoonoArgs }
         $argStr = ($mArgs | ForEach-Object { if ($_ -match '\s') { "`"$_`"" } else { $_ } }) -join ' '
         $ready = $false; $reply = ''; $launch = Get-Date
@@ -692,13 +719,20 @@ switch ($Action) {
           # WmiPrvSE has no such right, so any activation becomes a taskbar flash. SW_SHOWMINNOACTIVE as well.
           $launched = $false
           try {
-            $si = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = [uint16]7 }
+            $siProps = @{ ShowWindow = [uint16]7 }
+            # A process WMI creates does not inherit ours: the whole environment is passed, with the test-run marker.
+            if ($gameEnv.Count) { $siProps.EnvironmentVariables = [string[]]$gameEnv }
+            $si = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property $siProps
             $cr = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
               CommandLine = "`"$moonoExePath`" $argStr"; CurrentDirectory = $moonoDir; ProcessStartupInformation = $si }
             if ($cr.ReturnValue -eq 0) { $launched = $true; Write-Host "started through WMI (no foreground right), pid $($cr.ProcessId)" }
             else { Write-Host "WMI start failed ($($cr.ReturnValue)); falling back to Start-Process" }
           } catch { Write-Host "WMI start failed ($($_.Exception.Message)); falling back to Start-Process" }
-          if (-not $launched) { Start-Process $moonoExePath -ArgumentList $argStr -WorkingDirectory $moonoDir | Out-Null }
+          if (-not $launched) {
+            if ($gameEnv.Count) { $env:ONI_HOST_NO_DIALOG = '1' }
+            try { Start-Process $moonoExePath -ArgumentList $argStr -WorkingDirectory $moonoDir | Out-Null }
+            finally { if ($gameEnv.Count) { Remove-Item Env:ONI_HOST_NO_DIALOG -ErrorAction SilentlyContinue } }
+          }
           # The process exists and names our run home: the next start can count it, and sees its port.
           Exit-StartLock
           $limit = $TimeoutSec; if ($limit -le 0) { $limit = 420 }

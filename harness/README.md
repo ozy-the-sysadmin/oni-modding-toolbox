@@ -210,12 +210,41 @@ Limits:
   (CoreCLR checks access).
 - `--run-home` redirects `Application.temporaryCachePath` but not .NET's `Path.GetTempPath()`: `%TEMP%` files are shared
   with the owner's and with other instances.
-- Steam installs subscribed Workshop mods into the run home's `mods` folder; the main menu may then show a "MOD EVENTS"
-  dialog (`send dialogs/close`).
+- With `-RealSteam`, Steam installs subscribed Workshop mods into the run home's `mods` folder; the main menu may then
+  show a "MOD EVENTS" dialog (`send dialogs/close`). The stand-in has no Workshop items.
 - `os` input stays foreground-only (it acts on the real desktop).
 - Moono may show a message box once if several Steam installs of the game exist.
 - A launch with under about 1 GB of free RAM failed at start-up with an out-of-memory error; the memory guard keeps far
   above that.
+
+### Steam
+
+Steam lets one device play at a time: a test game signed in as the player takes their session, and a game they play
+elsewhere (a Steam Deck) is disconnected, or knocks this PC's Steam offline. So a background test game never signs
+into Steam: it runs on an offline stand-in for `steam_api64.dll` (`SteamStandIn/`), and Steam shows nothing running
+(`RunningAppID` 0 under `HKCU\Software\Valve\Steam`).
+
+- `SteamStandIn/gen.cs` reads every native function the game's own Steamworks.NET binds
+  (`com.rlabrecque.steamworks.net.dll`, 930 in U60) and writes a C file with one export each: a harmless default, except
+  what the game needs to start (Steam running, signed in, the game and every DLC owned, English, app 457140). No
+  Workshop items, no callbacks, nothing sent anywhere.
+- `SteamStandIn/build.ps1` compiles it once per game build (and generator) into
+  `%LOCALAPPDATA%\oni-modding-toolbox\steam-stand-in\<hash>\steam_api64.dll`, with llvm-mingw (a pinned release, checked
+  against its SHA-256, downloaded once into `%LOCALAPPDATA%\oni-modding-toolbox	ools`, about 190 MB).
+- `start` passes it to Moono as `--native-override steam_api64=<dll>` with `ONI_HOST_NO_DIALOG=1` in the game's
+  environment: Moono takes an override only in a test run, which that variable marks (it also keeps Moono's dialogs and
+  launcher away). The log says `Native steam_api64: <path> (--native-override)`.
+- The game folder comes from `ONIPROBE_GAME_DIR`, else the Steam library holding Oxygen Not Included.
+- `-RealSteam` signs the test game into Steam as before (Workshop items, Steam's own behaviour). Publishing
+  (`oni-publishing`) always uses the real Steam client, for the few seconds of the upload.
+
+### Updating Moono
+
+The harness starts the newest installed player directly, and Moono installs the updates Steam downloads only when its
+own launcher starts, so the harness never updates Moono by itself. When a Moono bug fixed upstream still shows, compare
+`%LOCALAPPDATA%\oni-moono\versioned\state\current` with the version in the Workshop copy's `SHA256SUMS`, and install it
+by starting once through the launcher (still isolated), then stop:
+`oniprobe.ps1 start -Background -MainMenu -NoBuild -MoonoExe "$env:LOCALAPPDATA\oni-moono\versioned\OniMoono.exe"`.
 
 ## Foreground mode
 
