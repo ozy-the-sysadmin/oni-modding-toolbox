@@ -71,12 +71,16 @@ Unranked; most rules below apply one of them. Where two pull apart, use judgment
 
 ## Tests
 
-Same rule as the go-app standard: verify against the running program, never with unit tests on helpers.
+Same rule as the go-app standard: verify against the running program. No micro tests: no unit tests, no test that
+reads prefabs, registries, options, types or internal fields, no probe, dump or diagnostic kept as a test. Micro tests
+are deleted, not upgraded.
 
-- The running program is the game under Moono, driven by the harness (`tools/`). A test drives the game through what a
-  player can do and asserts what the player or the game can observe. It survives a refactor of the feature's internals.
-- A test exists where behaviour is central or easy to break (a feature's effect, saved data, option off, layout). No
-  test that restates the implementation.
+- The running program is the game under Moono, driven by the harness (`tools/`). A test pilots the game like a player
+  (builds, spawns, runs game time, clicks, presses keys) and asserts what the player or the game can observe. It
+  survives a refactor of the feature's internals.
+- A test exists only where a piloted test is wanted for behaviour that is central or easy to break. None is required
+  per feature; a missing test is not a review gap. Checks such as "option off leaves no trace" or "a save loads without
+  the mod" are made by running the game, not by a test file that reads state.
 - Deterministic: fixed seeds and saves, no reliance on timing beyond what the harness waits for.
 - A failure says what it got and what it wanted: `"slots: got 5, want 6"`, never `"wrong"`.
 
@@ -162,8 +166,8 @@ it off, saved data that survives removal.
 7. **DLCs.** Guard DLC content (`FeatureDlc` flag, `DlcManager` checks); never reference content that may be absent.
 8. **Quality.** No per-frame allocations or scans of all objects; cache reflection; use the game's events. Verify every
    game member against the decompiled game, not memory.
-9. **Test and document.** A test in `tools/tests/<Id>Test.cs`; a row in the mod's feature list; a design file for a
-   big feature.
+9. **Test and document.** A piloted test in `tools/tests/<Id>Test.cs` only where one is wanted (see [Tests](#tests));
+   a row in the mod's feature list; a design file for a big feature.
 10. **Change note.** Anything a player would notice adds `changes/<topic>.<kind>.md` (kind `new`, `changed`, `fixed`)
    in the same commit: one plain line for players. See Versions below.
 
@@ -214,8 +218,9 @@ it off, saved data that survives removal.
 - [ ] This page followed: nothing written twice, no reflection where direct access works, no comment
       that restates code or records history, nothing per frame that allocates.
 - [ ] New feature: option, registry line, `[FeatureInfo]`, text, conflicts, saved data via `PrefabComponents`.
-- [ ] Option off at load leaves no trace (run `AllOff.cs` when you touched patches, prefabs or saved data).
-- [ ] A save made with the feature on loads with it off and without the mod.
+- [ ] Option off at load leaves no trace: checked in game by loading a colony with the option off (when you touched
+      patches, prefabs or saved data).
+- [ ] A save made with the feature on loads, and plays, with it off and without the mod: checked in game.
 - [ ] Tested in game under Moono in the background; owner-profile difference 0; no game process left; temp files removed.
 - [ ] Screenshots you mention were looked at; UI checked at 100 % and 135 % and 1280x800.
 - [ ] What needs the original player is listed for the owner.

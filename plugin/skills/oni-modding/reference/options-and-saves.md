@@ -71,20 +71,18 @@ SweepyDockPorts, SuitTrashOutput, IncubatorSignal (pipes stay, carry nothing); R
 (items drop beside the robot); BottleTransport (bottles in Conveyor Loaders drop beside them); NoManualDelivery
 (unticked boxes forgotten: keeping them would block deliveries); RemoteWork off-world home dock; MoreRooms room types.
 
-## Testing "off"
+## Checking "off"
 
-- `tools/tests/AllOff.cs`: `write` an all-off `config.json` into the run home, restart, then `Audit ""` on a colony that
-  never used the mod (expect nothing of ours on prefabs, objects or `SaveGame`; restart-required features unpatched)
-  and `Audit live` (turn the live features on, components arrive, turn off). `Seed` / `Load` / `Kept` / `Restored` check
-  the keep-when-off path across a restart. `delete` removes the file.
-- `tools/tests/KeepOffTest.cs`: Vacillator, Vacillator site and backwall order built with the options on, loaded after
-  a restart with them off.
+Checked by running the game, never by a test file that reads state (see the standard, Tests).
+
+- All off at load: in the harness instance's run home, write the mod's `config.json` with every option off, restart,
+  load a colony that never used the mod and one that did. Both load and play; the log has no exception of ours; what
+  the colony built with the options on is still there and inert.
+- On, then off: build with the options on, save, restart with them off, load; then once more without the mod. The
+  colony loads and plays each time.
 - Trap: turning a live feature on in a session puts its component on the prefabs until the restart. Check "kept only
   where saved" after a restart, never with an in-session load.
 - Trap: an object spawned and saved in the same frame is not in the save (it joins the save lists in `OnSpawn`).
-
-Last measured (2026-11-22, Moono, test session 2): `Audit ""` 28/28 on a never-used colony, `Kept` 19/19, `Restored`
-17/17, KeepOff 20/20; at the rename (2026-11-25) `Audit ""` 28/28 and `live` 42/42.
 
 ## The options file
 

@@ -324,6 +324,9 @@ paused (the mod-mismatch dialog pauses it).
 
 ## Writing a test
 
+A test pilots the game like a player and asserts what the player or the game can observe; no micro tests (the
+`oni-modding` skill's `reference/conventions.md`, Tests).
+
 A test is one `.cs` file (in the mod repository, e.g. `tools\tests\`) with a public static class and one of these methods:
 
 ```csharp

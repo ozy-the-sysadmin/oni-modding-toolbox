@@ -64,6 +64,10 @@ Without the MCP server, the same from PowerShell in the mod repository:
 
 ## Writing a test
 
+A test pilots the game like a player (builds, spawns, runs game time, clicks, presses keys) and asserts what the
+player or the game can observe. No micro tests: nothing that only reads prefabs, registries, options or internal
+fields, and no probe or dump kept as a test file (the standard, `oni-modding` skill, `reference/conventions.md`).
+
 One `.cs` file in `tools/tests/`, namespace `OniTests`, a `public static class` with
 `public static IEnumerator Run(string arg, StringBuilder output)` (or a one-frame `string Run(string arg)`):
 

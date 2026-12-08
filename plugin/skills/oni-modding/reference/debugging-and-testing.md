@@ -164,9 +164,7 @@ Sandbox [code: AC/ToolMenu.cs OnKeyDown; AC/Game.cs]:
 3. If boot was interrupted, the next boot is in mod safe mode; with a Dev mod enabled this is skipped automatically.
    [code: AC/KMod/Manager.cs LoadModDBAndInitialize]
 4. Use a disposable save; on U60 saves cannot be reopened by the live build. [measured: CLAUDE.md, reports/u60-port-1.md]
-5. Unit tests outside Unity: game assemblies can be loaded by a plain .NET Framework console app for pure logic (the
-   project ran its shipping DLL against the game assemblies to test config round-trips) [measured:
-   reports/build10-options-and-release.md section 3.3]. Anything touching Unity objects needs the game.
+5. No unit tests outside Unity: our mods verify only in the running game (the standard, Tests).
 
 ## How the performance project drove the game (McProbe)
 
