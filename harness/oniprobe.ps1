@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   In-game test harness driver for Oxygen Not Included mods (developer only). See README.md beside this script.
 
@@ -27,7 +27,7 @@
   .\oniprobe.ps1 restore                               # remove mods\Dev\OniProbe and its mods.json entry
 #>
 param(
-  [Parameter(Mandatory = $true, Position = 0)][ValidateSet('start', 'send', 'test', 'log', 'stop', 'restore', 'os', 'list')][string]$Action,
+  [Parameter(Mandatory = $true, Position = 0)][ValidateSet('start', 'send', 'test', 'accept', 'log', 'stop', 'restore', 'os', 'list')][string]$Action,
   [Parameter(Position = 1)][string]$Arg1 = '',
   [Parameter(Position = 2)][string]$Arg2 = '',
   [Parameter(Position = 3)][string]$Arg3 = '',
@@ -600,6 +600,35 @@ function Show-LogTail([datetime]$after) {
     Select-Object -Last 40 | ForEach-Object { $_.Line }
 }
 
+# ---------------------------------------------------------------- test assemblies
+# Compiles test sources (and TestKit, TestLab, the testKit files; with -Acceptance the Gherkin runner and common steps
+# too) against the DLLs deployed for this session (the run home's in background mode) and the session's extra mods,
+# into a uniquely named DLL; returns its path. The 40 newest are kept.
+function Build-TestDll([string]$stem, [string[]]$files, [switch]$Acceptance) {
+  $probeDll = "$devDir\$probeId\$probeId.dll"; $modDll = "$devDir\$modId\$modId.dll"
+  foreach ($d in $probeDll, $modDll) { if (-not (Test-Path $d)) { throw "$d missing (run oniprobe.ps1 start first)" } }
+  foreach ($f in $testKit) { if (-not (Test-Path -LiteralPath $f)) { throw "oniprobe.json testKit file not found: $f" } }
+  $asm = "OniTest_${stem}_$(Get-Date -Format 'MMddHHmmssfff')"
+  $tbBin = "$buildDir\tests\bin"
+  $tb = Get-Date
+  $bArgs = @("$harness\tests\TestBuild.csproj", '-c', 'Release', '-nologo', '-v', 'q', "-p:TestAsm=$asm",
+    "-p:ModName=$modId", "-p:ModDll=$modDll", "-p:OniProbeDll=$probeDll", "-p:ModRepo=$repoRoot",
+    "-p:TestOut=$tbBin/", "-p:BaseIntermediateOutputPath=$buildDir\tests\obj/")
+  # %3B: a ';' would end the -p value.
+  if ($Acceptance) { $bArgs += '-p:Acceptance=true'; if ($files.Count) { $bArgs += "-p:AcceptanceFiles=$($files -join '%3B')" } }
+  elseif ($files.Count) { $bArgs += "-p:TestFile=$($files[0])" }
+  if ($testKit.Count) { $bArgs += "-p:TestKitFiles=$($testKit -join '%3B')" }
+  $extra = @(Get-ExtraMods)
+  if ($extra.Count) { $bArgs += "-p:ExtraRefs=$(($extra | ForEach-Object { $_.Dll }) -join '%3B')"; $bArgs += "-p:ExtraNames=$(($extra | ForEach-Object { $_.Name }) -join '%3B')" }
+  $out = dotnet build @bArgs 2>&1
+  if ($LASTEXITCODE -ne 0) { $out | Where-Object { $_ -match 'error' } | Select-Object -Unique | Out-Host; Write-Host 'BUILD FAILED'; exit 1 }
+  $dll = "$tbBin\$asm.dll"
+  if (-not (Test-Path $dll)) { throw "build produced no $dll" }
+  Write-Host ("compiled $asm in {0:F1} s" -f ((Get-Date) - $tb).TotalSeconds)
+  Get-ChildItem $tbBin -Filter 'OniTest_*' | Sort-Object LastWriteTime -Descending | Select-Object -Skip 40 | Remove-Item -Force -ErrorAction SilentlyContinue
+  return $dll
+}
+
 # ---------------------------------------------------------------- log
 function Read-NewLog([long]$from) {
   $fs = [IO.File]::Open($log, 'Open', 'Read', 'ReadWrite')
@@ -894,29 +923,8 @@ switch ($Action) {
       $ns = [regex]::Match($src, 'namespace\s+([\w\.]+)')
       if ($ns.Success) { $type = $ns.Groups[1].Value + '.' + $type }
     }
-    # Compiled against the DLLs deployed for this session (the run home's in background mode).
-    $probeDll = "$devDir\$probeId\$probeId.dll"; $modDll = "$devDir\$modId\$modId.dll"
-    foreach ($d in $probeDll, $modDll) { if (-not (Test-Path $d)) { throw "$d missing (run oniprobe.ps1 start first)" } }
-    foreach ($f in $testKit) { if (-not (Test-Path -LiteralPath $f)) { throw "oniprobe.json testKit file not found: $f" } }
     $stem = [regex]::Replace([IO.Path]::GetFileNameWithoutExtension($file), '[^A-Za-z0-9_]', '_')
-    $asm = "OniTest_${stem}_$(Get-Date -Format 'MMddHHmmssfff')"
-    $tbBin = "$buildDir\tests\bin"
-    $tb = Get-Date
-    $bArgs = @("$harness\tests\TestBuild.csproj", '-c', 'Release', '-nologo', '-v', 'q', "-p:TestFile=$file", "-p:TestAsm=$asm",
-      "-p:ModName=$modId", "-p:ModDll=$modDll", "-p:OniProbeDll=$probeDll", "-p:ModRepo=$repoRoot",
-      "-p:TestOut=$tbBin/", "-p:BaseIntermediateOutputPath=$buildDir\tests\obj/")
-    # %3B: a ';' would end the -p value.
-    if ($testKit.Count) { $bArgs += "-p:TestKitFiles=$($testKit -join '%3B')" }
-    # and against the extra mods of this session, publicized like the mod
-    $extra = @(Get-ExtraMods)
-    if ($extra.Count) { $bArgs += "-p:ExtraRefs=$(($extra | ForEach-Object { $_.Dll }) -join '%3B')"; $bArgs += "-p:ExtraNames=$(($extra | ForEach-Object { $_.Name }) -join '%3B')" }
-    $out = dotnet build @bArgs 2>&1
-    if ($LASTEXITCODE -ne 0) { $out | Where-Object { $_ -match 'error' } | Select-Object -Unique | Out-Host; Write-Host 'BUILD FAILED'; exit 1 }
-    $dll = "$tbBin\$asm.dll"
-    if (-not (Test-Path $dll)) { throw "build produced no $dll" }
-    Write-Host ("compiled $asm in {0:F1} s; running $type.$method" -f ((Get-Date) - $tb).TotalSeconds)
-    # keep the 40 newest test DLLs
-    Get-ChildItem $tbBin -Filter 'OniTest_*' | Sort-Object LastWriteTime -Descending | Select-Object -Skip 40 | Remove-Item -Force -ErrorAction SilentlyContinue
+    $dll = Build-TestDll $stem @($file)
     $to = $TimeoutSec; if ($to -le 0) { $to = 120 }
     if ($to -gt 320) { $to = 320 }
     Assert-OurGameRuns
@@ -925,6 +933,169 @@ switch ($Action) {
     $r
     if ($r -match 'RESULT PASS' -and $r -notmatch 'RESULT FAIL') { exit 0 }
     if ($r -match 'RESULT FAIL|EXCEPTION|TIMEOUT|^ERR') { exit 1 }
+    exit 0
+  }
+
+  'accept' {
+    # Acceptance run (ACCEPTANCE.md): the Gherkin features of the mod's acceptance folder, or those named in Arg1
+    # (files or folders, comma-separated), each scenario in its launch (tags @base-game, @save:<file>, @without-mod),
+    # a failure run again once (flaky when it then passes), a passing scenario with @option: tags run again with
+    # those options off (it must fail then). Report in .oniprobe\<instance>\acceptance\<time>\report.md, one result
+    # record per feature in the acceptance folder's results\.
+    if (-not $Background) { throw 'accept runs in the background only: add -Background' }
+    $accRel = $(if ($cfg.acceptance) { [string]$cfg.acceptance } else { 'tests/acceptance' })
+    $accDir = Join-Path $repoRoot $accRel
+    if (-not (Test-Path -LiteralPath $accDir)) { throw "no acceptance folder $accDir (oniprobe.json acceptance)" }
+    $featureFiles = @()
+    if ($Arg1) {
+      foreach ($p in ($Arg1 -split ',')) {
+        $full = (Resolve-Path $p.Trim()).Path
+        if (Test-Path -LiteralPath $full -PathType Container) { $featureFiles += @(Get-ChildItem -LiteralPath $full -Recurse -Filter '*.feature' | ForEach-Object { $_.FullName }) }
+        else { $featureFiles += $full }
+      }
+    } else { $featureFiles = @(Get-ChildItem -LiteralPath $accDir -Recurse -Filter '*.feature' | ForEach-Object { $_.FullName }) }
+    if (-not $featureFiles.Count) { throw "no .feature files in $accDir" }
+    $stepFiles = @(Get-ChildItem -LiteralPath $accDir -Recurse -Filter '*.cs' | Where-Object { $_.FullName -notmatch '\\(obj|bin|results)\\' } | ForEach-Object { $_.FullName })
+    $runDir = "$instDir\acceptance\$(Get-Date -Format 'yyyy-MM-dd_HHmmss')"
+    New-Item -ItemType Directory -Force $runDir | Out-Null
+    $psExe = (Get-Process -Id $PID).Path
+    function Invoke-Self([string[]]$a) {
+      $all = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath) + $a + @('-Background', '-Instance', $Instance, '-Repo', $repoRoot)
+      & $psExe @all | Out-Host
+      $code = $LASTEXITCODE
+      if (Test-Path "$state\port.txt") { Set-Base ([int](Get-Content "$state\port.txt" | Select-Object -First 1)) }
+      return $code
+    }
+    function Get-LaunchKey([string[]]$tags) {
+      $k = @()
+      foreach ($t in $tags) { if ($t -eq 'base-game' -or $t -eq 'without-mod' -or $t -like 'save:*') { $k += $t } }
+      if (-not $k.Count) { return 'default' }
+      return (($k | Sort-Object) -join ' ')
+    }
+    function Start-Launch([string]$key) {
+      $a = @('start', '-NoBuild')
+      foreach ($t in ($key -split ' ')) {
+        if ($t -eq 'base-game') { $a += '-BaseGame'; if ($cfg.acceptanceBaseGameSave -and $key -notmatch 'save:') { $a += @('-Save', [string]$cfg.acceptanceBaseGameSave) } }
+        elseif ($t -eq 'without-mod') { $a += '-WithoutMod' }
+        elseif ($t -like 'save:*') { $a += @('-Save', $t.Substring(5)) }
+      }
+      if (@(Get-OurBgGames).Count) { [void](Invoke-Self @('stop')) }
+      Write-Host "== launch: $key"
+      return (Invoke-Self $a)
+    }
+
+    $startedHere = $false
+    $current = 'default'
+    if (-not @(Get-OurBgGames).Count) {
+      Write-Host "== launch: default (build, deploy)"
+      if ((Invoke-Self @('start')) -ne 0) { throw "could not start instance '$Instance'" }
+      $startedHere = $true
+    } else { Write-Host "== using the running instance '$Instance' as the default launch" }
+    $dll = Build-TestDll 'Acceptance' $stepFiles -Acceptance
+    $runner = 'OniTests.Acceptance.Runner'
+    function Invoke-Runner([string]$arg, [int]$timeout) {
+      return (Send "run?dll=$dll&type=$runner&method=Run&arg=$arg&timeout=$timeout" ($timeout + 30))
+    }
+
+    # What the game and the mod are: in every record.
+    $gameBuild = Send 'get?p=KleiVersion.ChangeList' 10
+    if ($gameBuild) { $gameBuild = ($gameBuild -replace '^(ok\s*)?', '').Trim() } else { $gameBuild = '?' }
+    $modVersion = '?'
+    $mi = "$devDir\$modId\mod_info.yaml"
+    if (Test-Path $mi) { $vm = Select-String -LiteralPath $mi -Pattern '^\s*version:\s*(.+)$' | Select-Object -First 1; if ($vm) { $modVersion = $vm.Matches[0].Groups[1].Value.Trim().Trim("'", '"') } }
+
+    # The scenarios, from the game (the same reader that runs them).
+    $scenarios = New-Object System.Collections.Generic.List[object]
+    $undefined = New-Object System.Collections.Generic.List[string]
+    $featureNames = @{}
+    foreach ($f in $featureFiles) {
+      $r = Invoke-Runner "list:$f" 60
+      if ($null -eq $r) { throw "no reply listing $f" }
+      foreach ($line in ($r -split "`r?`n")) {
+        $c = $line -split "`t"
+        if ($c[0] -eq 'FEATURE') { $featureNames[$f] = $c[1] }
+        elseif ($c[0] -eq 'SCENARIO') {
+          $tags = @($c[3] -split ',' | Where-Object { $_ })
+          $timeout = 600; foreach ($t in $tags) { if ($t -like 'timeout:*') { $timeout = [int]$t.Substring(8) } }
+          $scenarios.Add([pscustomobject]@{ File = $f; Index = [int]$c[1]; Line = [int]$c[2]; Tags = $tags; Name = $c[4]
+            Launch = (Get-LaunchKey $tags); Options = @($tags | Where-Object { $_ -like 'option:*' }); Timeout = $timeout
+            Verdict = ''; Reason = ''; Control = ''; Runs = 0; LogErrors = @() })
+        }
+        elseif ($c[0] -eq 'UNDEFINED') { $undefined.Add("$([IO.Path]::GetFileName($f)):$($c[2]) $($c[3]) -- $($c[4])") }
+        elseif ($line -match '^ERR') { $undefined.Add("$([IO.Path]::GetFileName($f)): $line") }
+      }
+    }
+    $skip = @($scenarios | Where-Object { $_.Tags -contains 'original-player' -or $_.Tags -contains 'skip' })
+    foreach ($s in $skip) { $s.Verdict = 'skipped'; $s.Reason = $(if ($s.Tags -contains 'original-player') { 'for the original player' } else { '@skip' }) }
+    Write-Host ("{0} scenarios in {1} features, {2} undefined steps" -f $scenarios.Count, $featureFiles.Count, $undefined.Count)
+
+    function Invoke-Scenario($s, [switch]$Control) {
+      $arg = "run:$($s.File)#$($s.Index)"; if ($Control) { $arg += ':control' }
+      $r = Invoke-Runner $arg $s.Timeout
+      $s.Runs++
+      $name = '{0}-{1}{2}-{3}.txt' -f [IO.Path]::GetFileNameWithoutExtension($s.File), $s.Index, $(if ($Control) { '-control' } else { '' }), $s.Runs
+      if ($null -eq $r) { $r = "VERDICT blocked no reply from the game within $($s.Timeout + 30) s" }
+      [IO.File]::WriteAllText("$runDir\$name", $r)
+      $vm = [regex]::Match($r, '(?m)^VERDICT (\w+)\s*(.*)$')
+      $v = $(if ($vm.Success) { $vm.Groups[1].Value } elseif ($r -match 'TIMEOUT') { 'blocked' } else { 'blocked' })
+      $why = $(if ($vm.Success) { $vm.Groups[2].Value.Trim() } elseif ($r -match 'TIMEOUT[^\r\n]*') { $Matches[0] } else { ($r -split "`n" | Select-Object -Last 1) })
+      $errs = @([regex]::Matches($r, '(?m)^LOGERR (.+)$') | ForEach-Object { $_.Groups[1].Value.Trim() })
+      return [pscustomobject]@{ Verdict = $v; Reason = $why; LogErrors = $errs }
+    }
+
+    $order = @('default') + @($scenarios | ForEach-Object { $_.Launch } | Where-Object { $_ -ne 'default' } | Sort-Object -Unique)
+    foreach ($launch in $order) {
+      $todo = @($scenarios | Where-Object { $_.Launch -eq $launch -and -not $_.Verdict })
+      if (-not $todo.Count) { continue }
+      if ($launch -ne $current) {
+        if ((Start-Launch $launch) -ne 0) { foreach ($s in $todo) { $s.Verdict = 'blocked'; $s.Reason = "launch '$launch' failed" }; $current = ''; continue }
+        $current = $launch; $startedHere = $true
+      }
+      foreach ($s in $todo) {
+        Write-Host ("-- {0} / {1}" -f $featureNames[$s.File], $s.Name)
+        $res = Invoke-Scenario $s
+        if ($res.Verdict -eq 'fail') {
+          $again = Invoke-Scenario $s
+          if ($again.Verdict -eq 'pass') { $res.Verdict = 'flaky'; $res.Reason = "failed, then passed: $($res.Reason)" }
+        }
+        $s.Verdict = $res.Verdict; $s.Reason = $res.Reason; $s.LogErrors = $res.LogErrors
+        if ($s.Verdict -eq 'pass' -and $s.Options.Count) {
+          $ctl = Invoke-Scenario $s -Control
+          $s.Control = $(switch ($ctl.Verdict) { 'fail' { 'ok' } 'pass' { 'weak: passes with the option off' } default { "blocked: $($ctl.Reason)" } })
+        }
+        Write-Host ("   {0}{1}{2}" -f $s.Verdict, $(if ($s.Control) { ", control $($s.Control)" } else { '' }), $(if ($s.Reason) { " -- $($s.Reason)" } else { '' }))
+      }
+    }
+    if ($startedHere) { [void](Invoke-Self @('stop')) }
+
+    # One record per feature, committed with the mod: which game build and mod version it last passed on.
+    $resultsDir = Join-Path $accDir 'results'
+    New-Item -ItemType Directory -Force $resultsDir | Out-Null
+    $today = Get-Date -Format 'yyyy-MM-dd'
+    foreach ($f in $featureFiles) {
+      $rel = $f.Substring($repoRoot.Length + 1).Replace('\', '/')
+      $rec = [ordered]@{ feature = $featureNames[$f]; file = $rel; date = $today; gameBuild = $gameBuild; modVersion = $modVersion
+        scenarios = @($scenarios | Where-Object { $_.File -eq $f } | ForEach-Object { [ordered]@{ name = $_.Name; verdict = $_.Verdict; control = $_.Control; reason = $_.Reason } }) }
+      [IO.File]::WriteAllText((Join-Path $resultsDir ([IO.Path]::GetFileNameWithoutExtension($f) + '.json')), ($rec | ConvertTo-Json -Depth 5))
+    }
+
+    $count = @{}; foreach ($v in 'pass', 'fail', 'flaky', 'blocked', 'skipped') { $count[$v] = @($scenarios | Where-Object { $_.Verdict -eq $v }).Count }
+    $md = New-Object System.Text.StringBuilder
+    [void]$md.AppendLine("# Acceptance run $(Get-Date -Format 'yyyy-MM-dd HH:mm')").AppendLine()
+    [void]$md.AppendLine("Game build $gameBuild, $modId $modVersion. $($count.pass) pass, $($count.fail) fail, $($count.flaky) flaky, $($count.blocked) blocked, $($count.skipped) skipped.").AppendLine()
+    [void]$md.AppendLine('| Feature | Scenario | Verdict | Control | Why |').AppendLine('|---|---|---|---|---|')
+    foreach ($s in $scenarios) { [void]$md.AppendLine("| $($featureNames[$s.File]) | $($s.Name) | $($s.Verdict) | $($s.Control) | $(($s.Reason -replace '\|', '/')) |") }
+    $errs = @($scenarios | ForEach-Object { $_.LogErrors } | Where-Object { $_ } | Sort-Object -Unique)
+    if ($errs.Count) { [void]$md.AppendLine().AppendLine('## New error signatures in the log').AppendLine(); foreach ($e in $errs) { [void]$md.AppendLine("- ``$e``") } }
+    if ($undefined.Count) { [void]$md.AppendLine().AppendLine('## Undefined steps').AppendLine(); foreach ($u in $undefined) { [void]$md.AppendLine("- $u") } }
+    $orig = @($scenarios | Where-Object { $_.Tags -contains 'original-player' })
+    if ($orig.Count) { [void]$md.AppendLine().AppendLine('## For the original player').AppendLine(); foreach ($s in $orig) { [void]$md.AppendLine("- $($featureNames[$s.File]): $($s.Name)") } }
+    [void]$md.AppendLine().AppendLine("Each run's output: the .txt files beside this report.")
+    [IO.File]::WriteAllText("$runDir\report.md", $md.ToString())
+    Write-Host ""
+    Write-Host "report: $runDir\report.md"
+    Write-Host ("RESULT {0}: {1} pass, {2} fail, {3} flaky, {4} blocked, {5} skipped" -f $(if ($count.fail) { 'FAIL' } else { 'PASS' }), $count.pass, $count.fail, $count.flaky, $count.blocked, $count.skipped)
+    if ($count.fail) { exit 1 }
     exit 0
   }
 

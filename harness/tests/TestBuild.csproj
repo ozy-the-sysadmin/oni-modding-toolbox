@@ -28,6 +28,9 @@
     <Compile Include="$(MSBuildThisFileDirectory)TestLab.cs" />
     <!-- The mod's own additions to Kit and TestLab (partial classes), from oniprobe.json's testKit. -->
     <Compile Include="$(TestKitFiles)" Condition="'$(TestKitFiles)' != ''" />
+    <!-- oniprobe.ps1 accept: the Gherkin runner and common steps, then the mod's step files (a.cs%3Bb.cs). -->
+    <Compile Include="$(MSBuildThisFileDirectory)..\acceptance\*.cs" Condition="'$(Acceptance)' == 'true'" />
+    <Compile Include="$(AcceptanceFiles)" Condition="'$(AcceptanceFiles)' != ''" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,116 +1,138 @@
-# Acceptance runs (design, not built yet)
+# Acceptance runs
 
-An acceptance run checks every feature of a mod in the real game, unattended, in the background. It is run by hand
-from time to time, mostly after Klei updates the game; never per change (per change, pilot only the feature you
-changed).
+An acceptance run checks a mod's features in the real game, unattended and in the background, from behaviour specs
+written in Gherkin (Cucumber's language). Run it by hand from time to time, above all after Klei updates the game;
+never per change (per change, pilot only the feature you changed).
 
-The shape is taken from Moono's end-to-end specs (`tests/e2e/` and `docs/GAME-UPDATES.md` in the oni-moono
-repository), which test thousands of Workshop mods this way. Moono's code is "All rights reserved": ideas only, every
-line here is our own.
+The ideas behind it come from Moono's end-to-end testing, studied through its documents and summarised in
+[research/moono-e2e-lessons.md](research/moono-e2e-lessons.md). Moono's code is "All rights reserved": none of it is
+used here.
 
-## What a run does
+## Running it
 
-1. **Can the game run at all.** Start an instance at the main menu. If Moono cannot run this game build, the run stops
-   and says so: that is not a failure of the mod.
-2. **Load sweep**, generated from the mod's `featureRegistry`, no spec to write:
-   - every option on, each test save of the run (Spaced Out, base game): no feature broken, no new log error
-     signature, 3 cycles played at speed 3, saved and loaded again;
-   - every option off, the same save: plays, nothing of the mod's left in the world or the log;
-   - without the mod, the save made with every option on: loads and plays.
-3. **Specs**: one YAML file per behaviour (below), from a list file.
-4. **Report**: `.oniprobe/acceptance/<date>/report.md` (verdict per feature and per spec, game build, mod version,
-   screenshots of failures) and `results.json`. A list of what only the original player can confirm (specs tagged
-   `original-player`), for one short manual block.
-
-A **log signature** is an error or exception line with numbers, paths and ids masked. The baseline is the same save
-loaded without the mod, once per run: a signature that the baseline has is the game's, not ours.
-
-## A spec
-
-A spec is one YAML file in the mod's `tests/acceptance/`. Its header comment is the card: what the feature does, how a
-player reaches it, what changes. Steps come from a fixed vocabulary that the probe runs inside the game, so a spec is
-not compiled.
-
-```yaml
-# AutoEject: the Neural Vacillator finishes without the button press.
-# How a player reaches it: build a Neural Vacillator, charge it, assign a Duplicant.
-# What changes: without the feature the vacillator waits in its "complete" state until the player
-# presses the button; with it, the Duplicant comes out and the vacillator is used up on its own.
-from: ToolkitTest          # a test save, by name
-dlc: any                   # any | spaced-out | base-game
-options: {AutoEject: true}
-steps:
-  - lab: {width: 10, height: 5}                  # carves an enclosed, breathable room near the pod
-  - build: {prefab: GeneShuffler, at: [3, 0], finished: true}
-  - spawn: {prefab: GeneShufflerRecharge, at: [3, 1]}
-  - duplicant: {at: [1, 0], assign: GeneShuffler}
-  - run: {seconds: 300, until: {state: {GeneShuffler: {IsConsumed: true}}}}
-  - expect: {state: {GeneShuffler: {IsConsumed: true}}}
-  - expect_log: {no_new_signatures: true}
+```powershell
+<toolbox>\harness\oniprobe.ps1 accept -Background -Instance a                         # every .feature of the mod
+<toolbox>\harness\oniprobe.ps1 accept tools\acceptance\AutoEject.feature -Background -Instance a
 ```
 
-`at` is relative to the spec's lab, so specs do not collide when they share a launch.
+- Starts the instance when it is not running (and stops it at the end), or uses the running one as the default
+  launch.
+- Compiles the runner (`harness\acceptance\`), the mod's step files and the test kit into one assembly, asks the game
+  for the scenarios, then runs them one per call, grouped by launch: the default save first, then each other launch
+  (`@base-game`, `@save:<file>`, `@without-mod`), stopping and starting the instance between them.
+- A scenario that fails runs again once: passing then makes it `flaky`.
+- A passing scenario with `@option:<Id>` tags runs again with those options off (the control run). It must fail then;
+  if it still passes, the scenario does not observe the feature (`control weak`).
+- Writes `.oniprobe\<instance>\acceptance\<time>\report.md` (every scenario's verdict, new log errors, undefined
+  steps with a stub to paste, the list for the original player) with each run's output beside it, and one record per
+  feature in the acceptance folder's `results\` (game build, mod version, date, verdicts): commit those, they say which
+  game build last passed.
+- Exit code 1 when a scenario failed.
 
-### Top-level keys
+## Verdicts
 
-| Key | What |
+| Verdict | When |
 |---|---|
-| `from` | Test save by name (`oniprobe.json` `testSaves` folder), or `main-menu` |
-| `dlc` | Which saves the spec runs on |
-| `options` | The mod's options for this spec, set at run time and restored after |
-| `options_at_load` | Options that need a restart: the runner groups such specs into their own launch |
-| `without_mod` | The launch has the mod disabled (load checks of saves made by earlier steps) |
-| `tags` | `slow`, `original-player`, `game-update` (in the short list run first after an update) |
-| `steps` | The steps below |
+| `pass` | Every step passed and the log has no new error signature |
+| `fail` | A When or Then step failed, or a new error signature appeared in the log |
+| `flaky` | Failed, then passed when run again |
+| `blocked` | A Given step failed, a step is undefined, the launch failed, or the game did not answer: never counted against the feature |
+| `skipped` | Tagged `@original-player` (listed for the owner's manual block) or `@skip` |
 
-### Steps
+A **log signature** is an error or exception line of Player.log with paths, numbers, ids and addresses masked. A
+signature counts when the log before the scenario does not have it (tag `@allow-log-errors` to accept them).
+
+## Writing specs
+
+The mod's `oniprobe.json` names its folder (`"acceptance": "tools/acceptance"`): `.feature` files, and `.cs` files
+with the mod's steps and hooks.
+
+```gherkin
+# AutoEject: without the feature, the vacillator waits in its "complete" state until the player presses the button.
+@option:AutoEject
+Feature: Auto eject
+
+  Background:
+    Given a lab
+    And a finished Neural Vacillator in the lab
+    And a Duplicant in the lab
+
+  Scenario: The Neural Vacillator finishes on its own
+    When the Duplicant is assigned to the Neural Vacillator
+    Then the Neural Vacillator is used up within 3 minutes
+```
+
+- **Plain-language steps.** A step says what a player would say ("a charged Neural Vacillator"), not how the test
+  does it. After a game update, one step definition changes, not every spec.
+- **Given may set things up; When and Then go through the player.** Placing a finished building, moving a Duplicant
+  or carving a lab is setup a player cannot do: such helpers call `ScenarioContext.SetupOnly(...)`, which fails outside a
+  Given step. When steps act as the player does; Then steps check what the player or the game can see.
+- **Waits are conditions,** never fixed times: `Wait.Until`, `Wait.Stable` (the same answer for N frames),
+  `Wait.GameTime(seconds, condition)`.
+- **Each scenario in its own lab.** `Given a lab` carves a sealed, breathable room near the printing pod, away from
+  buildings and earlier labs; `Given a finished <building> in the lab` places buildings left to right on its floor.
+- **Tags:** `@option:<Id>` (on for the run, off for the control run; on the feature or the scenario), `@base-game`,
+  `@save:<file>`, `@without-mod`, `@timeout:<seconds>` (default 600), `@original-player`, `@skip`,
+  `@allow-log-errors`.
+- Gherkin as Cucumber defines it, in English: Feature, Rule, Background, Scenario (Example), Scenario Outline with
+  Examples, Given/When/Then/And/But/*, tags, data tables, doc strings, comments.
+
+## Writing steps
+
+```csharp
+public static class GravitasSteps
+{
+    [Then("the Neural Vacillator is used up within {int} minute(s)")]
+    public static IEnumerator VacillatorUsedUp(int minutes)
+    {
+        GeneShuffler vac = ScenarioContext.Get("the Neural Vacillator").GetComponent<GeneShuffler>();
+        yield return Wait.GameTime(minutes * 60f, () => vac.IsConsumed, "the vacillator used up");
+    }
+}
+```
+
+- Static methods with `[Given]`, `[When]` or `[Then]` and a Cucumber expression: `{int}`, `{float}`, `{word}`,
+  `{string}` (quoted), `{building}` (a building's name as the game shows it), optional text `(s)`, alternatives
+  `is/are`; `^...$` for a regular expression. More types: `StepRegistry.AddParameterType` in a static constructor.
+- A step returns void or IEnumerator; it fails by throwing (`Expect.That`, `Expect.Equal`; anything else is reported
+  with its type and place). A last parameter of type `DataTable` or `DocString` gets the step's table or doc string.
+- `ScenarioContext` holds what steps share: named objects (`Objects["the Duplicant"]`), values, `OnCleanup(...)`
+  (runs after the scenario, pass or fail), `Note(...)` (a line in the output).
+- The mod's hooks: one class deriving from `AcceptanceMod` (`OptionIds`, `GetOption`, `SetOption`), used by
+  `@option:` tags and by `Given every option is on`.
+
+### Common steps
 
 | Step | What |
 |---|---|
-| `lab: {width, height}` | Carve the spec's own enclosed room (air, temperature, floor); removed at the end |
-| `dig`, `build`, `spawn`, `duplicant` | World orders; `build` with `finished: true` places a completed building |
-| `run: {seconds, speed, until}` | Game time; `until` stops early when its condition holds |
-| `expect` | `buildings`, `items` (prefab: count or kg), `state` (a component's member on the spec's objects), `duplicants`, `cycle` |
-| `select`, `click`, `ui_click`, `key`, `overlay`, `open` | The same as the probe commands of the same name |
-| `expect_ui: {text, count}` | Interface elements by text or name |
-| `shot: {name, crop}` | A screenshot in the report; never compared (looks are the original player's to judge) |
-| `save`, `load` | Save in the run home; load a save an earlier step made |
-| `expect_log` | `no_new_signatures`, `contains: [regex]` |
-| `call: {test: File.cs, method, arg}` | An escape hatch: a C# test method, for what the vocabulary cannot say |
-
-A mod adds its own steps in a C# file listed in `oniprobe.json` (`acceptanceSteps`), for things only that mod
-knows (for Gravitas, "open the New colony window").
-
-## The runner
-
-```powershell
-<toolbox>\harness\oniprobe.ps1 accept                            # the load sweep, then every spec
-<toolbox>\harness\oniprobe.ps1 accept -List game-update          # tests/acceptance/game-update.txt
-<toolbox>\harness\oniprobe.ps1 accept tests\acceptance\AutoEject.yaml
-<toolbox>\harness\oniprobe.ps1 accept -Instances 2               # two games side by side, within the memory guard
-```
-
-- Groups specs by launch: save, DLC, options at load, with or without the mod. One launch per group; every spec of a
-  group runs in that game, each in its own lab.
-- A spec that fails runs once more in the same launch: failing twice is a failure, passing the second time is
-  reported as flaky.
-- Stops what it started, always; the owner-profile check at the end, as `stop` does.
-- An MCP tool `accept` runs the same and returns the report.
+| `Given a lab`, `Given a lab of <w> by <h> cells` | The scenario's own sealed room (16 by 7 by default) |
+| `Given a finished <building> in the lab` | Placed on the lab's floor, named "the <building>"; removed after |
+| `Given a Duplicant in the lab` | The nearest Duplicant, fed and rested, moved in; named "the Duplicant"; moved back after |
+| `Given every option is on` | Every on/off option of the mod; put back after |
+| `When <n> seconds of game time pass`, `When <n> cycles pass` | At speed 3, paused after |
+| `When the colony is saved and loaded again` | Waits for the save and its preview to be written, loads, closes the load's dialogs |
+| `Then no feature is broken` | From the mod's feature registry |
+| `Then every Duplicant is alive` | |
+| `Then the log has no errors` | No error signature since the game started |
 
 ## After a game update
 
 1. Refresh the decompiled game (the `oni-modding` skill).
-2. Patch targets: list each feature's Harmony targets and check them against the new `Assembly-CSharp` before
-   launching. Seconds, and it names the features at risk.
-3. `accept -List game-update`, then `accept`.
-4. The `original-player` list for the owner.
+2. `accept` with every feature. A broken feature (a patch target gone) shows in `Health.feature`'s
+   `Then no feature is broken`; a feature that loads but no longer does its job fails its own spec.
+3. Give the owner the report's list for the original player.
 
-## Moving a mod to it
+## Not built yet
 
-The mod's piloted C# tests turn into specs over time, the most valuable first; a C# test that a spec replaces is
-deleted. Until then `call` runs an existing one.
+In order of value (see the research notes):
 
-## Open questions
-
-- Commit `results.json` per run (a history of which game build passed), or keep reports local only.
-- How long the load sweep plays per save (3 cycles is a guess; Moono plays 90 s per batch of mods).
+1. **Patch calls and changed members.** Count calls to each feature's patch targets during its scenarios, and list
+   the game members whose body changed between two builds: a feature patching a changed member is at risk even when
+   it still loads.
+2. **Clicks a player could make.** A UI click step checks that the element is the topmost under the pointer; the probe's
+   `ui/click` does not.
+3. **A baseline without the mod** for log signatures, so load-time errors count too.
+4. **Options at load.** A launch with every option on from the start, for options that need a restart.
+5. **Known issues file:** narrow, reviewed failures that read as `known` instead of `fail`, removed with the fix.
+6. **An `accept` MCP tool** returning the report.
+7. **A list of the test saves** with their hash, game build, DLC and the specs that use them.
