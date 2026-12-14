@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.ComponentModel;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -15,6 +16,7 @@ internal static class Tools
     internal static readonly TimeSpan Quick = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan Launch = TimeSpan.FromMinutes(9);
     private static readonly TimeSpan TestRun = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan AcceptRun = TimeSpan.FromMinutes(180);
 
     internal static CallToolResult Text(Harness.Result result)
     {
@@ -128,6 +130,28 @@ internal static class Tools
         Harness.Result result = await Harness.RunAsync(repoPath, args, TestRun, cancel).ConfigureAwait(false);
         bool passed = result.Ok && result.Output.Contains("RESULT PASS", StringComparison.Ordinal);
         return new CallToolResult { IsError = !passed, Content = [new TextContentBlock { Text = result.Output }] };
+    }
+
+    [McpServerTool(Name = "accept"), Description("Acceptance run (harness ACCEPTANCE.md): the mod's Gherkin specs (its oniprobe.json acceptance folder) run in the game, each scenario in its launch, a failure run again once, a scenario tagged @option: run again with the option off (it must fail then). Starts the instance when it is not running and stops it after. Long: minutes to an hour. Returns the report; for after a game update or by hand, never per change.")]
+    public static async Task<CallToolResult> Accept(
+        [Description("Feature files or folders, relative to the mod repository, comma-separated (default: every .feature of the acceptance folder).")] string? features = null,
+        [Description("Instance name (default a).")] string? instance = null,
+        [Description("Mod repository (default: the current project).")] string? repo = null,
+        CancellationToken cancel = default)
+    {
+        string repoPath = Harness.Repo(repo);
+        List<string> args = Instance("accept", instance);
+        if (!string.IsNullOrWhiteSpace(features))
+        {
+            args.Insert(1, string.Join(",", features.Split(',').Select(f => Path.GetFullPath(Path.Combine(repoPath, f.Trim())))));
+        }
+        Harness.Result result = await Harness.RunAsync(repoPath, args, AcceptRun, cancel).ConfigureAwait(false);
+        // The report says it all; the launch logs before it are left out.
+        Match m = Regex.Match(result.Output, @"(?m)^report: (.+?)\s*$");
+        string text = m.Success && File.Exists(m.Groups[1].Value)
+            ? File.ReadAllText(m.Groups[1].Value) + "\n" + m.Value + "\n" + Regex.Match(result.Output, @"(?m)^RESULT .*$").Value
+            : result.Output;
+        return new CallToolResult { IsError = !result.Ok, Content = [new TextContentBlock { Text = text }] };
     }
 
     [McpServerTool(Name = "log"), Description("New mod, probe, error, exception and assert lines from an instance's game log since the last call.")]

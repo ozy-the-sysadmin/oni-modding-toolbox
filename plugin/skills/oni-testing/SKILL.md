@@ -1,6 +1,6 @@
 ---
 name: oni-testing
-description: Testing an Oxygen Not Included mod inside the real game - starting background game instances under Moono (several at once, within free memory), running C# tests in the game, screenshots, probe commands, the oniprobe MCP tools, writing a test. Use whenever a mod change needs checking in game.
+description: Testing an Oxygen Not Included mod inside the real game - starting background game instances under Moono (several at once, within free memory), running C# tests in the game, acceptance runs of Gherkin specs (after a game update), screenshots, probe commands, the oniprobe MCP tools, writing a test. Use whenever a mod change needs checking in game.
 ---
 
 # Testing in the game
@@ -22,6 +22,7 @@ mode, so they cannot touch the player's real profile:
 | `start` | Build, deploy into the instance's own run home, launch under Moono, load a test save (`save`, `mainMenu`, `size` such as `1280x800`, `withoutMod`, `noBuild`; `allowOthers` only when the user says so) |
 | `stop` | Quit the instance cleanly; reports leftovers, focus grabs and the player's-profile check |
 | `test` | Compile a test file (`tools/tests/<Name>.cs`) and run it in the game; passes when it ends `RESULT PASS n/n` |
+| `accept` | Acceptance run: the mod's Gherkin specs, each scenario in its launch, with retries and control runs; returns the report (below) |
 | `status` | Main menu / loading / colony, paused, speed, cycle, world, overlay, camera, selection, dialogs, log counters |
 | `screenshot` | The game's screen as an image (`maxWidth`, `crop`) |
 | `control` | Pause, unpause, speed 1-3, overlay, list or close dialogs |
@@ -81,6 +82,14 @@ r.Summary();                         // always last: RESULT PASS n/n or RESULT F
 running game time, spawning, building) come from the toolbox; the mod adds its own helpers as `partial` classes in a
 file listed under `testKit` in `oniprobe.json` (e.g. reading the mod's features or setting its options). Restore what
 the test changes in `finally`. Never `Debug.LogError` (the game opens its crash screen).
+
+## Acceptance runs
+
+A mod's behaviour specs, in Gherkin (`.feature` files in the folder `oniprobe.json` names as `acceptance`), with C#
+step definitions run in the game: `accept` (MCP) or `oniprobe.ps1 accept -Background`. Run them by hand, above all
+after a game update; never per change. A scenario tagged `@option:<Id>` also runs with that option off and must fail
+then, which proves it observes the feature. Writing specs and steps, tags, verdicts, the common steps:
+`<toolbox>\harness\ACCEPTANCE.md`.
 
 ## Machine settings
 

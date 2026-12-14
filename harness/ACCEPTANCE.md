@@ -15,6 +15,8 @@ used here.
 <toolbox>\harness\oniprobe.ps1 accept tools\acceptance\AutoEject.feature -Background -Instance a
 ```
 
+Or the MCP tool `accept` (`features`, `instance`), which returns the report.
+
 - Starts the instance when it is not running (and stops it at the end), or uses the running one as the default
   launch.
 - Compiles the runner (`harness\acceptance\`), the mod's step files and the test kit into one assembly, asks the game
@@ -134,5 +136,4 @@ In order of value (see the research notes):
 3. **A baseline without the mod** for log signatures, so load-time errors count too.
 4. **Options at load.** A launch with every option on from the start, for options that need a restart.
 5. **Known issues file:** narrow, reviewed failures that read as `known` instead of `fail`, removed with the fix.
-6. **An `accept` MCP tool** returning the report.
-7. **A list of the test saves** with their hash, game build, DLC and the specs that use them.
+6. **A list of the test saves** with their hash, game build, DLC and the specs that use them.

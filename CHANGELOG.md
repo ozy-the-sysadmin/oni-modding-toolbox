@@ -3,6 +3,18 @@
 Each released version is a git tag `v<version>`; mods name the version they use (see
 `plugin/skills/oni-modding/reference/toolbox-versions.md`).
 
+## 0.9.0 (2026-12-14)
+
+- Acceptance runs: `oniprobe.ps1 accept -Background` and the MCP tool `accept` run a mod's behaviour specs, written in
+  Gherkin with C# step definitions, inside the game. Scenarios are grouped by launch (`@base-game`, `@save:<file>`,
+  `@without-mod`); a failure runs again once (`flaky` when it then passes); a scenario tagged `@option:<Id>` runs again
+  with that option off and must fail then; a new error signature in the log fails a scenario; setup a player cannot do
+  is refused outside Given steps. A report per run and a result record per feature (game build, mod version,
+  verdicts). Common steps: a lab of the scenario's own, finished buildings, a Duplicant, every option on, game time,
+  save and load, no feature broken. `harness/ACCEPTANCE.md`; the ideas behind it, from Moono's end-to-end testing:
+  `harness/research/moono-e2e-lessons.md`.
+- `oniprobe.json`: `acceptance` names the mod's acceptance folder.
+
 ## 0.8.1 (2026-12-08)
 
 - The standard forbids micro tests in plain words: a test pilots the game like a player and asserts what can be
