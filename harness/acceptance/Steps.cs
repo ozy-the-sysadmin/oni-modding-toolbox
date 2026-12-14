@@ -59,7 +59,8 @@ namespace OniTests.Acceptance
 
     public static class Expect
     {
-        public static void That(bool ok, string what) { if (!ok) throw new StepFailed(what); }
+        /// <summary>Fails the step with <paramref name="failure"/> unless <paramref name="ok"/>: say what is wrong, with what was seen.</summary>
+        public static void That(bool ok, string failure) { if (!ok) throw new StepFailed(failure); }
 
         public static void Equal<T>(T want, T got, string what)
         {
@@ -168,6 +169,8 @@ namespace OniTests.Acceptance
                 ["word"] = new KeyValuePair<string, Func<string, object>>(@"([^\s]+)", s => s),
                 ["string"] = new KeyValuePair<string, Func<string, object>>("(\"[^\"]*\"|'[^']*')", s => s.Substring(1, s.Length - 2)),
                 ["building"] = new KeyValuePair<string, Func<string, object>>(@"(.+?)", s => Names.Building(s)),
+                ["element"] = new KeyValuePair<string, Func<string, object>>(@"(.+?)", s => Names.Element(s)),
+                ["item"] = new KeyValuePair<string, Func<string, object>>(@"(.+?)", s => Names.Item(s)),
                 [""] = new KeyValuePair<string, Func<string, object>>(@"(.*)", s => s),
             };
 
@@ -317,6 +320,30 @@ namespace OniTests.Acceptance
                 ?? Assets.BuildingDefs.FirstOrDefault(b => b.PrefabID == name);
             if (d == null) throw new StepFailed("no building called \"" + name + "\"");
             return d;
+        }
+
+        public static Element Element(string name)
+        {
+            Element e = ElementLoader.elements.FirstOrDefault(x => string.Equals(Plain(x.name), name, StringComparison.OrdinalIgnoreCase))
+                ?? ElementLoader.elements.FirstOrDefault(x => string.Equals(x.id.ToString(), name, StringComparison.OrdinalIgnoreCase));
+            if (e == null) throw new StepFailed("no element called \"" + name + "\"");
+            return e;
+        }
+
+        /// <summary>A prefab that is not a building (food, items, critters...), by the name the game shows, as its tag.</summary>
+        public static Tag Item(string name)
+        {
+            KPrefabID byId = Assets.Prefabs.FirstOrDefault(x => x != null && x.PrefabTag.Name == name);
+            if (byId != null) return byId.PrefabTag;
+            List<KPrefabID> named = Assets.Prefabs.Where(x => x != null && x.GetComponent<Building>() == null
+                && string.Equals(Plain(x.GetProperName()), name, StringComparison.OrdinalIgnoreCase)).ToList();
+            // Every food has a compost copy with the same name (CompostBasicPlantFood beside BasicPlantFood).
+            List<KPrefabID> notCompost = named.Where(x => !x.HasTag(GameTags.Compostable)).ToList();
+            if (named.Count > 1 && notCompost.Count > 0) named = notCompost;
+            if (named.Count == 0) throw new StepFailed("no item called \"" + name + "\"");
+            if (named.Count > 1)
+                throw new StepFailed("several items are called \"" + name + "\" (" + string.Join(", ", named.Select(x => x.PrefabTag.Name).ToArray()) + "): use the id");
+            return named[0].PrefabTag;
         }
     }
 }

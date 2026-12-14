@@ -27,6 +27,9 @@ namespace OniTests.Acceptance
 
         /// <summary>The current value of an on/off option.</summary>
         public abstract bool GetOption(string id);
+
+        /// <summary>True when turning the option on or off takes effect only after a restart: a control run cannot test it.</summary>
+        public virtual bool NeedsRestart(string id) => false;
     }
 
     /// <summary>The running scenario: what its steps share. Reset before each scenario.</summary>
@@ -146,6 +149,7 @@ namespace OniTests.Acceptance
                 foreach (string opt in sc.Tags.Where(t => t.StartsWith("option:")).Select(t => t.Substring(7)))
                 {
                     if (ScenarioContext.Mod == null) { verdict = "blocked"; reason = "@option:" + opt + " but the mod has no AcceptanceMod class"; break; }
+                    if (control && ScenarioContext.Mod.NeedsRestart(opt)) { verdict = "skipped"; reason = "the option " + opt + " needs a restart"; break; }
                     restore[opt] = ScenarioContext.Mod.GetOption(opt);
                     ScenarioContext.Mod.SetOption(opt, !control);
                     output.Append("  option ").Append(opt).Append(control ? " off" : " on").Append('\n');

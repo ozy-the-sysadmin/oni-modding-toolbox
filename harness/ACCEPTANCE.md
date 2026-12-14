@@ -100,8 +100,13 @@ public static class GravitasSteps
   with its type and place). A last parameter of type `DataTable` or `DocString` gets the step's table or doc string.
 - `ScenarioContext` holds what steps share: named objects (`Objects["the Duplicant"]`), values, `OnCleanup(...)`
   (runs after the scenario, pass or fail), `Note(...)` (a line in the output).
-- The mod's hooks: one class deriving from `AcceptanceMod` (`OptionIds`, `GetOption`, `SetOption`), used by
-  `@option:` tags and by `Given every option is on`.
+- The mod's hooks: one class deriving from `AcceptanceMod` (`OptionIds`, `GetOption`, `SetOption`, and
+  `NeedsRestart`: a control run cannot turn off an option that needs a restart, and reports `n/a`), used by `@option:`
+  tags and by `Given every option is on`.
+- Failure messages say what is wrong, with what was seen ("the Refrigerator does not accept Meal Lice; it accepts
+  Pikeapple (HardSkinBerry)"), never the expectation again.
+- `{item}` and `{element}` take the name the game shows or the id; a name several items share (every food has a
+  compost copy of the same name, which is skipped) fails and asks for the id.
 
 ### Common steps
 
@@ -110,7 +115,15 @@ public static class GravitasSteps
 | `Given a lab`, `Given a lab of <w> by <h> cells` | The scenario's own sealed room (16 by 7 by default) |
 | `Given a finished <building> in the lab` | Placed on the lab's floor, named "the <building>"; removed after |
 | `Given a Duplicant in the lab` | The nearest Duplicant, fed and rested, moved in; named "the Duplicant"; moved back after |
+| `Given a block of <element> in the lab` | One cell of that element on the lab's floor ("the block") |
+| `Given <n> kg of <element> inside the block` | Loose ore spawned inside the block, named "the <element>" |
+| `Given the colony has discovered <item>` | As finding it would (items by the name the game shows, or by id) |
+| `Given sandbox mode is on with Instant Build` | Put back after |
 | `Given every option is on` | Every on/off option of the mod; put back after |
+| `When the player builds a <building> in the lab` | With sandbox Instant Build, as the player's build tool does: finished at once |
+| `When the player digs the block` | The dig tool on the block's cell |
+| `Then the block is gone`, `Then the <element> lies in an open cell` | |
+| `Then the <building> accepts <item>`, `... does not accept <item>` | Its storage filter |
 | `When <n> seconds of game time pass`, `When <n> cycles pass` | At speed 3, paused after |
 | `When the colony is saved and loaded again` | Waits for the save and its preview to be written, loads, closes the load's dialogs |
 | `Then no feature is broken` | From the mod's feature registry |

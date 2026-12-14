@@ -3,6 +3,13 @@
 Each released version is a git tag `v<version>`; mods name the version they use (see
 `plugin/skills/oni-modding/reference/toolbox-versions.md`).
 
+## 0.9.1 (2026-12-14)
+
+- Acceptance runs: common steps for a block of an element, ore buried in it, discovering an item, sandbox mode with
+  Instant Build, the player building and digging, and storage filters; `{element}` and `{item}` parameters. A control
+  run of an option that needs a restart reports `n/a` (`AcceptanceMod.NeedsRestart`). Failure messages say what was
+  seen. `harness/ACCEPTANCE.md`.
+
 ## 0.9.0 (2026-12-14)
 
 - Acceptance runs: `oniprobe.ps1 accept -Background` and the MCP tool `accept` run a mod's behaviour specs, written in

@@ -138,6 +138,112 @@ namespace OniTests.Acceptance
             yield return Kit.Frames(5);
         }
 
+        [Given("a block of {element} in the lab")]
+        public static IEnumerator ABlock(Element element)
+        {
+            ScenarioContext.SetupOnly("placing a block of " + element.name);
+            int cell = Lab.NextFloorCell(1);
+            SimMessages.ReplaceAndDisplaceElement(cell, element.id, CellEventLogger.Instance.SandBoxTool, 1000f, 293f);
+            ScenarioContext.Values["the block"] = cell;
+            yield return Wait.Until(() => Grid.Element[cell].id == element.id, 10f, "the block of " + Names.Plain(element.name));
+        }
+
+        [Given("{float} kg of {element} inside the block")]
+        public static IEnumerator OreInsideTheBlock(float kg, Element element)
+        {
+            ScenarioContext.SetupOnly("burying " + element.name);
+            int cell = Block();
+            GameObject go = element.substance.SpawnResource(Grid.CellToPosCCC(cell, Grid.SceneLayer.Ore), kg, 293f, byte.MaxValue, 0, prevent_merge: true);
+            ScenarioContext.Objects["the " + Names.Plain(element.name)] = go;
+            yield return Kit.Frames(3);
+        }
+
+        [Given("the colony has discovered {item}")]
+        public static void Discovered(Tag item)
+        {
+            ScenarioContext.SetupOnly("discovering an item");
+            DiscoveredResources.Instance.Discover(item);
+            ScenarioContext.Note("discovered " + item.Name + " in " + DiscoveredResources.GetCategoryForEntity(Assets.GetPrefab(item).GetComponent<KPrefabID>()).Name);
+        }
+
+        [Given("sandbox mode is on with Instant Build")]
+        public static void SandboxInstantBuild()
+        {
+            ScenarioContext.SetupOnly("turning sandbox mode on");
+            bool enabled = SaveGame.Instance.sandboxEnabled, active = Game.Instance.SandboxModeActive;
+            SandboxSettings settings = Expect.NotNull(SandboxToolParameterMenu.instance, "the sandbox tool menu").settings;
+            bool instant = settings.InstantBuild;
+            SaveGame.Instance.sandboxEnabled = true;
+            Game.Instance.SandboxModeActive = true;
+            settings.InstantBuild = true;
+            ScenarioContext.OnCleanup(() =>
+            {
+                settings.InstantBuild = instant;
+                Game.Instance.SandboxModeActive = active;
+                SaveGame.Instance.sandboxEnabled = enabled;
+            });
+        }
+
+        /// <summary>What the sandbox's Instant Build does when the player places a building: it is finished at once.</summary>
+        [When("the player builds a {building} in the lab")]
+        public static IEnumerator PlayerBuilds(BuildingDef def)
+        {
+            Expect.That(Game.Instance.SandboxModeActive && SandboxToolParameterMenu.instance != null && SandboxToolParameterMenu.instance.settings.InstantBuild,
+                "sandbox mode with Instant Build is off: a player builds at once only there");
+            int cell = Lab.NextFloorCell(def.WidthInCells);
+            var log = new System.Text.StringBuilder();
+            GameObject go = TestLab.Build(def.PrefabID, cell, log, "lab floor");
+            Expect.That(go != null, "could not build " + Names.Plain(def.Name) + ": " + log.ToString().Trim());
+            ScenarioContext.Objects["the " + Names.Plain(def.Name)] = go;
+            ScenarioContext.OnCleanup(() => { if (go != null) Util.KDestroyGameObject(go); });
+            yield return Kit.Frames(5);
+        }
+
+        [When("the player digs the block")]
+        public static IEnumerator PlayerDigs()
+        {
+            DigTool.Instance.OnDragTool(Block(), 0);
+            yield return Kit.Frames(10);
+        }
+
+        [Then("the block is gone")]
+        public static void BlockGone()
+        {
+            int cell = Block();
+            Expect.That(!Grid.Solid[cell], "the block is still there: its cell holds " + Names.Plain(Grid.Element[cell].name));
+        }
+
+        [Then("the {element} lies in an open cell")]
+        public static void LiesInOpenCell(Element element)
+        {
+            GameObject go = ScenarioContext.Get("the " + Names.Plain(element.name));
+            int cell = Grid.PosToCell(go);
+            Expect.That(!Grid.Solid[cell], "the " + Names.Plain(element.name) + " is inside " + Names.Plain(Grid.Element[cell].name));
+        }
+
+        [Then("the {building} accepts {item}")]
+        public static void Accepts(BuildingDef def, Tag item)
+        {
+            TreeFilterable f = Filter(def);
+            Expect.That(f.AcceptedTags.Contains(item), "the " + Names.Plain(def.Name) + " does not accept " + item.ProperNameStripLink() + "; it accepts " + Accepted(f));
+        }
+
+        [Then("the {building} does not accept {item}")]
+        public static void DoesNotAccept(BuildingDef def, Tag item)
+        {
+            TreeFilterable f = Filter(def);
+            Expect.That(!f.AcceptedTags.Contains(item), "the " + Names.Plain(def.Name) + " accepts " + item.ProperNameStripLink() + "; it accepts " + Accepted(f));
+        }
+
+        private static string Accepted(TreeFilterable f) =>
+            f.AcceptedTags.Count == 0 ? "nothing" : string.Join(", ", f.AcceptedTags.Select(t => t.ProperNameStripLink() + " (" + t.Name + ")").ToArray());
+
+        private static TreeFilterable Filter(BuildingDef def) =>
+            Expect.NotNull(ScenarioContext.Get("the " + Names.Plain(def.Name)).GetComponent<TreeFilterable>(), "a filter on the " + Names.Plain(def.Name));
+
+        private static int Block() =>
+            ScenarioContext.Values.TryGetValue("the block", out object c) ? (int)c : throw new Exception("no block: \"Given a block of <element> in the lab\" first");
+
         // ---------------------------------------------------------------- the mod's options
 
         [Given("every option is on")]
@@ -174,7 +280,7 @@ namespace OniTests.Acceptance
             string saved = SaveLoader.Instance.Save(path, false, false);
             // Loading while the file (or its preview) is still being written crashed the game: wait until neither grows.
             yield return Wait.Stable(() => Len(saved) + "/" + Len(Path.ChangeExtension(saved, ".png")), 30, 60f, "the save on disk");
-            Expect.That(Len(saved) > 0, "the colony was saved (" + saved + ")");
+            Expect.That(Len(saved) > 0, "the colony was not saved (" + saved + " is missing or empty)");
             Game old = Game.Instance;
             LoadScreen.DoLoad(saved);
             yield return Wait.Until(() => Game.Instance != null && Game.Instance != old && !Game.Instance.IsLoading()
@@ -216,7 +322,7 @@ namespace OniTests.Acceptance
         {
             int dead = Components.LiveMinionIdentities.Items.Count(m => m == null || m.HasTag(GameTags.Dead));
             Expect.Equal(0, dead, "dead Duplicants");
-            Expect.That(Kit.Dupes().Count > 0, "the colony has Duplicants");
+            Expect.That(Kit.Dupes().Count > 0, "the colony has no Duplicants");
         }
     }
 }

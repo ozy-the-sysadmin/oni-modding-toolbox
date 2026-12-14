@@ -1061,7 +1061,7 @@ switch ($Action) {
         $s.Verdict = $res.Verdict; $s.Reason = $res.Reason; $s.LogErrors = $res.LogErrors
         if ($s.Verdict -eq 'pass' -and $s.Options.Count) {
           $ctl = Invoke-Scenario $s -Control
-          $s.Control = $(switch ($ctl.Verdict) { 'fail' { 'ok' } 'pass' { 'weak: passes with the option off' } default { "blocked: $($ctl.Reason)" } })
+          $s.Control = $(switch ($ctl.Verdict) { 'fail' { 'ok' } 'pass' { 'weak: passes with the option off' } 'skipped' { "n/a: $($ctl.Reason)" } default { "blocked: $($ctl.Reason)" } })
         }
         Write-Host ("   {0}{1}{2}" -f $s.Verdict, $(if ($s.Control) { ", control $($s.Control)" } else { '' }), $(if ($s.Reason) { " -- $($s.Reason)" } else { '' }))
       }
