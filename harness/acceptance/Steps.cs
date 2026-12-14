@@ -112,7 +112,11 @@ namespace OniTests.Acceptance
         /// Unpauses at <paramref name="speed"/> until <paramref name="cond"/> holds or <paramref name="gameSeconds"/> of game
         /// time pass (then fails with <paramref name="what"/>, or returns when <paramref name="what"/> is null); pauses after.
         /// </summary>
-        public static IEnumerator GameTime(float gameSeconds, Func<bool> cond = null, string what = null, int speed = 3)
+        public static IEnumerator GameTime(float gameSeconds, Func<bool> cond = null, string what = null, int speed = 3) =>
+            GameTime(gameSeconds, cond, what == null ? null : (Func<string>)(() => what), speed);
+
+        /// <summary>As above, with the failure's text made when it fails (to show the state at that moment).</summary>
+        public static IEnumerator GameTime(float gameSeconds, Func<bool> cond, Func<string> what, int speed = 3)
         {
             SpeedControlScreen.Instance.SetSpeed(speed - 1);
             Kit.Unpause();
@@ -125,7 +129,7 @@ namespace OniTests.Acceptance
                 {
                     if (GameClock.Instance.GetTime() - t0 >= gameSeconds)
                     {
-                        if (cond != null && what != null) throw new StepFailed("not within " + gameSeconds + " s of game time: " + what);
+                        if (cond != null && what != null) throw new StepFailed("not within " + gameSeconds + " s of game time: " + what());
                         yield break;
                     }
                     if (Time.realtimeSinceStartup > realEnd) throw new StepFailed("the game ran too slowly: " + (GameClock.Instance.GetTime() - t0).ToString("0", CultureInfo.InvariantCulture) + " of " + gameSeconds + " s of game time passed");

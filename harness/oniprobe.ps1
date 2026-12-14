@@ -1032,11 +1032,11 @@ switch ($Action) {
     function Invoke-Scenario($s, [switch]$Control) {
       $arg = "run:$($s.File)#$($s.Index)"; if ($Control) { $arg += ':control' }
       $r = Invoke-Runner $arg $s.Timeout
-      $s.Runs++
-      $name = '{0}-{1}{2}-{3}.txt' -f [IO.Path]::GetFileNameWithoutExtension($s.File), $s.Index, $(if ($Control) { '-control' } else { '' }), $s.Runs
+      if (-not $Control) { $s.Runs++ }
+      $name = '{0}-{1}-{2}.txt' -f [IO.Path]::GetFileNameWithoutExtension($s.File), $s.Index, $(if ($Control) { 'control' } else { "run$($s.Runs)" })
       if ($null -eq $r) { $r = "VERDICT blocked no reply from the game within $($s.Timeout + 30) s" }
       [IO.File]::WriteAllText("$runDir\$name", $r)
-      $vm = [regex]::Match($r, '(?m)^VERDICT (\w+)\s*(.*)$')
+      $vm = [regex]::Match($r, '(?m)^VERDICT (\w+)[ \t]*([^\r\n]*)')
       $v = $(if ($vm.Success) { $vm.Groups[1].Value } elseif ($r -match 'TIMEOUT') { 'blocked' } else { 'blocked' })
       $why = $(if ($vm.Success) { $vm.Groups[2].Value.Trim() } elseif ($r -match 'TIMEOUT[^\r\n]*') { $Matches[0] } else { ($r -split "`n" | Select-Object -Last 1) })
       $errs = @([regex]::Matches($r, '(?m)^LOGERR (.+)$') | ForEach-Object { $_.Groups[1].Value.Trim() })
