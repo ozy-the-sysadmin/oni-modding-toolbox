@@ -5,7 +5,8 @@ namespace OniPublish.Mod;
 /// <summary>
 /// A mod repository as the release sees it: the mod's project, and its Workshop files in workshop/ (or
 /// tools/workshop/): description.bbcode (Steam markup, at most 8000 characters), preview.png (square thumbnail) and
-/// item-id.txt (written by the first upload; the release commits it).
+/// item-id.txt (written by the first upload; the release commits it), and optionally gallery/ (the pictures above the
+/// page's text, <see cref="Steam.WorkshopGallery"/>).
 /// </summary>
 internal sealed partial class ModRepository
 {

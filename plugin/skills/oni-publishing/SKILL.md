@@ -1,6 +1,6 @@
 ---
 name: oni-publishing
-description: Publishing an Oxygen Not Included mod to the Steam Workshop - every upload a release with its own version (git tag, CHANGELOG, change notes from changes/), what is new since the last release, first upload as a Private beta, visibility (Private, Unlisted, Friends only, Public), the Workshop page text and thumbnail. Use when the player asks to upload, update, release or version a mod, or what changed since the last release.
+description: Publishing an Oxygen Not Included mod to the Steam Workshop - every upload a release with its own version (git tag, CHANGELOG, change notes from changes/), what is new since the last release, first upload as a Private beta, visibility (Private, Unlisted, Friends only, Public), the Workshop page text, thumbnail and gallery pictures. Use when the player asks to upload, update, release or version a mod, or what changed since the last release.
 ---
 
 # Publishing to the Steam Workshop
@@ -61,6 +61,13 @@ In the mod repository, `workshop/` (or `tools/workshop/`):
 | `description.bbcode` | The page text in Steam markup (`[h1]`, `[b]`, `[list][*]`, `[url=...]`). At most 8000 characters. |
 | `preview.png` | Square thumbnail (512x512 is plenty), our own screenshot, never extracted game art. |
 | `item-id.txt` | Written by the first upload; the release commits it. Without it the next upload creates a second item. |
+| `gallery/` | Optional. The pictures above the page's text (Steam's additional previews), sent in file-name order (`01-starmap.png`, `02-dupelife.png`). PNG, JPEG or GIF, each under 1 MB. |
+
+With a `gallery/` folder, every release makes its pictures the page's: the item's image previews are removed and these
+added (videos stay), so a rerun never doubles them; an empty folder removes them. Without the folder the page's
+pictures stay as they are. `--dry-run` lists the pictures and refuses a file Steam would not take (another format,
+1 MB or more); `check <item id>` counts the pictures on the page. They go in a second update right after the zip's:
+should it fail, the release stands and the next one sends the gallery.
 
 ## Releasing
 

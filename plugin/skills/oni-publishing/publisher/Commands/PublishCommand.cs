@@ -44,6 +44,8 @@ internal static class PublishCommand
         {
             throw new PublishException($"{tag} is not above the last release, {lastTag}.");
         }
+        // Refused before the release commit: a picture Steam would not take stops nothing half done.
+        IReadOnlyList<GalleryImage>? gallery = WorkshopGallery.Read(mod.WorkshopFolder);
         string section = ReleaseNotes.ChangelogSection(version, DateTime.Now, notes, options.ChangeNote);
         string workshopNote = ReleaseNotes.WorkshopNote(version, notes, options.ChangeNote);
 
@@ -76,11 +78,12 @@ internal static class PublishCommand
             string? visibility = options.Visibility ?? (isNew ? "Private" : null);
             bool sendPage = isNew || options.UpdateDescription;
             WorkshopUploadRequest request = new(content, mod.PreviewFile, existing,
-                sendPage ? mod.Title() : null, sendPage ? mod.Description() : null, visibility, workshopNote);
+                sendPage ? mod.Title() : null, sendPage ? mod.Description() : null, visibility, workshopNote, gallery);
 
             output.WriteLine($"Package: {content} (uploaded as one zip, as Klei's uploader does)");
             output.WriteLine($"Item: {(isNew ? "new" : existing!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture))}; visibility: {visibility ?? "unchanged"}");
             output.WriteLine($"Workshop change note:\n{workshopNote}");
+            WorkshopGallery.Describe(gallery, output);
             if (options.DryRun)
             {
                 string zip = Path.Combine(work, mod.ModName + ".zip");

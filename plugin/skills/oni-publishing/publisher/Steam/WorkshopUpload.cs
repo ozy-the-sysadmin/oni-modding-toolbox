@@ -10,8 +10,10 @@ namespace OniPublish.Steam;
 /// <param name="Description">The page text: required for a new item, otherwise left as on the page when null.</param>
 /// <param name="Visibility">One of <see cref="WorkshopVisibility.Names"/>; null keeps an item's, Private for a new one.</param>
 /// <param name="ChangeNote">The update's change note (an update only).</param>
+/// <param name="Gallery">The pictures that replace the page's (<see cref="WorkshopGallery"/>); null leaves them as they are.</param>
 internal sealed record WorkshopUploadRequest(
-    string ModFolder, string PreviewFile, ulong? ItemId, string? Title, string? Description, string? Visibility, string ChangeNote);
+    string ModFolder, string PreviewFile, ulong? ItemId, string? Title, string? Description, string? Visibility, string ChangeNote,
+    IReadOnlyList<GalleryImage>? Gallery);
 
 /// <summary>
 /// Publishes a mod as Klei's uploader does: the mod's files in one zip, written to Steam remote storage and published
@@ -38,6 +40,18 @@ internal static class WorkshopUpload
         ulong id = request.ItemId is ulong existing
             ? Update(new PublishedFileId_t(existing), fileName, previewName, request, output)
             : Create(fileName, previewName, request, output);
+        if (request.Gallery is not null)
+        {
+            // The release is uploaded by now: a gallery that fails does not take it back.
+            try
+            {
+                WorkshopGallery.Replace(new PublishedFileId_t(id), request.Gallery, request.ItemId is null, output);
+            }
+            catch (PublishException e)
+            {
+                Warning.Write($"The release is uploaded, but not its gallery ({e.Message}). The next release sends it again.");
+            }
+        }
         output.WriteLine($"ITEM {id}");
         return id;
     }
