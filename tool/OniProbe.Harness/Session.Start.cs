@@ -101,6 +101,10 @@ public sealed partial class Session
         {
             CopyTree(OwnerTestDir, TestDir, o.FreshSaves);
         }
+        if (Background && Config.RepoSaves != null && Directory.Exists(Config.RepoSaves))
+        {
+            CopyTree(Config.RepoSaves, TestDir, mirror: false);
+        }
         if (saveName.Length == 0)
         {
             saveName = DefaultSave(TestDir) ?? "";

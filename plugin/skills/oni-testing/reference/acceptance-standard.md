@@ -57,7 +57,8 @@ Scenarios run one after the other in the same game (one launch per base save and
 scenario), in a random order within a launch (the report gives the seed; `--seed` repeats it). So:
 
 - **The base saves are a shared fixture: nobody changes them.** A mod keeps a few saves, by DLC set (base game; Spaced
-  Out; every DLC; a mid-game colony when features need industry), never one per spec. Each is listed in the plan
+  Out; every DLC; a mid-game colony when features need industry), never one per spec, in the repository (the
+  `saves` folder of `oniprobe.json`, with `acceptanceSave` naming the one runs load). Each is listed in the plan
   with its game build and what it contains. Nothing pending in them: no research in progress, no construction, dig
   or deliveries queued (the colony's own Duplicants would do it during a scenario, and the run compares the colony
   before and after each one); and the whole map revealed: the game creates a world's ruins, items and critters only

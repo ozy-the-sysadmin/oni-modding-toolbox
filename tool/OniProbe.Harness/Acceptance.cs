@@ -116,7 +116,7 @@ public sealed partial class Acceptance(Session session, TextWriter output)
         if (!session.IsRunning)
         {
             output.WriteLine(request.NoBuild ? "== launch: default" : "== launch: default (build, deploy)");
-            session.Start(new StartOptions { NoBuild = request.NoBuild });
+            session.Start(new StartOptions { NoBuild = request.NoBuild, Save = cfg.AcceptanceSave });
             startedHere = true;
         }
         else
@@ -401,7 +401,7 @@ public sealed partial class Acceptance(Session session, TextWriter output)
             NoBuild = true,
             BaseGame = baseGame,
             WithoutMod = parts.Contains("without-mod"),
-            Save = save ?? (baseGame && key != "default" ? session.Config.AcceptanceBaseGameSave : null),
+            Save = save ?? (baseGame ? session.Config.AcceptanceBaseGameSave : session.Config.AcceptanceSave),
         };
         if (session.IsRunning)
         {
