@@ -58,9 +58,9 @@
 
   <!-- Writes the version into the output's mod_info.yaml (replacing a version line, or adding one). -->
   <Target Name="OniModInfoVersion" AfterTargets="CopyFilesToOutputDirectory" DependsOnTargets="OniModVersion"
-          Condition="Exists('$(MSBuildProjectDirectory)\mod_info.yaml')">
+          Condition="Exists('$(MSBuildProjectDirectory)/mod_info.yaml')">
     <PropertyGroup>
-      <_OniModInfo>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\mod_info.yaml'))</_OniModInfo>
+      <_OniModInfo>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/mod_info.yaml'))</_OniModInfo>
       <_OniModInfo>$([System.Text.RegularExpressions.Regex]::Replace('$(_OniModInfo)', '(?m)^version:.*\r?\n?', ''))</_OniModInfo>
       <_OniModInfo>$(_OniModInfo.TrimEnd())
 version: "$(OniModVersion)"

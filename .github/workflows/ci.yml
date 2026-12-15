@@ -51,6 +51,12 @@ jobs:
             '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'; sleep 15) | timeout 60 bin/oniprobe mcp > mcp.txt || true
           grep -q '"serverInfo":{"name":"oniprobe"' mcp.txt
           grep -q '"name":"start"' mcp.txt
+      - name: Run the plugin's hook
+        run: |
+          printf '%s' '{"tool_name":"Write","tool_input":{"file_path":"A.cs","content":"Debug.LogError(e);"}}' | dotnet run --file plugin/hooks/guard.cs | tee hook.txt
+          grep -q '"permissionDecision":"deny"' hook.txt
+          printf '%s' '{"tool_name":"Write","tool_input":{"file_path":"A.cs","content":"Log.WarnOnce(k, e);"}}' | dotnet run --file plugin/hooks/guard.cs > hook.txt
+          test ! -s hook.txt
       - uses: actions/upload-artifact@v4
         if: matrix.os == 'ubuntu-latest'
         with:

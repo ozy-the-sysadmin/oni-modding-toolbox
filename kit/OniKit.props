@@ -7,14 +7,14 @@
 
     Import it from the mod's .csproj ($(OniToolboxDir): the mod's toolbox version, see
     plugin/skills/oni-modding/reference/toolbox-versions.md):
-      <Import Project="$(OniToolboxDir)\kit\OniKit.props" />
+      <Import Project="$(OniToolboxDir)/kit/OniKit.props" />
     The mod sets its log tag first thing in OnLoad: OniKit.Log.Tag = "MyMod";
     The mod keeps its own Krafs.Publicizer setup; the DoNotPublicize entries below are the ones PLib needs.
   -->
   <ItemGroup>
-    <Compile Include="$(MSBuildThisFileDirectory)OniKit\**\*.cs" Link="OniKit\%(RecursiveDir)%(Filename)%(Extension)" />
-    <Compile Include="$(MSBuildThisFileDirectory)ThirdParty\PLib\**\*.cs" Link="ThirdParty\PLib\%(RecursiveDir)%(Filename)%(Extension)" />
-    <EmbeddedResource Include="$(MSBuildThisFileDirectory)ThirdParty\PLib\Core\translations\*.po"
+    <Compile Include="$(MSBuildThisFileDirectory)OniKit/**/*.cs" Link="OniKit/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="$(MSBuildThisFileDirectory)ThirdParty/PLib/**/*.cs" Link="ThirdParty/PLib/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)ThirdParty/PLib/Core/translations/*.po"
                       LogicalName="PeterHan.PLib.Core.PLibStrings.%(Filename)%(Extension)" />
     <!-- PLib's UI overrides these protected virtuals as protected. -->
     <DoNotPublicize Include="Assembly-CSharp-firstpass:KMonoBehaviour.OnPrefabInit" />
