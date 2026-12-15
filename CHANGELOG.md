@@ -9,6 +9,10 @@ Each released version is a git tag `v<version>`; mods name the version they use 
   plus a second layer for long hair, PSD mannequins, the catalog face), with its program `oni-duplicants`
   (`plugin/skills/oni-duplicants/tool/`): hair sheets, cutting, repairs, PSD mannequins and read-back, front split,
   face sheets and catalog icons, one confirmed Gemini call.
+- The `oni-art` skill gains the lessons of the hair, building-skin and decor-building jobs (4 items per sheet, hard
+  edges, hair and headgear on white with the mouth and eyes visible, no see-through materials or wispy fur, bionic
+  hair as headgear, skins that change the building's shape, an in-game mock-up to choose in) and the rule for calling
+  the Gemini API: only with the owner's yes to that exact call, through `oni-duplicants generate`.
 
 ## 0.10.1 (2026-12-14)
 

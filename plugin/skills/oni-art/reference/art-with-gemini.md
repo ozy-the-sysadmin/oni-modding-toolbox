@@ -22,13 +22,32 @@ package `fonts-liberation`), else DejaVu Sans or another common font; "latest" r
   gets our render of the whole posed character (from the game's own parts, exactly as the preview poses it) and edits
   only the pieces that change; we cut them back out into their symbols (a Duplicant is still assembled from shared
   symbols in game). The empty-box template is only for pieces with no context: icons, stand-alone sprites.
+- **Pieces that must be whole behind other parts get no body to avoid.** Hair behind a body, anything an arm uncovers:
+  with a body on the sheet, as a solid silhouette or an outline, Gemini always leaves a hole where the body is. Show
+  only a thin outline of the part it attaches to (the head) as a size guide; the exact placement is fixed after the
+  cut, the size is not.
 - **Everything one animation needs, in one generation.** All frames of a hand, all pieces of a fungus, in one sheet,
   so they share style, scale, line weight and lighting. Parts drawn in separate generations do not fit when animated.
+- **At most 4 items per sheet** (frames, icons, poses, styles). With 7 detailed frames Gemini fills about 4 and leaves
+  the rest empty; "keep frames 1-4, fill only 5-7" in the same chat costs another run. A job with more is several
+  sheets of 4, generated in the same chat.
+- **Hard edges.** Every prompt asks for crisp, solid, thick black outlines against the background and forbids fading,
+  feathering, soft or wispy tips, gradients into the background, glow halos, blur and semi-transparency; lights are
+  flat bright colour inside an outline. Wherever Gemini fades art into the background, no cutter can recover a solid
+  edge.
+- **Hair and headgear on white.** Gemini fades hair into a green background even when the prompt forbids it; on pure
+  white it keeps crisp outlines, and a cut that unmixes the edge pixels against the white (alpha from the distance to
+  the nearest solid colour) gives clean alpha. The cost: no white, off-white or very pale grey anywhere in the art, not
+  even highlights. Cells are white on a mid-grey page, size guides light grey; the cut keeps small enclosed white and
+  drops large enclosed white. `oni-duplicants hair-sheet` and `hair-cut` do this (the `oni-duplicants` skill).
+- **Shape and colour in words.** A look inspired by a film or game character is described (shape, colours), never
+  named, and leaves out props, logos and costume.
 - **One drawing scale per sheet.** Each sheet shows the originals at the same pixels-per-anim-unit as its empty slots,
   so Gemini copies the line weight that comes out right after scaling. Parts of very different sizes (hands and a
   fungus crown) go on separate sheets of the same job, generated in the same Gemini chat.
-- **The owner runs Gemini.** We give him the sheet(s), the files to attach and the prompt **pasted in the chat** (never in
-  a file). He saves the result in Downloads; everything after that is ours.
+- **The owner decides every generation.** We give the sheet(s), the files to attach and the prompt **pasted in the
+  chat** (never in a file). Either the owner runs it in Gemini and saves the result in Downloads, or the owner says yes
+  to that exact call and we send it through the API ("Gemini API" below). Everything after that is ours.
 - **Concept first, parts second.** If the look is not agreed yet, a concept prompt (assembled keyframes) comes first;
   the parts sheet then shows the approved concept as the target.
 - **Nothing moves into a mod before the owner has seen it move** in the animated preview.
@@ -43,11 +62,34 @@ package `fonts-liberation`), else DejaVu Sans or another common font; "latest" r
 | 2. Sheet in context (parts of a character) | us | `job.js` (the pose) + `ctx.job.json` -> `oni-art context` -> `<name>.png`, `<name>.context.json` |
 | 2b. Sheet of empty boxes (icons, stand-alone pieces only) | us | `<job>.job.json` -> `oni-art template` -> `<name>.png`, `<name>.layout.json` |
 | 3. (Optional) concept prompt | owner in Gemini | the concept prompt below |
-| 4. Parts prompt | owner in Gemini | sheet attached, prompt pasted; saves the result in Downloads |
+| 4. Parts prompt | owner in Gemini, or us by API after the owner's yes | sheet attached, prompt pasted; the result in Downloads (or the job's `gemini/`) |
 | 5. Cut | us | `oni-art cut-context --context <name>.context.json` (or `oni-art cut --layout <name>.layout.json`); newest image in Downloads by default -> `parts/` |
 | 6. Check, then animated preview | us, then owner | `parts/_check.png`; `job.js` + `oni-art preview` -> `preview.html` |
 | 7. Redo failing slots only | owner, us | the redo prompt; `oni-art cut ... --only <ids>` |
 | 8. Into the mod | us | "Into the game" below |
+
+### Gemini API (steps 3, 4 and 7 without the Gemini app)
+
+**Approval first, every call.** Show in the chat the prompt, the attached images in order, the model and the size,
+then wait for the owner's yes to that call. One yes is one call: a redo, a variation, a retry after an error or a
+changed prompt asks again. Never from a script, a loop, a test or a subagent, and never to "check" something. If the
+answer is not a clear yes, do not send. After the call, show the image and the token count it printed.
+
+**Key.** The environment variable `GEMINI_API_KEY`, else the `api_key` field of `~/.config/gemini-api.json`. It is
+the owner's: never copy it into a repository, a log, a command line or a file of ours. No key: the owner runs Gemini.
+
+**Call.** `oni-duplicants generate --prompt <txt> --image <png> [--image ..] --out <png> [--model ..] [--aspect ..]
+[--size ..] --confirmed` (the `oni-duplicants` skill says how to run it; without `--confirmed` it refuses and sends
+nothing). It sends the prompt, then the images in the order given, and prints the token usage.
+
+- The approved prompt goes into a scratch text file only to be sent, next to the sheet in the job's git-ignored
+  folder; the chat still shows it first.
+- Write the answer into the job's `_previews/art/<job>/gemini/`, then cut with `--image <file>` (the cut commands
+  otherwise take the newest image in Downloads). The answer is often JPEG; the tools read PNG and JPEG alike.
+- Model `gemini-3.1-flash-image` (the default); `gemini-3-pro-image` only when the owner asks for it. `--aspect` the
+  same as the sheet's (`1:1`, `4:3`, `16:9`, ...; the default is `3:2`). `--size` `512` for a quick icon try, `1K` for
+  most sheets, `2K` (the default) for a sheet with many small slots; a bigger size costs more.
+- No image in the answer, or an error: show the owner the answer and ask before trying again.
 
 ### 1. Spec from the game
 
@@ -79,7 +121,12 @@ Verified in U60 (`Database/AccessorySlots.cs`, `MinionStartingStats.CreateBodyDa
   (`hand_paint`, `snapto_eyes`, ...) to a source symbol of a swap build. Colours are baked into each source symbol.
 - **Skin tone** is the personality's head shape number N: `headshape_N` (head_swap) and, with the same N,
   `arm_lower_N`, `arm_upper_N`, `leg_skin_N` (body_swap). Nine tones (001-007, 009, 010; 006 is the Remote Worker's
-  robot head). A new part showing skin must be drawn once per tone, or avoid skin.
+  robot head). A new part showing skin must be drawn once per tone, or avoid skin. Hair and headgear carry none:
+  Gemini sometimes paints the face or a bald scalp into them; remove it, the game draws the head in each
+  character's own tone.
+- **Bionic hair is headgear.** The bionic Duplicants' styles (hair_swap `hair_043`-`hair_050`, `hair_052`) are hair
+  plus cyber hardware that wraps onto the face: cheek and jaw plates, ear discs, an eye lens. A new bionic style makes
+  the hardware the main part, not a hat on ordinary hair, and still leaves the mouth and eyes visible.
 - **Hands are gloves**, not skin: `hand_paint` (48 frames; one default glove for everyone) from body_comp_default,
   replaced as a whole by an outfit's gloves (`PermitCategory.DupeGloves`, a symbol override from the clothing build;
   Kai's outfit gives `hand_paint_<outfit hash>`). A new hand frame exists only in the build it is drawn for: draw it in
@@ -168,7 +215,8 @@ with its pivot known.
   (anim matrix into slot space, default identity) and `z` (draw order).
 - `guides`: neighbouring game parts. In the grey boxes they are drawn in colour; in the green box as a flat darker
   green silhouette, so Gemini sees where the new part attaches (the cuff a hand hangs from, the head a fungus grows on)
-  and the cutter keys them out with the background.
+  and the cutter keys them out with the background. Not for a piece that must be whole behind the guide (hair behind
+  the head and body): Gemini leaves a hole where the guide is; give it only a thin outline of the head instead.
 - `refs`: grey boxes before the green one ("these are the originals"); a slot may have none (the first slot of a group
   of frames carries the reference).
 - `partScale` (optional, default 1): the cut shrinks (or grows) the drawing about the pivot by this factor. Gemini tends
@@ -188,7 +236,9 @@ Attach a picture of the character from the game (an `oni-art render` frame, or t
 > Draw a 2x2 grid of four keyframes of this Oxygen Not Included Duplicant <doing X> (<contact pose, passing pose, ...>),
 > facing right, full body, on a flat pure green (#00FF00) background. Keep the game's exact art style: thick dark
 > ink outlines, flat colours with one darker shade, the same proportions (big square head, short limbs), the same
-> outfit, hair and skin colour as the attached picture. <What changes: pose, face, effects.> No text, no ground, no
+> outfit, hair and skin colour as the attached picture. <What changes: pose, face, effects.> Crisp, solid, thick black
+> outlines against the green everywhere: no fading, feathering, soft or wispy tips, gradients into the background,
+> glow halos, blur or semi-transparency; lights are flat bright colour inside an outline. No text, no ground, no
 > shadow, nothing green in the character.
 
 `oni-art key --image <file> --out <png> --background white` takes the green out of a concept for use as a sheet's target.
@@ -202,8 +252,10 @@ Attach a picture of the character from the game (an `oni-art render` frame, or t
 > <1. what each new piece looks like and where it may go; 2. ...>. Keep everything else exactly as it is: the same
 > <head shape, hair, skin colour, clothes, arms, legs>, the same pose, size and position in the image. Keep the game's
 > art style: thick dark ink outlines as thick as the existing ones, flat colours with one darker shade, no gradients,
-> no glow. The background around A and B stays flat pure green (#00FF00) with nothing in it: no shadow, no ground, no
-> text. Use no green in the character. Keep the image itself unchanged: same size, same layout, same labels.
+> no glow. Every new piece has a crisp, solid black outline against the green: no fading, feathering, soft or wispy
+> tips, glow halos, blur or semi-transparency. The background around A and B stays flat pure green (#00FF00) with
+> nothing in it: no shadow, no ground, no text. Use no green in the character. Keep the image itself unchanged: same
+> size, same layout, same labels.
 
 Say for every piece where it must stay (a hand below its own wrist, with its own complete outline; a face inside the
 visible face area, below the hair), and for faces: line art only, black, white, grey and pink, no new skin colour.
@@ -214,12 +266,14 @@ and a per-slot part; write it to be pasted as is:
 > Edit this image. It is a work sheet for new parts of Oxygen Not Included game art. The grey boxes show the game's own
 > parts: keep them exactly as they are. Draw each new part inside its bright green box, one part per box, as the box's
 > label says. Match the game parts in the grey boxes exactly: the same art style (thick dark ink outlines with the same
-> line thickness, flat colours with one darker shade, slightly rough hand-inked edges, no gradients, no glow), the same
-> colours and the same size, so that a new part could replace the game part beside it. The darker green shapes inside
-> the green boxes are existing game parts shown as guides: do not draw over them or colour them, and attach the new
-> part to them the way the grey example is attached. Keep each green box's background flat pure green with nothing else
-> in it: no shadow, no ground, no text, no frame. Use no green at all in the new parts. Keep the sheet itself unchanged:
-> same size, same layout, same text, boxes in the same places.
+> line thickness, flat colours with one darker shade, slightly rough hand-inked edges, no gradients, no glow), with a
+> crisp, solid black outline around every part against the green (no fading, feathering, soft or wispy tips, glow
+> halos, blur or semi-transparency; lights are flat bright colour inside an outline), the same colours and the same
+> size, so that a new part could replace the game part beside it. The darker green shapes inside the green boxes are
+> existing game parts shown as guides: do not draw over them or colour them, and attach the new part to them the way
+> the grey example is attached. Keep each green box's background flat pure green with nothing else in it: no shadow,
+> no ground, no text, no frame. Use no green at all in the new parts, not even tinted glass or a glow. Keep the sheet
+> itself unchanged: same size, same layout, same text, boxes in the same places.
 > <Per slot: "1 - ...", "2 - ..." with the shape, angle and expression wanted.>
 
 ### 5. Cut
@@ -312,6 +366,73 @@ Then `oni-art cut --layout ... --image <new> --only <id>[,<id>]`: only those slo
   `snapTo_hat` (how carried items follow `snapTo_chest`); author it at final size with the pivot at the snap point; two
   effects (one behind the Duplicant, one in front) for pieces that pass behind and in front of the hair.
 
+## Building skins and artworks
+
+Learned on a mod's holiday skins (a Comfy Bed, a Ceiling Light, two ice sculptures).
+
+- **One prompt per job.** Put everything a job needs on one sheet: four variants (2x2), every state side by side in
+  each cell (a lamp lit and unlit), every animation frame. A bed drawn with a sleeping Duplicant in it needed a second
+  prompt ("the same beds, empty") for the part hidden behind the sleeper; next time show the sleeper as a thin
+  darker-green outline guide, keyed out with the background, and ask Gemini to draw the bed through it, then fill the
+  thin keyed gaps (not yet tried).
+- **Skins change the shape.** A recoloured vanilla shape (new quilt and holly on the glass pod bed) was rejected:
+  Klei's own skins reshape the whole building (Comfy Bed: boat, race car, rocket, giant hand). Put Klei's skins of the
+  same building on the sheet as references (apply them in game with `BuildingFacade.ApplyBuildingFacade` and
+  screenshot), and ask for a different object of about the same size. Keep only what gameplay uses: the floor line,
+  ports, where a Duplicant lies, sits or works.
+- **Gemini does not keep new pieces inside an outline**, whatever the prompt says. Do not rely on the vanilla kanim's
+  piece sizes: write the skin's own kanim, whose symbols may be larger.
+- **The owner chooses in an in-game mock-up**, never from the raw sheet: an HTML page over a real screenshot of a room
+  with the vanilla buildings, a Duplicant for scale, each variant at game scale, a switch per building and per state.
+  How: screenshot the room twice, with the buildings and with them hidden (`KBatchedAnimController.SetVisiblity(false)`;
+  a `TintColour` with alpha 0 still draws them, white); a building's anim origin on screen is
+  `Camera.main.WorldToScreenPoint(transform.position + kbac.Offset)` (y from the top: `Screen.height - y`); one anim
+  unit is `0.005 * Screen.height / (2 * orthographicSize)` screen px. Render the vanilla building from the export at
+  that scale over the screenshot to check the placement (it should match exactly), fit each variant to the vanilla
+  render by mask agreement, and multiply by the game's brightness on the vanilla building (median luminance ratio).
+- **Guides in a mock** (footprint ticks, origin marks) are named in the page's note; otherwise the owner asks whether
+  they are part of the art.
+
+### New decor buildings
+
+Learned on a holiday tree (a lit 2x3 gathering point, a plant in a pot, twinkling bulbs).
+
+- **Reuse the game's own objects inside new art.** A plant in a pot stands in the game's Flower Pot, at the Flower
+  Pot's own size; the owner rejected every pot Gemini drew (rounded bottoms that look like they would tip over), a pot
+  squared off in code and a Gemini redraw from the game pot. What worked: a paste-up (the approved tree cut at its
+  trunk, the game's pot pieces from `build=` placed at their in-game size, the trunk going into the soil) that the
+  owner touched up by hand. Do that first, before spending generations.
+- **Anything standing on the floor gets a flat base in the first prompt** ("its bottom edge is one straight horizontal
+  line, square corners"), and the sheet's panels must not crop it.
+- **Size is judged against the game, in the mock.** Put the game's own object of the same family beside the new art
+  (a toggle) as well as Duplicants. A tree 4.6 tiles tall in a pot 1.5 times the Flower Pot was "gigantic"; resizing
+  the tree and its pot separately fixed it.
+- **Measure the game object in an in-game screenshot**, not from the export's sprite boxes: place and size the pieces
+  so they match the screenshot (rim width, rim and soil height above the floor). The bottom of a floor building often
+  goes into the floor tile, which the game draws in front.
+- **Light comes from the game.** A light source's rays in normal view and its Light overlay are drawn by the game's
+  light, not by the building's art: screenshot a lit Floor Lamp with its art hidden and draw the new art over that.
+- **Twinkling lights**: a dim base (the lit drawing with the bulbs darkened) plus a few bulb layers faded on separate
+  rhythms; unpowered shows the dim base. Find bulbs by local contrast (luminance minus a median filter), saturation and
+  size. The finder also takes baubles and paint marks: label every spot it found with its coordinates on the check
+  image, and skip the wrong ones by position, kept with the cut command so a re-cut does not bring them back.
+- **Resizing parts of a cut separately**: size the canvas from the art's real left and right extents (the art is
+  rarely centred on its base; a centred canvas cut the tree's left side), and never fill or extend geometry in layers
+  drawn on top (a bulb row carried down with the trunk became a streak over the pot).
+
+### Game facts met on the way
+
+- An unassigned bed is drawn at half brightness (`Ownable` sets `unownedTint`, RGB 128); show beds owned in a mock-up.
+- A sleeping Duplicant is drawn in front of the bed, on the `Move` layer at the bed's origin, by `anim_sleep_bed_kanim`
+  (`working_loop`). A Duplicant moved while the game is paused is not redrawn, so draw the sleeper from the export
+  (`dupe=0;accessories;anim=anim_sleep_bed_kanim/working_loop`) instead of a screenshot.
+- Ice sculptures have two qualities only: `IceSculpture_Bad` (`icesculpture_crap_kanim`) and `IceSculpture_Average`
+  (`icesculpture_idle_kanim`). Built by a test at 20 °C they melt as soon as the game runs: unpause before building
+  them, or build them cold.
+- `ArtExport.cs` `anim=` writes building sprites only for symbols it can resolve through a Duplicant, and their boxes
+  can be wrong (half size for the Flower Pot): export a building's pieces with `build=<kanim>/<symbol>/<frames>`
+  (`symbols=<kanim>` lists them).
+
 ## Pitfalls
 
 - Parts drawn alone in empty boxes do not look like one character once assembled: draw them in context (step 2).
@@ -321,7 +442,13 @@ Then `oni-art cut --layout ... --image <new> --only <id>[,<id>]`: only those slo
   piece, for example redrew the arm shorter; take the variant from the other pose); a piece drawn without a closed
   outline leaks into its neighbour (the check shows it). Hair in front of the face hides the part of the face drawn
   under it, as in game.
-- Green in the art is keyed out: forbid green in the prompt; use another key colour only by changing the tools.
+- Green in the art is keyed out, tinted glass and glows included: forbid green in the prompt; use another key colour
+  only by changing the tools (or white, for hair and headgear: Principles).
+- Soft edges (a wispy hair tip, a glow fading into the green) come back half keyed, with no solid edge to cut: ask
+  for a redo with a solid outline there rather than fixing it in the cut.
+- See-through materials (glass, visors, force fields) and shaggy fur or wisps cannot be cut from green: the green
+  shows through and the strands lose their colour. Ask for opaque materials (glass as a solid tinted pane with a
+  highlight) and hair as solid locks.
 - Gemini may redraw the grey references or the labels: harmless (only green boxes are cut), but it may also move boxes;
   the cutter tolerates shifts up to a quarter of a box and falls back to the expected place (logged).
 - A part touching its box edge was probably cut off by the box: make the canvas bigger and redo that slot.
