@@ -89,6 +89,18 @@ namespace OniTests.Acceptance
         /// <summary>Runs after the scenario, pass or fail, last registered first.</summary>
         public static void OnCleanup(System.Action a) => Cleanups.Add(a);
 
+        /// <summary>Why the launch's save must be loaded again after this scenario (null: no need).</summary>
+        internal static string ReloadReason;
+
+        /// <summary>
+        /// For a change no cleanup can undo (the game made something of its own, such as the schedule it adds for the
+        /// first Bionic Duplicant): the launch's save is loaded again after the scenario, and the change is not a leak.
+        /// </summary>
+        public static void ReloadAfter(string why)
+        {
+            if (ReloadReason == null) ReloadReason = why;
+        }
+
         /// <summary>
         /// For setup that a player could not do (placing a finished building, moving a Duplicant, editing the world):
         /// allowed only in Given steps, so that When and Then go through what a player does and sees.
@@ -112,6 +124,7 @@ namespace OniTests.Acceptance
             Values.Clear();
             Cleanups.Clear();
             Created.Clear();
+            ReloadReason = null;
         }
     }
 
@@ -244,6 +257,7 @@ namespace OniTests.Acceptance
         {
             ScenarioContext.Reset(sc, control);
             ScenarioContext.Mod = FindMod();
+            if (SpeedControlScreen.Instance != null) Kit.Pause();   // the state counts the pauses held
             SortedDictionary<string, string> stateBefore = ColonyState.Take(ScenarioContext.Mod);
             Game colony = Game.Instance;
             output.Append("SCENARIO ").Append(feature.Name).Append(" / ").Append(sc.Name).Append(control ? " (control: options off)" : "").Append('\n');
@@ -335,9 +349,10 @@ namespace OniTests.Acceptance
             }
             // A scenario may go to the main menu or start another colony (New colony screens): the next one expects the
             // launch's colony, so it is loaded again.
-            if (Game.Instance == null || Game.Instance != colony || SpeedControlScreen.Instance == null)
+            bool left = Game.Instance == null || Game.Instance != colony || SpeedControlScreen.Instance == null;
+            if (left || ScenarioContext.ReloadReason != null)
             {
-                output.Append("  the scenario left the colony: loading the launch's save again\n");
+                output.Append(left ? "  the scenario left the colony" : "  " + ScenarioContext.ReloadReason).Append(": loading the launch's save again\n");
                 yield return Reload(output);
                 if (Game.Instance == null || SpeedControlScreen.Instance == null)
                 {
@@ -451,6 +466,8 @@ namespace OniTests.Acceptance
     /// </summary>
     public static class ColonyState
     {
+        private static readonly FieldInfo PauseCount = typeof(SpeedControlScreen).GetField("pauseCount", BindingFlags.Instance | BindingFlags.NonPublic);
+
         public static SortedDictionary<string, string> Take(AcceptanceMod mod)
         {
             var s = new SortedDictionary<string, string>(StringComparer.Ordinal);
@@ -469,6 +486,9 @@ namespace OniTests.Acceptance
             if (ScheduleManager.Instance != null)
                 s["schedules"] = string.Join(" | ", ScheduleManager.Instance.GetSchedules().Select(sch => sch.name + ":" + string.Join(",", sch.GetBlocks().Select(b => b.GroupId).ToArray())).ToArray());
             s["sandbox"] = (SaveGame.Instance != null && SaveGame.Instance.sandboxEnabled) + "/" + Game.Instance.SandboxModeActive;
+            // A screen left open takes the next scenarios' clicks and keys, and holds a pause.
+            s["dialogs open"] = string.Join(", ", OniProbe.Ui.Dialogs().Select(d => d.Split('(')[0]).OrderBy(n => n, StringComparer.Ordinal).ToArray());
+            if (SpeedControlScreen.Instance != null) s["pauses held"] = PauseCount.GetValue(SpeedControlScreen.Instance).ToString();
             if (mod != null)
             {
                 try

@@ -3,6 +3,13 @@
 Each released version is a git tag `v<version>`; mods name the version they use (see
 `plugin/skills/oni-modding/reference/toolbox-versions.md`).
 
+## Unreleased
+
+- Acceptance: a modal screen left open or a pause left held after a scenario counts as a change to the colony, so the
+  scenario that left it is named and the save is loaded again (an open screen used to swallow the next scenarios'
+  input). `ScenarioContext.ReloadAfter(why)` asks for that reload for a change no cleanup can undo; the Bionic
+  Duplicant step uses it for the schedule the game adds.
+
 ## 0.12.0 (2026-12-15)
 
 - `accept <name>` takes a feature's name (`AutoEject` for the acceptance folder's `AutoEject.feature`) as well as a
