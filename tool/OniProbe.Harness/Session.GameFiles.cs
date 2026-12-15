@@ -11,6 +11,7 @@ public sealed partial class Session
         // Exactly our Dev mods; the probe first, so it loads before the mod under test and sees its install lines.
         List<ModsJson.DevMod> mods = [new(ModConfig.ProbeId, ProbeTitle, true), new(Config.ModId, Config.Title, !o.WithoutMod)];
         mods.AddRange(ExtraMods().Select(x => new ModsJson.DevMod(x.Name, x.Name, true)));
+        mods.AddRange(ContentModNames(o).Select(n => new ModsJson.DevMod(n, n, true)));
         Mods.WriteExactly(mods);
     }
 

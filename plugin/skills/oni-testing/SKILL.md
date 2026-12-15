@@ -100,9 +100,11 @@ Without the MCP server, the same from a shell in the mod repository: `dotnet oni
   RAM) is reached; do not override the guard to squeeze in another game, finish or stop one instead.
 - **Never the player's game.** A start is refused while the player's own game runs. A game started by another agent's
   older harness shows as "not a harness instance": `--allow-others` starts beside it, leave it running.
-- **No Steam.** Test games run on an offline Steam stand-in (all DLCs owned, no Workshop items), so they never take
-  the player's Steam session on another device (a Steam Deck). `--real-steam` (command line only) signs a test game in;
-  only for something that needs the Workshop or Steam itself, and only when the player is not playing elsewhere.
+- **No Steam.** Test games run on an offline Steam stand-in (all DLCs owned, no Workshop items until a test declares
+  some: the Workshop steps of `harness/ACCEPTANCE.md`), so they never take the player's Steam session on another
+  device (a Steam Deck). `--real-steam` (command line only) signs a test game in; only for something the test
+  Workshop cannot show, and only when the player is not playing elsewhere. Another mod's content (a hairstyle pack, a
+  translation) for a launch: `start --content-mod <folder>`, or the acceptance tag `@with-mod:<name>`.
 - **Batch.** Few launches, many checks per launch; a test takes steps in its argument (`"setup;run;check"`).
 - **What the harness cannot confirm**: looks with real fonts at the player's scale, real mouse and controller feel,
   touch. List those for the player.

@@ -7,10 +7,10 @@ namespace OniProbe.Harness.Platform;
 /// <summary>
 /// Builds (once per game build and generator) the offline Steam stand-in for test games and returns its path: the
 /// game's Steam API library (steam_api64.dll on Windows, libsteam_api.so on Linux) generated from the game's own
-/// Steamworks.NET (harness/SteamStandIn/gen.cs): Steam up, signed in, the game and its DLCs owned, no Workshop items,
-/// nothing sent to Steam. Test games use it so they never take the player's Steam session (Steam lets one device play
-/// at a time). The compiler: on Windows llvm-mingw, a pinned release checked against its SHA-256, kept in the toolbox
-/// cache; on Linux the system's C compiler.
+/// Steamworks.NET (harness/SteamStandIn/gen.cs): Steam up, signed in, the game and its DLCs owned, the Workshop items a
+/// test declares (none at start), nothing sent to Steam. Test games use it so they never take the player's Steam
+/// session (Steam lets one device play at a time). The compiler: on Windows llvm-mingw, a pinned release checked against
+/// its SHA-256, kept in the toolbox cache; on Linux the system's C compiler.
 /// </summary>
 internal static class SteamStandIn
 {

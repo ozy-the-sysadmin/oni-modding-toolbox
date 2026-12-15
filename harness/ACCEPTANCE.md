@@ -30,8 +30,9 @@ covers, and stops when none has one.
   option off and without the mod. They cover every option, spec or not.
 - Compiles the runner (`harness\acceptance\`), the mod's step files and the test kit into one assembly, asks the game
   for the scenarios, then runs them one per call, grouped by launch: the default save first, then each other launch
-  (`@base-game`, `@every-option-on`, `@every-option-off`, `@without-mod`), then the launches that load a save
-  (`@save:<file>`, which an earlier launch may have written), stopping and starting the instance between them.
+  (`@base-game`, `@every-option-on`, `@every-option-off`, `@without-mod`, `@with-mod:<name>`), then the launches that
+  load a save (`@save:<file>`, which an earlier launch may have written), stopping and starting the instance between
+  them.
 - `--parallel <n>` shares the features out over n instances (named after `-i`: a, a2, a3...), heaviest first, each
   to the least loaded: a feature weighs two runs per scenario plus a launch when it needs its own. The mod is built
   once and deployed into each run home; each instance then runs its share as an ordinary run in its own oniprobe
@@ -107,7 +108,9 @@ Feature: Auto eject
   buildings and earlier labs; `Given a finished <building> in the lab` places buildings left to right on its floor.
 - **Tags:** `@option:<Id>` (on for the run, off for the control run; on the feature or the scenario), `@base-game`,
   `@save:<file>`, `@without-mod`, `@every-option-on`, `@every-option-off` (the launch starts with every option on, or
-  off, at load), `@fresh` (the launch's save loaded again first), `@no-control` (no control run: the rule holds with the option
+  off, at load), `@with-mod:<name>` (the launch also has the acceptance folder's content mod `mods/<name>/` installed
+  and enabled, as `start --content-mod` does; its `make.cs` writes files a repository must not hold, such as anims),
+  `@fresh` (the launch's save loaded again first), `@no-control` (no control run: the rule holds with the option
   off by design, such as "a built one keeps working when the option is turned off"), `@timeout:<seconds>` (default 600),
   `@original-player`, `@skip`, `@allow-log-errors`.
 - How many scenarios, how to word them, how they share a colony: the `oni-testing` skill's
@@ -177,6 +180,24 @@ public static class GravitasSteps
 | `Then no feature is broken` | From the mod's feature registry |
 | `Then every Duplicant is alive` | |
 | `Then the log has no errors` | No error signature since the game started |
+
+### Workshop steps
+
+The offline Steam stand-in's test Workshop ([README.md](README.md), "Steam"): items the player is subscribed to and
+Steam's announcements about them. The game takes those only at the main menu, so these scenarios leave the colony (the
+runner loads the launch's save after them). Each item gets a new id, its files live in the run home, and it is
+forgotten after the scenario (`OniTests.Acceptance.Workshop` in C#). A game started with `--real-steam` has no test
+Workshop: the steps fail then.
+
+| Step | What |
+|---|---|
+| `Given the player is subscribed to the Workshop mod "<title>"` | Steam lists the item, installed, and announces it; the game adds it to its mod list (a mod with only `mod.yaml` and `mod_info.yaml`) |
+| `Given the Workshop mod "<title>" is still installed though the player is no longer subscribed to it` | An entry in the game's mod list with its files in `mods\Steam\<id>`, which Steam does not list |
+| `When the player unsubscribes from the Workshop mod "<title>"` | Steam stops listing it and announces the unsubscribe |
+| `When Steam briefly reports the Workshop mod "<title>" as unsubscribed` | The announcement only: Steam still lists it (as when Steam drops an item for a moment) |
+| `When Steam reports an update to the Workshop mod "<title>"` | |
+| `Then the Mods screen lists "<title>"`, `... does not list "<title>"` | The Mods screen opened as its main menu button does; opening it makes the game drop entries Steam did not announce this session |
+| `Then the game no longer has the Workshop mod "<title>" or its files` | Its mod list and `mods\Steam\<id>`, without opening the Mods screen |
 
 ## After a game update
 
