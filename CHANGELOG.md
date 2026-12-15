@@ -3,7 +3,7 @@
 Each released version is a git tag `v<version>`; mods name the version they use (see
 `plugin/skills/oni-modding/reference/toolbox-versions.md`).
 
-## Unreleased
+## 0.13.0 (2026-12-15)
 
 - Acceptance: a modal screen left open or a pause left held after a scenario counts as a change to the colony, so the
   scenario that left it is named and the save is loaded again (an open screen used to swallow the next scenarios'
