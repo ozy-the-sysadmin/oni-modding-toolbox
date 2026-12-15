@@ -1,0 +1,74 @@
+# Builds the oniprobe tool on Windows and Linux for every push and pull request, packs it, installs the package and
+# runs it: what works without the game (the instance list, a refusal and its exit code, the MCP handshake). The parts
+# compiled against the game (the probe mod, the kit, test files) build on each user's machine instead: the game's
+# assemblies cannot be redistributed.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tool:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # MinVer reads the version from tags
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Format
+        run: |
+          dotnet format whitespace --verify-no-changes
+          # Needs the game to build, so it is outside the solution; its formatting is still checked.
+          dotnet format whitespace --folder plugin/skills/oni-publishing/publisher --verify-no-changes
+      - name: Build
+        run: dotnet build -c Release
+      - name: Pack
+        run: dotnet pack tool/OniProbe.Cli -c Release -o out
+      - name: Install the package
+        run: dotnet tool install oniprobe --tool-path bin --add-source out --prerelease
+      - name: Run it
+        run: |
+          bin/oniprobe --version
+          bin/oniprobe list | tee list.txt
+          grep -q "harness instances on this machine: 0" list.txt
+          # This repository has no oniprobe.json: a usage error (exit code 64), not a crash.
+          code=0; bin/oniprobe send status || code=$?
+          test "$code" -eq 64
+          (printf '%s\n' \
+            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' \
+            '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+            '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'; sleep 15) | timeout 60 bin/oniprobe mcp > mcp.txt || true
+          grep -q '"serverInfo":{"name":"oniprobe"' mcp.txt
+          grep -q '"name":"start"' mcp.txt
+      - name: Run the plugin's hook
+        run: |
+          printf '%s' '{"tool_name":"Write","tool_input":{"file_path":"A.cs","content":"Debug.LogError(e);"}}' | dotnet run --file plugin/hooks/guard.cs | tee hook.txt
+          grep -q '"permissionDecision":"deny"' hook.txt
+          printf '%s' '{"tool_name":"Write","tool_input":{"file_path":"A.cs","content":"Log.WarnOnce(k, e);"}}' | dotnet run --file plugin/hooks/guard.cs > hook.txt
+          test ! -s hook.txt
+      - name: Run the art program
+        run: |
+          art() { dotnet run --project plugin/skills/oni-art/tool -c Release --no-build -- "$@"; }
+          art --help > /dev/null
+          python3 -c "import zlib,struct;w=h=16;raw=b''.join(b'\0'+bytes([0,255,0])*w for _ in range(h));c=lambda t,d:struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d));open('green.png','wb').write(b'\x89PNG\r\n\x1a\n'+c(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+c(b'IDAT',zlib.compress(raw))+c(b'IEND',b''))"
+          art key --image green.png --out keyed.png
+          test -s keyed.png
+      - uses: actions/upload-artifact@v7
+        if: matrix.os == 'ubuntu-latest'
+        with:
+          name: package
+          path: out/*.nupkg

@@ -1,32 +1,32 @@
 # In-game test harness (OniProbe)
 
-Developer-only. Lets an agent run an Oxygen Not Included mod inside the real game without a human: launch and load a
+Developer-only. Lets you (or an agent) run an Oxygen Not Included mod inside the real game without a human: launch and load a
 test save, query and drive the game over a loopback HTTP server, take screenshots, simulate input, and run C# test
 code inside the game. Nothing here ships with a mod: separate project (`OniProbe\`), separate DLL, separate Dev mod
 folder (`mods\Dev\OniProbe`). A mod never references it.
 
 | Path | What |
 |---|---|
-| `oniprobe.ps1` | Driver script: `start`, `send`, `test`, `log`, `stop`, `restore`, `os`, `list` |
+| `../tool/` | The `oniprobe` tool that drives all this: `list`, `start`, `send`, `test`, `accept`, `log`, `stop`, `restore`, `os`, `mcp` |
 | `OniProbe\` | The harness mod (staticID `OniProbe`, title "ONI Probe"), HTTP server on `127.0.0.1:8770` (background: 8771 and up) |
 | `tests\TestKit.cs` | Shared helpers compiled into every test (`Report`, `Kit`), namespace `OniTests` |
 | `tests\TestLab.cs` | Lab helpers compiled into every test (carve, run, spawn, build, load a save) |
-| `tests\TestBuild.csproj` | Builds one test file into a uniquely named DLL (used by `oniprobe.ps1 test`) |
+| `tests\TestBuild.csproj` | Builds one test file into a uniquely named DLL (used by `oniprobe test`) |
 | `Directory.Build.props` | Target framework, deterministic build with mapped paths, where the game assemblies are |
 
 The harness works for one mod repository at a time, named by its `oniprobe.json`. Everything it writes for that
-repository lives in `<repo>\.oniprobe\` (run homes, state, build output, screenshots); the script puts a `.gitignore`
+repository lives in `<repo>\.oniprobe\` (run homes, state, build output, screenshots); the tool puts a `.gitignore`
 containing `*` there, so the folder stays out of git without touching the repository's own `.gitignore`.
 
-Run everything from PowerShell 5.1, with a .NET SDK that builds `net48` projects (OniProbe and the test DLLs target .NET
-Framework 4.8). Builds compile against `$(GameManaged)`: `-p:GameManaged=<path>` or a `GameManaged` environment
+Install the tool with `dotnet tool install -g oniprobe` (the .NET 10 SDK; it also builds the `net48` projects: OniProbe and
+the test DLLs target .NET Framework 4.8, as the game does), and run it from the mod repository. Windows and Linux. Builds compile against `$(GameManaged)`: `-p:GameManaged=<path>` or a `GameManaged` environment
 variable; else the newest `_refs\managed-*` folder (a local, git-ignored copy of the game's `Managed` folder) of the mod
-repository (`oniprobe.ps1` passes it as `-p:ModRepo`; a plain build looks two folders up, where the mod repository is
+repository (`oniprobe` passes it as `-p:ModRepo`; a plain build looks two folders up, where the mod repository is
 when the toolbox sits inside it, then in the toolbox itself); else the game in the default Steam library.
 
 ## The mod's `oniprobe.json`
 
-At the root of the mod repository. The repository is `-Repo <path>` when given, else the git repository of the current
+At the root of the mod repository. The repository is `--repo <path>` when given, else the git repository of the current
 folder (its superproject when the current folder is inside the toolbox submodule), else the nearest folder above the
 current one that holds `oniprobe.json`.
 
@@ -49,17 +49,18 @@ current one that holds `oniprobe.json`.
 | `title` | no (`modId`) | Title written into the `mods.json` entry |
 | `project` | yes | Repository-relative path of the mod's `.csproj` |
 | `testSaves` | no (`OniProbeTest`) | Folder under the owner's `save_files` holding the test saves; the only saves `start` loads |
-| `logTag` | no (`modId`) | The mod's log prefix without brackets: `[<logTag>]` lines are counted by `status`, kept by the probe's `log`, and printed by `oniprobe.ps1 log` |
+| `logTag` | no (`modId`) | The mod's log prefix without brackets: `[<logTag>]` lines are counted by `status`, kept by the probe's `log`, and printed by `oniprobe log` |
 | `featureRegistry` | no | Full name of a mod type with a static `All` (property or field) listing objects that have `Id`, `Active`, `Wanted`, `Broken`, `ConflictWith`; used by the `features` command, which otherwise answers `ERR no featureRegistry configured` |
-| `defaultSaves` | no | Save file names tried in order when `start` gets no `-Save`; then the newest save in the folder |
+| `defaultSaves` | no | Save file names tried in order when `start` gets no `--save`; then the newest save in the folder |
 | `acceptance` | no | The mod's acceptance folder (Gherkin `.feature` files and step `.cs` files) for `accept`; default `tests/acceptance` |
 | `testKit` | no | Repository-relative `.cs` files compiled into every test DLL beside `TestKit.cs` and `TestLab.cs`: the mod's own additions to the `partial` classes `OniTests.Kit` and `OniTests.TestLab` |
 
 What the mod's project must do: `dotnet build <project> -c Release -p:Deploy=true -p:OniUserDir=<Klei folder>` builds and
 copies `<modId>.dll`, `mod.yaml` and `mod_info.yaml` into `<OniUserDir>\mods\Dev\<modId>\` (with `OniUserDir` defaulting
-to the owner's `Documents\Klei\OxygenNotIncluded` when not given).
+to the player's own user folder when not given: `Documents\Klei\OxygenNotIncluded` on Windows,
+`~/.config/unity3d/Klei/Oxygen Not Included` on Linux). The toolbox's `kit/OniGame.props` does this.
 
-OniProbe never names the mod. The script writes `logTag`, `featureRegistry`, `testSaves` and the port into a settings
+OniProbe never names the mod. The tool writes `logTag`, `featureRegistry`, `testSaves` and the port into a settings
 file the probe reads at load: `oniprobe-background.cfg` in the run home's Klei folder (background), or
 `%TEMP%\OniProbe\oniprobe.cfg` (foreground).
 
@@ -70,64 +71,63 @@ file the probe reads at load: `oniprobe-background.cfg` in the run home's Klei f
   there under a new name if you want a variant.
 - Never call `Debug.LogError` in test code (the game opens its crash screen). Use `Debug.Log` / `Debug.LogWarning`.
 - All test code runs on the Unity main thread; do not start threads that touch the game.
-- Keep sessions short and always finish with `oniprobe.ps1 stop` (and `oniprobe.ps1 restore` after a foreground block).
-- Never touch other mods' entries in `mods.json`; the script only edits the mod's and OniProbe's Dev entries.
+- Keep sessions short and always finish with `oniprobe stop` (and `oniprobe restore --foreground` after a foreground block).
+- Never touch other mods' entries in `mods.json`; the tool only edits the mod's and OniProbe's Dev entries.
 - Watch the machine's memory: a Moono game takes several GB. `start` checks before launching (below); do not override
   that check on a machine that is short of RAM.
 
 ## Instances and memory
 
 Several background games may run on one machine at once, from one repository or several: each is an **instance**,
-named by `-Instance <name>` (default `a`; letters, digits, `_`, `-`). An instance has its own folder
-`<repo>\.oniprobe\<instance>\` with the Moono run home (`home\`), the script's state (`state\`: port, log position,
+named by `--instance <name>` (`-i`, default `a`; letters, digits, `_`, `-`). An instance has its own folder
+`<repo>\.oniprobe\<instance>\` with the run home (`home\`), the tool's state (`state\`: port, log position,
 owner-profile snapshot and diff, extra mods), OniProbe's state (`probe\`: `autoload.txt`, test state files, screenshot
-scratch), builds of OniProbe and the tests (`build\`) and screenshots (`out\`). Give the same `-Instance` (and
-`-Background`) to every command of a session. The foreground mode has one fixed instance, `<repo>\.oniprobe\_foreground\`.
+scratch), builds of OniProbe and the tests (`build\`) and screenshots (`out\`). Give the same `--instance` to every command of a
+session. The foreground mode has one fixed instance, `<repo>\.oniprobe\_foreground\`.
 
 Ports: foreground uses 8770. A background `start` takes the first port from 8771 upward that no program listens on and no
 running harness instance has recorded, writes it to the instance's `state\port.txt`, and `send`, `test`, `log` and `stop`
-of that instance use it. `-Port <n>` forces a port. `send` and `test` refuse (exit 2) when the instance's game is not
+of that instance use it. `--port <n>` forces a port. `send` and `test` refuse (exit 2) when the instance's game is not
 running, so a stale port never reaches another instance's game.
 
-A game is a harness instance when its command line has `--run-home <path>` with `\.oniprobe\` in the path (or its parent's
-does: Moono's `--crash-watch` child). Instance name and repository come from that path.
+A game is a harness instance when its command line has `--run-home <path>` with `.oniprobe` in the path (or its parent's
+does: Moono's `--crash-watch` child, xvfb-run's game on Linux, where Unity ignores the argument). Instance name and repository come from that path.
 
-`oniprobe.ps1 list` (no repository needed) prints every harness instance on the machine (instance, port, pids, RAM,
+`oniprobe list` (no repository needed) prints every harness instance on the machine (instance, port, pids, RAM,
 repository), the game processes that are not harness instances, and free and total memory with the start limits.
 
 `start` (background and foreground) refuses, before changing anything:
 1. **exit 3** when this instance already runs (background), or the original player runs (foreground);
 2. **exit 3** when a game that is not a harness instance runs: the owner playing (`OxygenNotIncluded`, or `OniMoono`
-   without an `.oniprobe` run home) or another tool; `-AllowOthers` starts anyway. Other harness instances are allowed;
-3. **exit 4** (memory guard) when free physical memory (`Win32_OperatingSystem.FreePhysicalMemory`) is below
-   `-MinFreeGB` (default 8: a game takes 6.2-6.9 GB, so about 1.5 GB stays free, or the `ONIPROBE_MIN_FREE_GB` environment variable), or when the running harness instances
-   number `-MaxInstances` or more (default `max(1, floor(total GB / 12))`, or `ONIPROBE_MAX_INSTANCES`). The message
+   without an `.oniprobe` run home) or another tool; `--allow-others` starts anyway. Other harness instances are allowed;
+3. **exit 4** (memory guard) when available physical memory (Windows: `GlobalMemoryStatusEx`; Linux: `MemAvailable`)
+   is below `--min-free-gb` (default 8: a game takes 6.2-6.9 GB, so about 1.5 GB stays free, or the `ONIPROBE_MIN_FREE_GB` environment variable), or when the running harness instances
+   number `--max-instances` or more (default `max(1, floor(total GB / 12))`, or `ONIPROBE_MAX_INSTANCES`). The message
    gives free and total GB, the instances running (name, repository, RAM) and these overrides.
 
 Starts are serialised machine-wide (a named mutex, `Global\OniProbeStart`) from these checks until the game process
 exists: a second start waits (up to 15 minutes) while the first builds and launches, then counts it. `stop` only ever
 stops its own instance.
 
-## Background mode (Moono, isolated run home)
+## Background mode (isolated run home)
 
-The default for every session: the game runs under Moono (by default the newest
+The default for every session. On Windows the game runs under Moono (by default the newest
 `%LOCALAPPDATA%\oni-moono\versioned\player\<version>\OniMoono.exe` the Workshop item installed, started directly rather
 than through the `versioned\OniMoono.exe` launcher so one process is tracked; else `%LOCALAPPDATA%\oni-moono\player`) in
-its own profile, takes no focus, and never writes the owner's profile. Add `-Background` (and `-Instance` for a second
-instance) to every command of the session:
+its own profile, takes no focus, and never writes the owner's profile. On Linux the game itself runs with
+`XDG_CONFIG_HOME` pointing into the run home (Unity keeps saves, mods, settings and Player.log under it), on a virtual
+display through `xvfb-run` when installed, from a copy of the install folder made of links in the run home's `game/`
+(see Steam below). Linux support is new: everything but the game itself has run on Linux, a whole session not yet.
 
-```powershell
-.\oniprobe.ps1 start -Background                       # [-Instance b] [-Save Cycle1.sav] [-MainMenu] [-NoBuild] [-FreshSaves] [-WithoutMod]
-.\oniprobe.ps1 send status -Background                 # "background=True" in the first line
-.\oniprobe.ps1 test tests\MyFeatureTest.cs -Background
-.\oniprobe.ps1 log -Background
-.\oniprobe.ps1 stop -Background                        # quit; leftover check; owner-profile diff; Player.log path
+```sh
+oniprobe start                        # [-i b] [--save Cycle1.sav] [--main-menu] [--no-build] [--fresh-saves] [--without-mod]
+oniprobe send status                  # "background=True" in the first line
+oniprobe test tests/MyFeatureTest.cs
+oniprobe log
+oniprobe stop                         # quit; leftover check; owner-profile diff; Player.log path
 ```
 
-(The script is `<toolbox>\harness\oniprobe.ps1`, `<toolbox>` being the mod's toolbox version folder,
-`%LOCALAPPDATA%\oni-modding-toolbox\v<version>`; run it from the mod repository's root.)
-
-What `start -Background` does:
+What `start` does on Windows (Linux: the same steps without Moono and window handling):
 1. The checks above (exit 3 or 4, nothing touched).
 2. Picks the port; snapshots the owner's profile (`mods.json`, `kplayerprefs.yaml`, the mod's `mods\config\<modId>\config.json`
    by hash; `save_files`, `cloud_save_files`, `RetiredColonies`, `mods\Dev`, LocalLow, `%TEMP%\OniProbe`, `%TEMP%\Klei` by
@@ -135,14 +135,14 @@ What `start -Background` does:
 3. Run home `<repo>\.oniprobe\<instance>\home`. Moono's `--run-home` maps Documents to `home\Documents`, LocalAppData to
    `home\AppData\Local` (also `Application.temporaryCachePath`), LocalLow to `home\AppData\LocalLow`, PlayerPrefs to the
    registry key `HKCU\Software\OniMoonoTests\<run home>`. Into it go:
-   - **test saves**: `robocopy` of the owner's `save_files\<testSaves>\` only (read from there, never written; `/E`, or
-     `/MIR` with `-FreshSaves`) to `home\Documents\Klei\OxygenNotIncluded\save_files\<testSaves>\`. `-Save` takes a file
-     name in that folder;
+   - **test saves**: a copy of the owner's `save_files\<testSaves>\` only (read from there, never written; changed files
+     only, and a mirror dropping saves a test wrote with `--fresh-saves`) to
+     `home\Documents\Klei\OxygenNotIncluded\save_files\<testSaves>\`. `--save` takes a file name in that folder;
    - **mods**: the mod and OniProbe built and deployed with `-p:Deploy=true -p:OniUserDir=<run home's Klei folder>` into
      its `mods\Dev\`, and a fresh `mods.json` enabling exactly those two (OniProbe first; `enabledForDlc` `""` and
-     `EXPANSION1_ID`, the mod's emptied with `-WithoutMod`). No other mod is loaded;
+     `EXPANSION1_ID`, the mod's emptied with `--without-mod`). No other mod is loaded;
    - **`kplayerprefs.yaml`**, rewritten each start: no intro video (`PlayShortOnLaunch` read from the owner's file), no
-     patch notes, all volumes 0, `ResolutionWidth/Height` = `-Width/-Height`, `EXPANSION1_ID.ENABLED` 1 (0 with `-BaseGame`),
+     patch notes, all volumes 0, `ResolutionWidth/Height` = `--size`, `EXPANSION1_ID.ENABLED` 1 (0 with `--base-game`),
      `FullScreen: 1` when that size does not fit the work area, `0` when it does. A windowed size larger than the work
      area makes Moono maximise the window when the game applies its resolution, which activates it;
    - **`oniprobe-background.cfg`** (`state=`, `port=`, `logTag=`, `featureRegistry=`, `testSaves=`) in the run home's
@@ -150,16 +150,16 @@ What `start -Background` does:
 4. Launches `OniMoono.exe --run-home <home> --no-focus --game-tweak none --splash none --log-paths full --crash-dialog off
    --no-tweaks-menu -screen-width 2560 -screen-height 1440 -window-mode borderless --renderer vulkan --max-frame-rate 60`
    through WMI (`Win32_Process.Create`, `SW_SHOWMINNOACTIVE`), so it is not a child of the foreground terminal and has no
-   foreground right (falls back to `Start-Process`). Moono finds the Steam install in the game's install folder and starts
+   foreground right (falls back to a direct start). Moono finds the Steam install in the game's install folder and starts
    Steam silently if it is not running. `--game-tweak none`: the game's own code, none of Moono's tweaks. Options:
-   `-MoonoExe <path>`, `-Width/-Height`, `-MaxFps 0` (uncapped), `-Headless` (`--headless`, no window, no screenshots),
-   `-LockInput` (Moono's `--background`: desktop input never reaches the window; the game then counts as focused with the
-   pointer at 0,0), `-GameTweak <value>` (`default` passes none), `-VSyncOff`, `-WindowMode`, `-MoonoArgs @(...)`.
+   `--moono <path>`, `--size WxH`, `--max-fps 0` (uncapped), `--headless` (no window, no screenshots), `--lock-input`
+   (Moono's `--background`: desktop input never reaches the window; the game then counts as focused with the pointer at
+   0,0), `--game-tweak <value>` (`default` passes none), `--vsync-off`, `--window-mode`, `--moono-arg <arg>` (repeatable).
 5. While loading: the game window is put **behind all other windows** (`SetWindowPos HWND_BOTTOM`, no activation) and
-   **minimised** (`-KeepOnTop` skips both), checked every 250 ms (a window found in front is minimised again), the process
-   gets `BelowNormal` priority (`-Priority`), and the foreground owner is sampled (the ready line says in how many samples
-   the game had the foreground; expect 0). `-NoMinimize` sends it behind all windows without minimising: Moono ignores
-   window-size changes while minimised, so a small-window run needs `start -Background -Width 1280 -Height 800 -NoMinimize`.
+   **minimised** (`--keep-on-top` skips both), checked every 250 ms (a window found in front is minimised again), the process
+   gets `BelowNormal` priority (`--priority`), and the foreground owner is sampled (the ready line says in how many samples
+   the game had the foreground; expect 0). `--no-minimize` sends it behind all windows without minimising: Moono ignores
+   window-size changes while minimised, so a small-window run needs `start --size 1280x800 --no-minimize`.
 6. Waits for `state=colony ready=True` on the instance's port, default 420 s, then closes the mod-mismatch dialog. If the
    game reset a Dev entry's `enabledForDlc`, it rewrites `mods.json` and relaunches (up to 3 launches).
 
@@ -176,25 +176,25 @@ From mod load to quit, OniProbe's focus guard (`FocusGuard.cs`) does, with three
 
 `status` shows `focus_guard=on focus_grabs=N window_calls_blocked=N`; `stop` prints them; expect `focus_grabs=0`.
 Measured: a focused text field, a resolution change, an unminimised 1280x800 window: no grab, with the guard on or off.
-`-KeepOnTop` (to watch the game) turns the guard off (`focusGuard=0` in `oniprobe-background.cfg`), and so does
+`--keep-on-top` (to watch the game) turns the guard off (`focusGuard=0` in `oniprobe-background.cfg`), and so does
 `send "focusguard?on=0"` at run time.
 
 OniProbe in background mode: at load it finds `oniprobe-background.cfg` in `Util.RootFolder()` (the run home's Klei
-folder; the script never writes that file into the owner's profile, so a normal launch never sees it), takes its port,
+folder; the tool never writes that file into the owner's profile, so a normal launch never sees it), takes its port,
 state folder and the mod's settings from it, sets `Application.runInBackground`, switches
 `GenericGameSettings.sleepWhenOutOfFocus` off **in memory** at load and keeps it off every frame (the game writes
 `settings.yml`, in the game folder, only from `MainMenu` when its dev setting `devAutoWorldGen` is on, which these runs
 never set). `status` shows `background=True`. A test that throws or times out has its suspended iterators disposed, so
 its `finally` blocks run.
 
-`stop -Background`: `quit`, waits up to 90 s, then closes the window; kills only a process **whose command line names
+`stop`: `quit`, waits up to 90 s, then closes the window; kills only a process **whose command line names
 this instance's run home**. Then prints whether a process of this instance is left (and how many other game processes run,
 left alone), the owner-profile difference count (expect 0; `state\owner-diff.txt`; `%TEMP%\Klei` is shared with other
 instances and the owner, see Moono below) and the Player.log path (`home\AppData\LocalLow\Klei\Oxygen Not Included\Player.log`,
-the previous run's beside it as Moono keeps it). `restore -Background` stops and reports; there is nothing of the owner's
-to put back (delete the instance folder to start from nothing). `os ... -Background` refuses.
+the previous run's beside it as Moono keeps it). `restore` stops and reports; there is nothing of the owner's to put back
+(delete the instance folder to start from nothing). `os` refuses without `--foreground`.
 
-Tests: `test -Background` compiles against the DLLs deployed in the instance's run home. Tests must not hard-code the
+Tests: `test` compiles against the DLLs deployed in the instance's run home. Tests must not hard-code the
 owner's profile: use `Kit.SaveDir` (the running profile's `save_files\<testSaves>\`), `Kit.StateDir` (OniProbe's state
 folder) and `Kit.PlayerLog` (`Application.consoleLogPath`); a mod adds its own (its config path) in a `testKit` file.
 Test DLLs need `GenerateAssemblyInfo=true` (Publicizer's `IgnoresAccessChecksTo` attributes are written there; without
@@ -206,12 +206,12 @@ Limits:
   visual results on the original player in a short foreground block.
 - Screenshots: Moono has no `ScreenCapture.CaptureScreenshotAsTexture`; OniProbe uses `ScreenCapture.CaptureScreenshot`
   (Moono writes the frame to a PNG a few frames later), then crops and scales. Works minimised and behind other windows;
-  none with `-Headless`.
+  none with `--headless`.
 - Input: test DLLs patched late are handled by Moono; test DLLs carry Publicizer's `IgnoresAccessChecksTo` attributes
   (CoreCLR checks access).
 - `--run-home` redirects `Application.temporaryCachePath` but not .NET's `Path.GetTempPath()`: `%TEMP%` files are shared
   with the owner's and with other instances.
-- With `-RealSteam`, Steam installs subscribed Workshop mods into the run home's `mods` folder; the main menu may then
+- With `--real-steam`, Steam installs subscribed Workshop mods into the run home's `mods` folder; the main menu may then
   show a "MOD EVENTS" dialog (`send dialogs/close`). The stand-in has no Workshop items.
 - `os` input stays foreground-only (it acts on the real desktop).
 - Moono may show a message box once if several Steam installs of the game exist.
@@ -222,21 +222,25 @@ Limits:
 
 Steam lets one device play at a time: a test game signed in as the player takes their session, and a game they play
 elsewhere (a Steam Deck) is disconnected, or knocks this PC's Steam offline. So a background test game never signs
-into Steam: it runs on an offline stand-in for `steam_api64.dll` (`SteamStandIn/`), and Steam shows nothing running
-(`RunningAppID` 0 under `HKCU\Software\Valve\Steam`).
+into Steam: it runs on an offline stand-in for the game's Steam API library (`SteamStandIn/`; `steam_api64.dll` on
+Windows, `libsteam_api.so` on Linux), and Steam shows nothing running.
 
 - `SteamStandIn/gen.cs` reads every native function the game's own Steamworks.NET binds
   (`com.rlabrecque.steamworks.net.dll`, 930 in U60) and writes a C file with one export each: a harmless default, except
   what the game needs to start (Steam running, signed in, the game and every DLC owned, English, app 457140). No
   Workshop items, no callbacks, nothing sent anywhere.
-- `SteamStandIn/build.ps1` compiles it once per game build (and generator) into
-  `%LOCALAPPDATA%\oni-modding-toolbox\steam-stand-in\<hash>\steam_api64.dll`, with llvm-mingw (a pinned release, checked
-  against its SHA-256, downloaded once into `%LOCALAPPDATA%\oni-modding-toolbox	ools`, about 190 MB).
-- `start` passes it to Moono as `--native-override steam_api64=<dll>` with `ONI_HOST_NO_DIALOG=1` in the game's
+- The tool compiles it once per game build (and generator) into the toolbox cache's `steam-stand-in/<hash>/`
+  (`%LOCALAPPDATA%\oni-modding-toolbox` on Windows, `~/.local/share/oni-modding-toolbox` on Linux, or `ONIPROBE_CACHE`).
+  Windows: with llvm-mingw (a pinned release, checked against its SHA-256, downloaded once into the cache's `tools`,
+  about 190 MB). Linux: with the system's C compiler (`cc`: install gcc or clang).
+- Linux: the game runs from `<run home>/game`, a copy of its install folder made of symbolic links, where the
+  executable is a real copy (Unity finds its data folder from it) and `libsteam_api.so` is the stand-in. The install
+  itself is never changed; the copy is rebuilt at each start.
+- Windows: `start` passes it to Moono as `--native-override steam_api64=<dll>` with `ONI_HOST_NO_DIALOG=1` in the game's
   environment: Moono takes an override only in a test run, which that variable marks (it also keeps Moono's dialogs and
   launcher away). The log says `Native steam_api64: <path> (--native-override)`.
 - The game folder comes from `ONIPROBE_GAME_DIR`, else the Steam library holding Oxygen Not Included.
-- `-RealSteam` signs the test game into Steam as before (Workshop items, Steam's own behaviour). Publishing
+- `--real-steam` signs the test game into Steam as before (Workshop items, Steam's own behaviour). Publishing
   (`oni-publishing`) always uses the real Steam client, for the few seconds of the upload.
 
 ### Updating Moono
@@ -245,45 +249,51 @@ The harness starts the newest installed player directly, and Moono installs the 
 own launcher starts, so the harness never updates Moono by itself. When a Moono bug fixed upstream still shows, compare
 `%LOCALAPPDATA%\oni-moono\versioned\state\current` with the version in the Workshop copy's `SHA256SUMS`, and install it
 by starting once through the launcher (still isolated), then stop:
-`oniprobe.ps1 start -Background -MainMenu -NoBuild -MoonoExe "$env:LOCALAPPDATA\oni-moono\versioned\OniMoono.exe"`.
+`oniprobe start --main-menu --no-build --moono "%LOCALAPPDATA%\oni-moono\versioned\OniMoono.exe"`.
 
 ## Foreground mode
 
-Without `-Background` the harness drives the original player in the owner's profile: only in a block the owner grants.
+With `--foreground` the harness drives the original player in the owner's profile (Windows, through Steam): only in a
+block the owner grants.
 
-```powershell
-.\oniprobe.ps1 start                                   # build+deploy the mod and OniProbe, launch through Steam, load, wait for ready
-.\oniprobe.ps1 send status
-.\oniprobe.ps1 test tests\MyFeatureTest.cs             # compile and run a test in the game; exit code 0 = pass
-.\oniprobe.ps1 log                                     # new [<logTag>]/[OniProbe]/[ERROR]/Exception/Assert lines in Player.log
-.\oniprobe.ps1 stop                                    # App.Quit, falls back to killing the process
-.\oniprobe.ps1 restore                                 # remove mods\Dev\OniProbe, its mods.json entry and %TEMP%\OniProbe's files
+```sh
+oniprobe start --foreground           # build+deploy the mod and OniProbe, launch through Steam, load, wait for ready
+oniprobe send status --foreground
+oniprobe test tests/MyFeatureTest.cs --foreground
+oniprobe log --foreground             # new [<logTag>]/[OniProbe]/[ERROR]/Exception/Assert lines in Player.log
+oniprobe stop --foreground            # App.Quit, falls back to killing the process
+oniprobe restore --foreground         # remove mods\Dev\OniProbe, its mods.json entry and %TEMP%\OniProbe's files
 ```
 
 The mod stays installed and enabled after `restore`; `start` puts OniProbe back.
 
-## oniprobe.ps1
+## Commands
+
+`oniprobe --help` and `oniprobe <command> --help` list every option. Exit codes: 0 ok, 1 failed (a test, a scenario, an
+`ERR` reply, a build), 2 the instance is not running or does not answer, 3 refused (this instance or another game
+runs), 4 refused (memory), 64 wrong usage or configuration.
 
 | Command | Notes |
 |---|---|
-| `start [-Save <path>] [-NoBuild] [-KeepDialogs] [-TimeoutSec 300]` | Foreground. The checks of "Instances and memory". Builds the mod (`-p:Deploy=true`) and OniProbe into `mods\Dev`, adds/repairs both `mods.json` entries (OniProbe is put first so it loads before the other mods), writes `%TEMP%\OniProbe\oniprobe.cfg` and the save path to `%TEMP%\OniProbe\autoload.txt` (OniProbe sets `AutoResumeSaveFile` from it at load and deletes it), launches via `steam://rungameid/457140`, polls `status` until `state=colony ready=True`. If the game reset a Dev entry's `enabledForDlc` to `[]` it repairs it and relaunches (up to 3 launches). Stuck at the main menu for 40 s, process exit, or timeout: fails with the relevant Player.log lines. Then closes open modal dialogs (the save always shows the "mod footprint doesn't match" confirm dialog because OniProbe is not in the save) unless `-KeepDialogs`. |
-| `start -Background [-Instance <name>] [...]` | See "Background mode". |
-| `send "<command>" [-TimeoutSec n]` | One HTTP command (see below). Query values are URL-encoded by the script, so paths with spaces and `\` are fine. `screenshot` without `path=` writes to the instance's `out\shot-HHmmss-fff.png`. Exit code 1 when the reply starts with `ERR`, 2 when there is no reply or the instance is not running. |
-| `test <file.cs> [Namespace.Type.Method] [arg] [-TimeoutSec 120]` | Compiles the file + `TestKit.cs` + `TestLab.cs` + the `testKit` files against the game refs, the deployed mod DLL and `OniProbe.dll` (all publicized), into the instance's `build\tests\bin\OniTest_<name>_<time>.dll` (the 40 newest are kept), then `run`s it. Default type: the file's first `public static class` (with its namespace), method `Run`. Prints the reply; exit code 0 if it contains `RESULT PASS`, 1 on `RESULT FAIL`/`EXCEPTION`/`TIMEOUT`/`ERR`/build failure, 2 when the game does not answer. Timeout max 320 s. |
-| `accept [features] -Background` | Acceptance run: the mod's Gherkin specs, each scenario in its launch, retries, control runs with options off, a report and result records ([ACCEPTANCE.md](ACCEPTANCE.md)) |
-| `log [-Since <text>] [-All]` | Player.log lines matching `[<logTag>]`, `[OniProbe]`, `[ERROR]`, `Exception`, `Assert`. Default: only lines added since the previous `log` call (position kept in `state\log.pos`, reset by `start`). `-Since` prints from the last line containing the text (pair with `send "mark?text=..."`). |
-| `start -WithoutMod [-Save <path>]` | Launches with the mod's Dev entry disabled for this launch (its `enabledForDlc` emptied; the next plain `start` re-enables it, byte for byte). For "a colony made with the mod loads without it". Tests that use the mod's types cannot run then; tests that use none of them can. |
-| `start -Background -ExtraMods <csproj>[,<csproj>]` | Also builds, deploys and enables other mods (their project file name is the mod's staticID and assembly name) in the run home. Remembered in the instance's state for the session: `test` then compiles against those DLLs, publicized like the mod. A plain `start` enables none. |
-| `start -MainMenu [-NoBuild]` | Same build/deploy/launch, but no save is loaded: ready once the main menu has answered for 6 s (for the Mods screen and the mod's options dialog). A main-menu "Resume game" click then loads the save the game last loaded, which is a test save copy after any harness session. |
+| `start --foreground [--save <path>] [--no-build] [--keep-dialogs] [--timeout 300]` | Foreground. The checks of "Instances and memory". Builds the mod (`-p:Deploy=true`) and OniProbe into `mods\Dev`, adds/repairs both `mods.json` entries (OniProbe is put first so it loads before the other mods), writes `%TEMP%\OniProbe\oniprobe.cfg` and the save path to `%TEMP%\OniProbe\autoload.txt` (OniProbe sets `AutoResumeSaveFile` from it at load and deletes it), launches via `steam://rungameid/457140`, polls `status` until `state=colony ready=True`. If the game reset a Dev entry's `enabledForDlc` to `[]` it repairs it and relaunches (up to 3 launches). Stuck at the main menu for 40 s, process exit, or timeout: fails with the relevant Player.log lines. Then closes open modal dialogs (the save always shows the "mod footprint doesn't match" confirm dialog because OniProbe is not in the save) unless `--keep-dialogs`. |
+| `start [-i <name>] [...]` | See "Background mode". |
+| `send "<command>" [--timeout n]` | One HTTP command (see below). Query values are URL-encoded by the tool, so paths with spaces and `\` are fine. `screenshot` without `path=` writes to the instance's `out\shot-HHmmss-fff.png`. Exit code 1 when the reply starts with `ERR`, 2 when there is no reply or the instance is not running. |
+| `test <file.cs> [Namespace.Type.Method] [arg] [--timeout 120]` | Compiles the file + `TestKit.cs` + `TestLab.cs` + the `testKit` files against the game refs, the deployed mod DLL and `OniProbe.dll` (all publicized), into the instance's `build\tests\bin\OniTest_<name>_<time>.dll` (the 40 newest are kept), then `run`s it. Default type: the file's first `public static class` (with its namespace), method `Run`. Prints the reply; exit code 0 if it contains `RESULT PASS`, 1 on `RESULT FAIL`/`EXCEPTION`/`TIMEOUT`/`ERR`/build failure, 2 when the game does not answer. Timeout max 320 s. |
+| `accept [features...]` | Acceptance run: the mod's Gherkin specs, each scenario in its launch, retries, control runs with options off, `report.md`, `junit.xml` and result records ([ACCEPTANCE.md](ACCEPTANCE.md)) |
+| `log [--since <text>] [--all]` | Player.log lines matching `[<logTag>]`, `[OniProbe]`, `[ERROR]`, `Exception`, `Assert`. Default: only lines added since the previous `log` call (position kept in `state\log.pos`, reset by `start`). `--since` prints from the last line containing the text (pair with `send "mark?text=..."`). |
+| `start --without-mod [--save <path>]` | Launches with the mod's Dev entry disabled for this launch (its `enabledForDlc` emptied; the next plain `start` re-enables it, byte for byte). For "a colony made with the mod loads without it". Tests that use the mod's types cannot run then; tests that use none of them can. |
+| `start --extra-mod <csproj> [--extra-mod <csproj>]` | Also builds, deploys and enables other mods (their project file name is the mod's staticID and assembly name) in the run home. Remembered in the instance's state for the session: `test` then compiles against those DLLs, publicized like the mod. A plain `start` enables none. |
+| `start --main-menu [--no-build]` | Same build/deploy/launch, but no save is loaded: ready once the main menu has answered for 6 s (for the Mods screen and the mod's options dialog). A main-menu "Resume game" click then loads the save the game last loaded, which is a test save copy after any harness session. |
 | `list` | Every harness instance on the machine, other game processes, memory and the start limits. Needs no repository. |
-| `os wheel X Y [-Notches -3]` | Real mouse wheel at game pixel X,Y (negative = scroll down). For scroll views; the first notches right after the window takes focus may go to the camera. |
-| `os drag X Y -To "X2,Y2" [-Mods alt] [-Button right]` | Real button drag from X,Y to X2,Y2 in 12 steps with the modifiers held throughout. |
-| `os focus` / `os click X Y [-Mods shift,ctrl,alt] [-Button right]` / `os move X Y` / `os key K [-Mods ...]` | Real OS input (focuses the game window first; steals focus from whatever the user is doing). X/Y are game pixels, top-left origin. `K`: a letter, `F1`..`F12`, `escape`/`enter`/`space`/`tab`, or a VK code. Foreground only; use only when the in-process route cannot do it. |
+| `os wheel X Y [--notches -3] --foreground` | Real mouse wheel at game pixel X,Y (negative = scroll down). For scroll views; the first notches right after the window takes focus may go to the camera. |
+| `os drag X Y --to "X2,Y2" [--mods alt] [--button right] --foreground` | Real button drag from X,Y to X2,Y2 in 12 steps with the modifiers held throughout. |
+| `os focus` / `os click X Y [--mods shift,ctrl,alt] [--button right]` / `os move X Y` / `os key K [--mods ...]` (with `--foreground`) | Real OS input (focuses the game window first; steals focus from whatever the user is doing). X/Y are game pixels, top-left origin. `K`: a letter, a digit, `F1`..`F24`, `escape`/`enter`/`space`/`tab`. Foreground only (Linux: X11 or XWayland, with `xdotool` installed); use only when the in-process route cannot do it. |
 | `stop` | `quit` over HTTP, waits (30 s foreground, 90 s background), then closes the window, then kills (background: only a process naming this instance's run home). |
 | `restore` | Foreground: stops the game if needed, removes the OniProbe entry and folder. Background: stop and report. |
+| `mcp` | Serves the commands as Model Context Protocol tools over stdio, for AI coding assistants (`.mcp.json`: `{ "command": "oniprobe", "args": ["mcp"] }`). Each call runs the tool in a child process. |
 
-Common switches: `-Repo <path>` (the mod repository), `-Instance <name>`, `-Port <n>`, `-AllowOthers`, `-MinFreeGB <n>`,
-`-MaxInstances <n>`.
+Options of every command: `--repo <path>` (the mod repository), `--instance <name>` (`-i`), `--port <n>`, `--foreground`.
+Of `start`: `--allow-others`, `--min-free-gb <n>`, `--max-instances <n>` and the rest above.
 
 ## HTTP commands
 
@@ -314,7 +324,7 @@ colony fail with `ERR ... no colony loaded`.
 | `input/state`, `input/release` | Show / release all virtual keys and the virtual mouse |
 | `ui/find?text=|name=[&n=20]` | Visible UI texts (or object names) with screen rect, centre, full path and the clickable handler above them |
 | `ui/click?text=|name=|path=|x=&y=[&button=right]` | Clicks a UI element through EventSystem events (enter/down/up/click) without the mouse |
-| `run?dll=&type=&method=Run&arg=&timeout=120` | Runs a static method from a test DLL (what `oniprobe.ps1 test` uses) |
+| `run?dll=&type=&method=Run&arg=&timeout=120` | Runs a static method from a test DLL (what `oniprobe test` uses) |
 | `get?p=`, `set?p=&v=`, `call?p=&a=1,2` | Reflection by dotted path from a type name, e.g. `get?p=SpeedControlScreen.Instance.IsPaused`, `get?p=MyMod.Core.FeatureRegistry.All[3].Active`, `call?p=GameClock.Instance.GetCycle`, `set?p=Klei.GenericGameSettings.instance.disableAutosave&v=true`. `[i]` indexes lists/dictionaries |
 | `focusguard[?on=0 or 1]` | Background: the focus guard's state and counts; turns it off or on |
 | `features` | The mod's features from `featureRegistry`: active, wanted, broken, conflict (`ERR no featureRegistry configured` without one) |
@@ -391,7 +401,7 @@ namespace OniTests
 - Prefer method calls and `ui/click` to simulated input. UGUI pointer drags can be driven in-process with `ExecuteEvents`.
 - Restore what you change (options, windows, library roots) in `finally`.
 
-Edit-and-rerun: change the file and run `oniprobe.ps1 test` again; no restart. Each build gets a unique assembly name and
+Edit-and-rerun: change the file and run `oniprobe test` again; no restart. Each build gets a unique assembly name and
 is loaded from bytes, so old copies stay loaded but unused (fine for a session; restart after a few hundred runs).
 **Changing the mod itself needs a game restart** (`stop`, then `start`, which rebuilds and redeploys it).
 
@@ -400,7 +410,7 @@ later tests in the same session see your changes (spawned buildings, toggled swi
 
 ## Screenshots
 
-`.\oniprobe.ps1 send "screenshot"` gives a 1600-px-wide PNG of the whole view in the instance's `out\`; open it with the
+`oniprobe send screenshot` gives a 1600-px-wide PNG of the whole view in the instance's `out\`; open it with the
 Read tool, and look at every screenshot you report on. For detail, crop at full resolution:
 `send "screenshot?x=2200&y=600&w=360&h=560&maxw=0"` (the details panel lives roughly at x 2200-2540, y 750-1310 when
 something is selected at 2560x1440). The reply line `image px * k + crop origin = screen px` converts image positions
@@ -440,8 +450,9 @@ Limits:
 - Code that reads `Input.inputString`, `Input.anyKey` or raw Win32 state is not covered.
 - Click targets must be on screen and not covered by UI (the game ignores world clicks under UI, like for a player).
 
-**OS-level input (`oniprobe.ps1 os ...`, foreground only).** Focuses the game window (synthetic Alt + `SetForegroundWindow`),
-moves the real cursor (`SetCursorPos`, DPI aware) and sends `keybd_event`/`mouse_event`. Verified: `os click X Y -Mods
+**OS-level input (`oniprobe os ... --foreground`).** Focuses the game window and moves the real cursor, then sends real
+mouse and key events: on Windows through user32 (synthetic Alt + `SetForegroundWindow`, `SetCursorPos` DPI aware,
+`keybd_event`/`mouse_event`), on Linux through `xdotool`. The gestures (drag steps, modifiers held) are the same code. Verified: `os click X Y --mods
 shift` on a Signal Switch queued the toggle like a player's Shift+click. Caveats: it takes focus and the real mouse from
 the user; the game's camera can move (edge scrolling, a human at the controls) between reading a screen position and
 clicking, so read the position and click in one go; anything else on the desktop can intercept it.
@@ -463,18 +474,15 @@ Harness and session:
   pause under you. Check `status` before acting and re-focus the camera right before clicks.
 - The save always opens a "mod footprint doesn't match" `ConfirmDialogScreen` (OniProbe is not in it); `start` closes it.
 - After a Dev mod's files change the game *may* reset its `enabledForDlc` to `[]`; `start` detects that and relaunches.
-- Foreground `start -WithoutMod` leaves the mod's `enabledForDlc` empty until the next plain `start`; if the session ends
-  there, put `EXPANSION1_ID` back yourself (same regex as `Enable-DevEntry`).
-- `start` refuses a `mods.json` re-serialized by PowerShell's `ConvertTo-Json` (`"mods":  [` with two spaces). Normalise
-  with `[regex]::Replace($t, '":\s{2,}', '": ')` (content unchanged) and retry.
+- Foreground `start --without-mod` leaves the mod's `enabledForDlc` empty until the next plain `start`; if the session ends
+  there, put `EXPANSION1_ID` back yourself (the mod's `enabledForDlc` list in `mods\mods.json`).
 - The game rewrites the `SaveFilenameKey/` resume entry in `kplayerprefs.yaml` to the loaded test save; the main
   menu's Resume button then points at the test copy.
 - A mod may rewrite its own `config.json` during a session (new option defaults): in a foreground session restore it from
   a copy taken before when the owner's file must stay byte-identical.
-- `log` without `-Since` only shows lines since the previous call; `start` resets it. `-Since` matches any line
+- `log` without `--since` only shows lines since the previous call; `start` resets it. `--since` matches any line
   containing the text: use unique marks.
-- PowerShell: `send` exit code 1 on `ERR` replies; check `$LASTEXITCODE` in scripts. Pipe long `oniprobe.ps1 test` output
-  to a file (`*> file`): PowerShell cuts long replies short.
+- `send` exits 1 on `ERR` replies: check the exit code in scripts.
 - OniProbe's in-process log counters read Player.log (Klei's `Debug.Log/LogWarning` go to stdout, not to Unity's log
   callbacks).
 - Two instances of one repository build the mod's project in the same folder; starts are serialised, so this only bites
@@ -509,7 +517,7 @@ Writing tests:
 - `ready_for_s` does not reset on an in-session load.
 - At the main menu Moono draws a "Legally Required!" logo box over the bottom right, above every window (not part of
   the game's interface; `ui/find` cannot see it). Crop it out of main-menu pictures.
-- Check windows at UI scale 100 % and 135 % and at 1280x800 (`-Width 1280 -Height 800 -NoMinimize`).
+- Check windows at UI scale 100 % and 135 % and at 1280x800 (`--size 1280x800 --no-minimize`).
 
 Game behaviour that bites tests:
 - **Never quit or load from a test while the game runs unpaused**: a saved object whose `Object.Destroy` is still pending
@@ -521,7 +529,7 @@ Game behaviour that bites tests:
   `RetiredColonies\<name>`. Loading in the seconds after Embark (before that first save) killed the process natively:
   wait ~10 s or for the "Saved to" log line.
 - Base game in a foreground run: `kplayerprefs.yaml` `EXPANSION1_ID.ENABLED: 0` with the game stopped, and add `""` to
-  the `enabledForDlc` of the mod's and OniProbe's entries only. Put both back afterwards (background: `-BaseGame`).
+  the `enabledForDlc` of the mod's and OniProbe's entries only. Put both back afterwards (background: `--base-game`).
 - Loading a save written by a test with `SaveLoader.Save` shortly after a load can log an [ERROR], after which the game's
   crash handler may disable a mod in `mods.json`: check `mods.json` after any foreground session that loads a
   test-written save.
@@ -540,7 +548,7 @@ Game behaviour that bites tests:
   few frames. A feature turned on live puts its components on the prefabs until the restart, so "kept on load" must be
   checked after a restart, not by an in-session load.
 - A rocket habitat's interior world is larger than its room: place things relative to the interior door.
-- Turn vsync off for timing measurements (`-VSyncOff`).
+- Turn vsync off for timing measurements (`--vsync-off`).
 
 Native crashes:
 - A caught `StackOverflowException` is not survivable in this game: the process dies natively a moment later (access

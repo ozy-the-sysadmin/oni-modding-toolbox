@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The oniprobe command: dotnet tool install -g oniprobe. Carries the harness sources it compiles on the user's
+       machine against their game (probe mod, test kit, acceptance runner, Steam stand-in generator). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>oniprobe</AssemblyName>
+    <RootNamespace>OniProbe.Cli</RootNamespace>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>oniprobe</ToolCommandName>
+    <PackageId>oniprobe</PackageId>
+    <Description>Test Oxygen Not Included mods inside the real game: isolated background game instances, a probe to drive them, C# tests and Gherkin acceptance specs. Windows and Linux.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <RollForward>Major</RollForward>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.CommandLine" Version="3.0.1" />
+    <PackageReference Include="ModelContextProtocol" Version="2.4.1" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
+    <ProjectReference Include="..\OniProbe.Harness\OniProbe.Harness.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\harness\README.md" Pack="true" PackagePath="\" Visible="false" />
+    <!-- In the tool's own folder, where HarnessFiles finds them: harness\..., and kit\OniGamePaths.props beside it. -->
+    <HarnessContent Include="..\..\harness\Directory.Build.props;..\..\harness\OniProbe\*.cs;..\..\harness\OniProbe\*.csproj;..\..\harness\OniProbe\*.yaml;..\..\harness\tests\*.cs;..\..\harness\tests\*.csproj;..\..\harness\acceptance\*.cs;..\..\harness\SteamStandIn\gen.cs" />
+    <None Include="@(HarnessContent)" Link="harness\$([MSBuild]::MakeRelative('$(MSBuildThisFileDirectory)..\..\harness\', '%(FullPath)'))" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="..\..\kit\OniGamePaths.props" Link="kit\OniGamePaths.props" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+</Project>

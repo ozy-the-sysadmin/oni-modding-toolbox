@@ -2,8 +2,15 @@
 
 How we get new Oxygen Not Included art (sprites, animation parts) from Gemini's image model: what to extract from the
 game, the sheet the owner gives Gemini, the prompts, cutting the returned image into game parts, the animated preview
-the owner approves, redoing single parts, and getting the parts into a mod. Tools: `<toolbox>\tools\art\`
-(`art.ps1`, `ArtTools.cs`, `ArtContext.cs`, `ArtExport.cs`, `preview.html`).
+the owner approves, redoing single parts, and getting the parts into a mod. Tools: the `oni-art` command in
+`<toolbox>/plugin/skills/oni-art/tool/` (.NET 10, Windows and Linux; SkiaSharp for the images), and
+`<toolbox>/plugin/skills/oni-art/scripts/` (`ArtExport.cs`, `preview.html`).
+
+`oni-art <command> [options]` below stands for `dotnet run --project <toolbox>/plugin/skills/oni-art/tool -- <command>
+[options]` (the first run builds it). `oni-art --help` and `oni-art <command> --help` list the options. Paths may be
+relative to the current folder. On Linux, sheet labels use Arial if installed, else Liberation Sans (same metrics,
+package `fonts-liberation`), else DejaVu Sans or another common font; "latest" reads `XDG_DOWNLOAD_DIR` from
+`user-dirs.dirs` (default `~/Downloads`); `context` needs Chrome, Chromium or Edge on the PATH.
 
 ## Principles
 
@@ -25,21 +32,21 @@ the owner approves, redoing single parts, and getting the parts into a mod. Tool
 - **Concept first, parts second.** If the look is not agreed yet, a concept prompt (assembled keyframes) comes first;
   the parts sheet then shows the approved concept as the target.
 - **Nothing moves into a mod before the owner has seen it move** in the animated preview.
-- **Game art stays local.** Extracted sprites, sheets and previews live in the mod's git-ignored `_previews\art\<job>\`.
+- **Game art stays local.** Extracted sprites, sheets and previews live in the mod's git-ignored `_previews/art/<job>/`.
   Edited Klei art (Gemini's output from our sheets) may ship in a mod; the raw extracted sprites never do.
 
 ## The pipeline
 
 | Step | Who | Command / file |
 |---|---|---|
-| 1. Spec: list the parts, export the game's own | us | harness test `ArtExport.cs` (below), `art.ps1 render` |
-| 2. Sheet in context (parts of a character) | us | `job.js` (the pose) + `ctx.job.json` -> `art.ps1 context` -> `<name>.png`, `<name>.context.json` |
-| 2b. Sheet of empty boxes (icons, stand-alone pieces only) | us | `<job>.job.json` -> `art.ps1 template` -> `<name>.png`, `<name>.layout.json` |
+| 1. Spec: list the parts, export the game's own | us | harness test `ArtExport.cs` (below), `oni-art render` |
+| 2. Sheet in context (parts of a character) | us | `job.js` (the pose) + `ctx.job.json` -> `oni-art context` -> `<name>.png`, `<name>.context.json` |
+| 2b. Sheet of empty boxes (icons, stand-alone pieces only) | us | `<job>.job.json` -> `oni-art template` -> `<name>.png`, `<name>.layout.json` |
 | 3. (Optional) concept prompt | owner in Gemini | the concept prompt below |
 | 4. Parts prompt | owner in Gemini | sheet attached, prompt pasted; saves the result in Downloads |
-| 5. Cut | us | `art.ps1 cut-context -Context <name>.context.json` (or `art.ps1 cut -Layout <name>.layout.json`); newest image in Downloads by default -> `parts\` |
-| 6. Check, then animated preview | us, then owner | `parts\_check.png`; `job.js` + `art.ps1 preview` -> `preview.html` |
-| 7. Redo failing slots only | owner, us | the redo prompt; `art.ps1 cut ... -Only <ids>` |
+| 5. Cut | us | `oni-art cut-context --context <name>.context.json` (or `oni-art cut --layout <name>.layout.json`); newest image in Downloads by default -> `parts/` |
+| 6. Check, then animated preview | us, then owner | `parts/_check.png`; `job.js` + `oni-art preview` -> `preview.html` |
+| 7. Redo failing slots only | owner, us | the redo prompt; `oni-art cut ... --only <ids>` |
 | 8. Into the mod | us | "Into the game" below |
 
 ### 1. Spec from the game
@@ -49,7 +56,7 @@ symbols each frame draws, which of those must change, how many frames each new s
 them with the harness (background instance with a save loaded; `oni-testing` skill):
 
 ```
-oniprobe.ps1 test <toolbox>\tools\art\ArtExport.cs OniTests.ArtExport.Run "out=<mod>\_previews\art\<job>\game;dupe=0;accessories;anim=anim_loco_new_kanim/floor_floor_1_0_pre/floor_floor_1_0_loop/floor_floor_1_0_pst;part=hand_paint/0-47;face=Neutral,Tired,Sick,Zombie" -Background -Instance a
+oniprobe test <toolbox>/plugin/skills/oni-art/scripts/ArtExport.cs OniTests.ArtExport.Run "out=<mod>/_previews/art/<job>/game;dupe=0;accessories;anim=anim_loco_new_kanim/floor_floor_1_0_pre/floor_floor_1_0_loop/floor_floor_1_0_pst;part=hand_paint/0-47;face=Neutral,Tired,Sick,Zombie" -Background -Instance a
 ```
 
 (the method name is required before the argument). Steps: `out`, `dupe`, `accessories` (which build each part comes
@@ -60,7 +67,7 @@ from), `anims=<kanim>`, `symbols=<kanim>[/<prefix>]`, `anim=<kanim>/<anim>/...` 
 `[x0, y0, x1, y1, flipped, w, h]` (box in anim units around the symbol's pivot). The exported textures are the game's
 half-resolution atlases (0.5 px per anim unit).
 
-`art.ps1 render -Data <export> -Anim <anim> -Frames 0,4,8 -Scale 1 -Out x.png` draws exported frames (to look at an anim
+`oni-art render --data <export> --anim <anim> --frames 0,4,8 --scale 1 --out x.png` draws exported frames (to look at an anim
 without the game, or as the "whole character" picture on a sheet).
 
 ### How a Duplicant's look is assembled (decides how new parts are drawn)
@@ -93,7 +100,7 @@ Verified in U60 (`Database/AccessorySlots.cs`, `MinionStartingStats.CreateBodyDa
 
 The character is posed by the job's `job.js` (the animated preview, step 6), so write that first, with the game's own
 parts as placeholders where new art will go (`e.key`: the sprite drawn while the part does not exist, for example a
-glove frame hanging down). `art.ps1 context -Job ctx.job.json` opens the preview in a headless Edge or Chrome
+glove frame hanging down). `oni-art context --job ctx.job.json` opens the preview in a headless Edge, Chrome or Chromium
 (`preview.html#pose&panel=<n>&frames=<f>&newart=0`: the transformed element lists as JSON), renders each pose itself
 from the export at an integer scale on flat #00FF00, beside the target pictures, and writes `<name>.png` (padded to a
 ratio Gemini keeps) and `<name>.context.json` (each panel's place, its elements, the cuts).
@@ -168,7 +175,7 @@ with its pivot known.
   to draw new parts bigger than the references (it may redraw the grey reference bigger too): compare the cut part with
   the game's (opaque area against the game frames, for example) and set it on the slots, then re-cut.
 
-`art.ps1 template -Job <file>` writes `<name>.png` (padded to a ratio Gemini keeps: 1:1, 4:3, 3:4, 3:2, 16:9, 5:4 ...)
+`oni-art template --job <file>` writes `<name>.png` (padded to a ratio Gemini keeps: 1:1, 4:3, 3:4, 3:2, 16:9, 5:4 ...)
 and `<name>.layout.json` (each green box's rectangle and canvas). Look at the sheet before handing it over: at most
 about 1500 px wide, every label readable, references at the same scale as the green boxes. Compute slot-space matrices
 from exported frames with a small job-specific script kept next to the job (for example "the forearm along +x with
@@ -176,7 +183,7 @@ the wrist at the origin": the inverse of the forearm's matrix, then a rotation).
 
 ### 3. Concept prompt (when the look is not agreed yet)
 
-Attach a picture of the character from the game (an `art.ps1 render` frame, or the export's parts), then:
+Attach a picture of the character from the game (an `oni-art render` frame, or the export's parts), then:
 
 > Draw a 2x2 grid of four keyframes of this Oxygen Not Included Duplicant <doing X> (<contact pose, passing pose, ...>),
 > facing right, full body, on a flat pure green (#00FF00) background. Keep the game's exact art style: thick dark
@@ -184,7 +191,7 @@ Attach a picture of the character from the game (an `art.ps1 render` frame, or t
 > outfit, hair and skin colour as the attached picture. <What changes: pose, face, effects.> No text, no ground, no
 > shadow, nothing green in the character.
 
-`art.ps1 key -Image <file> -Out <png> -Background white` takes the green out of a concept for use as a sheet's target.
+`oni-art key --image <file> --out <png> --background white` takes the green out of a concept for use as a sheet's target.
 
 ### 4. Parts prompt
 
@@ -217,22 +224,22 @@ and a per-slot part; write it to be pasted as is:
 
 ### 5. Cut
 
-**Context sheet.** `art.ps1 cut-context -Context <name>.context.json [-Image <file>] [-Out <dir>] [-Only <ids>]` scales
+**Context sheet.** `oni-art cut-context --context <name>.context.json [--image <file>] [--out <dir>] [--only <ids>]` scales
 the image to the sheet's size, finds each pose's green panel, then registers the returned character to our render:
 it searches scale (+-5 %) and shift (+-12 px) for the best agreement of the two silhouettes (character against green),
 leaving out the areas the cuts take new art from. The log gives each pose's scale, shift and agreement (99 % or more
 is a good fit; under 97 % it warns: Gemini moved or redrew the character, and the cut parts will not sit right). Then
 each cut is resampled into its anchor's space at `density` (3x3 supersampling) into `<id>.png` and `parts.json` /
-`parts.js` (merged, the format of `art.ps1 cut`). `_check.png` shows per pose what came back (registered), our render,
+`parts.js` (merged, the format of `oni-art cut`). `_check.png` shows per pose what came back (registered), our render,
 and the pose re-assembled from the cut parts on the game's own parts: the third must look like the first. Under it,
 each part at 2x on dark and light ground with its pivot. Tested on a fake result (both hands and a face repainted, the
 content scaled 1.03 and shifted 2 %, colours nudged, resized to 1344x756, saved as JPEG): fit 99.8 %, parts within one
 anim unit of where they were painted.
 
-**Empty-box template.** `art.ps1 cut -Layout <name>.layout.json [-Image <file>] [-Out <dir>]` (default image: the newest in Downloads, default
-out: `parts\` next to the layout). It scales the image to the template's size (warns if the aspect changed), finds each
+**Empty-box template.** `oni-art cut --layout <name>.layout.json [--image <file>] [--out <dir>]` (default image: the newest in Downloads, default
+out: `parts/` next to the layout). It scales the image to the template's size (warns if the aspect changed), finds each
 green box near its expected place by its bright-green area (so a sheet shifted or slightly rescaled by Gemini still cuts
-right), keys the green and the guides out with despill (`-KeyLow`/`-KeyHigh`, green dominance 25/100), scales the box
+right), keys the green and the guides out with despill (`--key-low`/`--key-high`, green dominance 25/100), scales the box
 to the canvas at `density`, crops to the drawing and writes `<id>.png`, `parts.json`/`parts.js` (boxes in anim units
 around the pivot, the export's sprite format) and `_check.png` (each returned box, then the part at 2x on dark and light
 ground with its pivot as a red cross). The log flags empty boxes, parts touching the box edge (cut off) and boxes not
@@ -240,7 +247,7 @@ found.
 
 ### 6. Animated preview
 
-A job's preview is `job.js` (`window.ART_JOB`) next to the export and `parts\`; `art.ps1 preview -Dir <job folder>`
+A job's preview is `job.js` (`window.ART_JOB`) next to the export and `parts/`; `oni-art preview --dir <job folder>`
 copies the generic `preview.html` there. `job.js` declares panels (anim pre/loop/pst, `loops` (6), `hold` (15 frames
 on the last pst frame), play rate, ground speed, `blendIn`/`blendOut` (the pose weight `ctx.w` rises over the first
 `blendIn` frames from the start of pre, by default the pre anim, and falls over `blendOut` frames from the start of
@@ -282,14 +289,14 @@ Paste in the same Gemini chat, with the last good sheet (Gemini's own output) at
 > Keep everything in this image exactly as it is, except the green box <N> ("<label>"). Redraw only that part: <what
 > was wrong and what is wanted>. Same style, size and colours as the other parts; the box background stays pure green.
 
-Then `art.ps1 cut -Layout ... -Image <new> -Only <id>[,<id>]`: only those slots are re-cut, the others stay in `parts\`.
+Then `oni-art cut --layout ... --image <new> --only <id>[,<id>]`: only those slots are re-cut, the others stay in `parts/`.
 
 ## Into the game
 
 - **Mod kanim files** (what the game supports for mods): `anim/<group>/<name>/<name>_0.png`, `<name>_build.bytes`,
   `<name>_anim.bytes` in the mod folder, loaded as `<name>_kanim` (mod-loading-and-packaging.md). Formats ("BILD",
   "ANIM"): kanim-data-and-loading-screen.md. Ways to make them: the community tool kanimal-SE (Spriter `.scml` + PNGs to
-  kanim; not checked here), or a small writer from `parts.json` (pivots and boxes are already there; an `art.ps1 kanim`
+  kanim; not checked here), or a small writer from `parts.json` (pivots and boxes are already there; an `oni-art kanim`
   command is the natural next tool). Keep all new parts of a job in one kanim with one texture
   (`SymbolOverrideController` keeps a capped atlas list per controller).
 - **Anims built at load**: an anim that only re-uses existing symbols with new transforms (the zombie walk) needs no

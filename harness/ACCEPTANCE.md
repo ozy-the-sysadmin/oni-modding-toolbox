@@ -10,9 +10,9 @@ used here.
 
 ## Running it
 
-```powershell
-<toolbox>\harness\oniprobe.ps1 accept -Background -Instance a                         # every .feature of the mod
-<toolbox>\harness\oniprobe.ps1 accept tools\acceptance\AutoEject.feature -Background -Instance a
+```sh
+oniprobe accept -i a                                          # every .feature of the mod
+oniprobe accept tools/acceptance/AutoEject.feature -i a
 ```
 
 Or the MCP tool `accept` (`features`, `instance`), which returns the report.

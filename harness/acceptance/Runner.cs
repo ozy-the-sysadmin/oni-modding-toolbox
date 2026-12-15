@@ -1,4 +1,4 @@
-// Runs Gherkin scenarios inside the game. oniprobe.ps1 accept compiles this folder, the mod's step files and
+// Runs Gherkin scenarios inside the game. oniprobe accept compiles this folder, the mod's step files and
 // TestKit/TestLab into one assembly and calls Runner.Run through the probe's run command, one scenario per call:
 //   list:<feature file>                      the scenarios: index, line, tags, name; undefined steps with a stub
 //   run:<feature file>#<index>[:control]     one scenario; control runs it with its @option: options off

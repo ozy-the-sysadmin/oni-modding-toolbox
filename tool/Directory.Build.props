@@ -1,0 +1,32 @@
+<Project>
+  <!-- The host side of the harness: the oniprobe tool and its library. Plain .NET, no game assembly: they build
+       anywhere, CI included. The parts that run inside the game (harness/OniProbe, harness/acceptance) are
+       compiled on the user's machine against their own copy of the game, by the tool. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <!-- Needed for the unused-using check (IDE0005). -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildThisFileDirectory)=/_/</PathMap>
+    <Authors>ozy-the-sysadmin and contributors</Authors>
+    <Copyright>Copyright (c) 2026 ozy-the-sysadmin and ONI Modding Toolbox contributors</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/ozy-the-sysadmin/oni-modding-toolbox</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/ozy-the-sysadmin/oni-modding-toolbox</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageTags>oxygen-not-included;oni;modding;testing;gherkin;harmony</PackageTags>
+    <!-- Versions come from git tags (v1.2.3), as for everything else in the toolbox. -->
+    <MinVerTagPrefix>v</MinVerTagPrefix>
+    <MinVerDefaultPreReleaseIdentifiers>dev</MinVerDefaultPreReleaseIdentifiers>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MinVer" Version="8.0.0" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

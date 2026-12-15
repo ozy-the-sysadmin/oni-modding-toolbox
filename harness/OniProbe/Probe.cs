@@ -11,7 +11,7 @@ namespace OniProbe
 {
     /// <summary>
     /// Developer-only in-game test harness for one Oxygen Not Included mod at a time (never shipped). On load: the
-    /// session settings written by oniprobe.ps1, an optional one-shot save auto-load (autoload.txt), the in-process
+    /// session settings written by oniprobe, an optional one-shot save auto-load (autoload.txt), the in-process
     /// input patches, a log watcher, the driver object and the loopback HTTP server (default port 8770). The mod under
     /// test is never named here: its log tag and feature registry come from the settings file.
     /// </summary>
@@ -31,13 +31,13 @@ namespace OniProbe
         private static bool focusGuard = true, mayMinimise = true;
 
         /// <summary>
-        /// Background mode (oniprobe.ps1 -Background): set when the game's user folder holds
-        /// <see cref="BackgroundMarker"/>. oniprobe.ps1 writes that file only into an isolated run home (Moono's
+        /// Background mode (a background oniprobe start): set when the game's user folder holds
+        /// <see cref="BackgroundMarker"/>. oniprobe writes that file only into an isolated run home (Moono's
         /// --run-home redirects Documents there), never into the owner's profile, so a normal launch never sees it.
         /// </summary>
         public static bool Background;
         public const string BackgroundMarker = "oniprobe-background.cfg";
-        /// <summary>Foreground settings file, in <see cref="OutDir"/> (%TEMP%\OniProbe), written by oniprobe.ps1 start.</summary>
+        /// <summary>Foreground settings file, in <see cref="OutDir"/> (%TEMP%\OniProbe), written by oniprobe start.</summary>
         public const string ForegroundSettings = "oniprobe.cfg";
         private static PropertyInfo focusSleep;
         private static bool focusSleepWarned;
@@ -74,8 +74,12 @@ namespace OniProbe
                     // focused. In memory only: GenericGameSettings is never saved here.
                     Application.runInBackground = true;
                     KeepFocusSleepOff();
-                    FocusGuard.Start(focusGuard, mayMinimise);
-                    FocusGuard.PatchWindowCalls(harmony);
+                    // Only Windows has a desktop focus to keep: a Linux test game runs on its own virtual display.
+                    if (Environment.OSVersion.Platform == PlatformID.Win32NT)
+                    {
+                        FocusGuard.Start(focusGuard, mayMinimise);
+                        FocusGuard.PatchWindowCalls(harmony);
+                    }
                 }
                 // Outside the mod folder: a changed file in a Dev mod's folder can make the game reset its enabled state.
                 string autoload = Path.Combine(OutDir, "autoload.txt");

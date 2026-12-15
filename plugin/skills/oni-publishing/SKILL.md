@@ -1,17 +1,40 @@
 ---
 name: oni-publishing
-description: Publishing an Oxygen Not Included mod to the Steam Workshop - every upload a release with its own version (git tag, CHANGELOG, change notes from changes\), what is new since the last release, first upload as a Private beta, visibility (Private, Unlisted, Friends only, Public), the Workshop page text and thumbnail. Use when the player asks to upload, update, release or version a mod, or what changed since the last release.
+description: Publishing an Oxygen Not Included mod to the Steam Workshop - every upload a release with its own version (git tag, CHANGELOG, change notes from changes/), what is new since the last release, first upload as a Private beta, visibility (Private, Unlisted, Friends only, Public), the Workshop page text and thumbnail. Use when the player asks to upload, update, release or version a mod, or what changed since the last release.
 ---
 
 # Publishing to the Steam Workshop
 
 Every upload is a **release**: a new version, tagged `v<major>.<minor>.<patch>` in git, with its change notes in
-`CHANGELOG.md` and on the Workshop. The script [scripts/publish.ps1](scripts/publish.ps1) does all of it from a clean
-checkout of `origin/main`: it builds the mod with its own deploy step and uploads it **as one zip, the way Klei's
-uploader does**, through Steam's single-file Workshop API ([uploader/](uploader), built against the game's own
-Steamworks.NET). Never upload a folder (SteamCMD `workshop_build_item`): the game loads it, but the Mod Updater mod,
-which about half a million players use, then shows the mod as out of date for good and its force update fails with "No
-file found to download". Uploading is outward-facing: run it only when the player asks.
+`CHANGELOG.md` and on the Workshop. The program in [publisher/](publisher) does all of it from a clean checkout of
+`origin/main`, on Windows and Linux: it builds the mod with its own deploy step and uploads it **as one zip, the way
+Klei's uploader does**, through Steam's single-file Workshop API (compiled against the game's own Steamworks.NET).
+Never upload a folder (SteamCMD `workshop_build_item`): the game loads it, but the Mod Updater mod, which about half a
+million players use, then shows the mod as out of date for good and its force update fails with "No file found to
+download". Uploading is outward-facing: run it only when the player asks.
+
+It runs with the .NET 10 SDK, from the toolbox version the mod uses (`<toolbox>` below:
+`%LOCALAPPDATA%\oni-modding-toolbox\v<version>` on Windows, `~/.local/share/oni-modding-toolbox/v<version>` on
+Linux):
+
+```
+dotnet run --project <toolbox>/plugin/skills/oni-publishing/publisher -- <command> [options]
+```
+
+The first run builds it against the installed game, found as for mod builds (`kit/OniGamePaths.props`), and copies the
+game's native Steam library beside it (`steam_api64.dll` on Windows, `libsteam_api.so` on Linux). A `GameManaged`
+environment variable is not used for this build, since a reference copy of the game has no native library; to choose
+another install, add `-p:GameManaged=<install>/OxygenNotIncluded_Data/Managed` before the `--`.
+
+| Command | What |
+|---|---|
+| `whats-new [--ref origin/main] [--since <tag>] [--repo <folder>]` | What is new since the last release. Reads only. |
+| `publish [options]` | The release (below). |
+| `check <item id>` | Signs into Steam and tells whether an item is a single file or folder content, its visibility, its last update. |
+| `zip <mod folder> <zip>` | Only packs an installed mod folder into the zip an upload would send. |
+
+`publish` and `check` sign this machine's Steam into the game for a few seconds: a game the player runs on another
+device (a Steam Deck) may be disconnected. Ask them to close it first.
 
 ## Versions
 
@@ -22,12 +45,12 @@ file found to download". Uploading is outward-facing: run it only when the playe
 - **Change notes wait in `changes/`**, one file per player-visible change, added in the same commit as the change:
   `<topic>.<kind>.md`, kind `new`, `changed` or `fixed`, one plain line for players (more lines if needed). Separate
   files, so agents pushing in parallel never conflict. Internal work (tests, docs, refactors) adds none.
-- **The release picks the version:** a minor step when a note is `new`, a patch step otherwise; `-Bump major` (1.0.0
-  on release day) or `-Version x.y.z` to choose. Pre-release builds stay 0.x.
-- **What is new since the last release:** [scripts/whats-new.ps1](scripts/whats-new.ps1) lists the commits on
-  `origin/main` since the last tag, the waiting notes, the commits that added none, and the next version. Run it before
-  a release, or when the player asks what changed; a player-visible commit without a note gets one first (a commit
-  adding `changes/<topic>.<kind>.md`, pushed).
+- **The release picks the version:** a minor step when a note is `new`, a patch step otherwise; `--bump major` (1.0.0
+  on release day) or `--version x.y.z` to choose. Pre-release builds stay 0.x.
+- **What is new since the last release:** `whats-new` lists the commits on `origin/main` since the last tag, the
+  waiting notes, the commits that added none, and the next version (`--ref HEAD` for the local checkout, `--since
+  <tag>` to count from an older release). Run it before a release, or when the player asks what changed; a
+  player-visible commit without a note gets one first (a commit adding `changes/<topic>.<kind>.md`, pushed).
 
 ## The mod's Workshop files
 
@@ -41,44 +64,44 @@ In the mod repository, `workshop/` (or `tools/workshop/`):
 
 ## Releasing
 
-The uploader talks to the Steam client on this machine: Steam must be running and signed in as the item's owner. No
+The upload talks to the Steam client on this machine: Steam must be running and signed in as the item's owner. No
 password is asked, so it can run from a tool call once the player has asked for the upload. Run it from a clean
 checkout of `origin/main`; a fresh worktree keeps it away from work in progress:
 
-```powershell
+```
 git fetch origin
 git worktree add --detach <scratch folder> origin/main
-& "$env:LOCALAPPDATA\oni-modding-toolbox\v<version>\plugin\skills\oni-publishing\scripts\publish.ps1" -Repo <scratch folder> -DryRun
-& "$env:LOCALAPPDATA\oni-modding-toolbox\v<version>\plugin\skills\oni-publishing\scripts\publish.ps1" -Repo <scratch folder>
+dotnet run --project <toolbox>/plugin/skills/oni-publishing/publisher -- publish --repo <scratch folder> --dry-run
+dotnet run --project <toolbox>/plugin/skills/oni-publishing/publisher -- publish --repo <scratch folder>
 git worktree remove <scratch folder>
 ```
 
-1. `-DryRun` first: it shows the version, the commits since the last release, the `CHANGELOG.md` entry and the Workshop
-   change note, and builds the zip players would get. It changes nothing. Show the notes to the player if they were
-   not written with them.
-2. The release refuses a dirty tree, a checkout that is not `origin/main` (`-Branch` names another), no change notes
-   and no `-ChangeNote`, an existing tag, a description over 8000 characters and a DLL containing a local path.
+1. `--dry-run` first: it shows the version, the commits since the last release, the `CHANGELOG.md` entry and the
+   Workshop change note, and builds the zip players would get. It changes nothing. Show the notes to the player if
+   they were not written with them.
+2. The release refuses a dirty tree, a checkout that is not `origin/main` (`--branch` names another), no change notes
+   and no `--change-note`, an existing tag, a description over 8000 characters and a DLL containing a local path.
 3. It commits "Release v<version>" (the `CHANGELOG.md` entry; the notes deleted), tags it, builds that commit, uploads
    it, then pushes the commit and the tag to `origin/main`, merging first if someone pushed meanwhile. If the build or
    the upload fails, the commit and the tag are taken back and nothing is pushed.
 
 - First upload: creates the item **Private** (only the owner sees and subscribes; good for testing on another
   machine such as a Steam Deck) and commits `item-id.txt`.
-- `-ChangeNote "..."` adds a line of its own to the notes (a rebuild for a new game build has no note in `changes/`).
-- `-Visibility Unlisted` (anyone with the link), `FriendsOnly`, `Public` (release day). Visibility, title and
-  description are otherwise left as they are on the page; `-UpdateDescription` sends `description.bbcode` and the title
-  again.
-- Options: `-Repo`, `-Project` (when `src/` holds several projects), `-GameManaged` (the game's Managed folder, for
-  the mod's build), `-NewItem` (a new item even though `item-id.txt` names one: an item first uploaded as a folder
-  cannot become a single file).
+- `--change-note "..."` adds a line of its own to the notes (a rebuild for a new game build has no note in `changes/`).
+- `--visibility Unlisted` (anyone with the link), `FriendsOnly`, `Public` (release day). Visibility, title and
+  description are otherwise left as they are on the page; `--update-description` sends `description.bbcode` and the
+  title again.
+- Options: `--repo`, `--project` (when `src/` holds several projects), `--game-managed` (the game's Managed folder for
+  the mod's build; default: the `GameManaged` environment variable, else the mod's own choice), `--new-item` (a new
+  item even though `item-id.txt` names one: an item first uploaded as a folder cannot become a single file).
 - To publish only some changes (a fix for testers while other work is unreleased): a branch from the last release tag
-  plus those changes (with their notes), pushed, released with `-Branch <that branch>`; it gets the next version after
+  plus those changes (with their notes), pushed, released with `--branch <that branch>`; it gets the next version after
   the highest tag. Merge the branch into main afterwards. Never upload work that is not meant to ship yet.
 - A published tag never moves and is never deleted; a bad release is fixed by the next one.
 
 ## Before going Public
 
 - `mod_info.yaml`: `minimumSupportedBuild` matches the game build players have (not a test branch build).
-- 1.0.0: `-Bump major -Visibility Public`.
+- 1.0.0: `--bump major --visibility Public`.
 - Credits for borrowed ideas are on the page; the license line names the code's credit condition.
 - Anything the page links to (source repository) is reachable.

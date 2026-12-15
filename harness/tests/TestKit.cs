@@ -1,4 +1,4 @@
-// Shared helpers for in-game tests. Compiled into every test DLL by oniprobe.ps1 test.
+// Shared helpers for in-game tests. Compiled into every test DLL by oniprobe test.
 // Tests run on the Unity main thread inside the game (via OniProbe's run command) with full access to the game, the mod
 // under test and OniProbe (all three are publicized for the test build, so private/internal members are reachable).
 // Kit is partial: a mod adds its own helpers (its feature lookup, its config path) in a file listed under testKit in
@@ -15,7 +15,7 @@ namespace OniTests
 {
     /// <summary>
     /// Assert-and-record report. Every check appends one line ("PASS name" / "FAIL name: detail"); Summary() appends
-    /// the final "RESULT PASS n/n" or "RESULT FAIL k/n failed" line that oniprobe.ps1 test looks for.
+    /// the final "RESULT PASS n/n" or "RESULT FAIL k/n failed" line that oniprobe test looks for.
     /// </summary>
     public sealed class Report
     {

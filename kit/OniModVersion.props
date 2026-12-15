@@ -1,7 +1,7 @@
 <Project>
   <!--
     The mod's version, from git tags: nobody types a version, so agents working in parallel never conflict over one.
-    Imported by OniGame.props. Releases are tagged v<major>.<minor>.<patch> by the oni-publishing script.
+    Imported by OniGame.props. Releases are tagged v<major>.<minor>.<patch> by the oni-publishing publisher.
 
       at a release tag, clean tree    0.3.0
       7 commits after v0.3.0          0.3.1-dev.7+2d76b2d
@@ -9,7 +9,7 @@
       no tag yet                      0.0.0-dev.<commits>+<hash>
       git missing                     0.0.0-dev
 
-    -p:OniModVersion=<version> sets it outright (the publish script's dry run builds with the version it would release).
+    -p:OniModVersion=<version> sets it outright (the publisher's dry run builds with the version it would release).
     The version goes into the DLL (InformationalVersion; AssemblyVersion stays <major>.<minor>.0.0) and into the
     "version:" line of the mod_info.yaml copied to the output folder: the source mod_info.yaml carries no version.
   -->
@@ -58,9 +58,9 @@
 
   <!-- Writes the version into the output's mod_info.yaml (replacing a version line, or adding one). -->
   <Target Name="OniModInfoVersion" AfterTargets="CopyFilesToOutputDirectory" DependsOnTargets="OniModVersion"
-          Condition="Exists('$(MSBuildProjectDirectory)\mod_info.yaml')">
+          Condition="Exists('$(MSBuildProjectDirectory)/mod_info.yaml')">
     <PropertyGroup>
-      <_OniModInfo>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\mod_info.yaml'))</_OniModInfo>
+      <_OniModInfo>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/mod_info.yaml'))</_OniModInfo>
       <_OniModInfo>$([System.Text.RegularExpressions.Regex]::Replace('$(_OniModInfo)', '(?m)^version:.*\r?\n?', ''))</_OniModInfo>
       <_OniModInfo>$(_OniModInfo.TrimEnd())
 version: "$(OniModVersion)"

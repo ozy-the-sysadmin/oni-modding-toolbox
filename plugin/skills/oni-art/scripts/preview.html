@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Art preview</title>
+<!-- Animated preview of an art job (oni-art skill, reference/art-with-gemini.md). Copied next to the job's job.js by
+     "oni-art preview"; it reads job.js (window.ART_JOB), the game export <data>/data.js (window.ART_DATA, from
+     ArtExport.cs) and the cut parts <parts>/parts.js (window.ART_PARTS, from "oni-art cut"). Local only: the sprites are
+     game art. Add #sheet to the address for a contact sheet of the loop frames (#sheet&seq=in or &seq=out: the start
+     or stop frames instead); facing=-1 faces left; #pose dumps posed frames for "oni-art context". -->
+<style>
+  :root { --bg: #1e2230; --panel: #2a3446; --text: #e8e8e8; --dim: #9aa3b5; --blue: #3a5a8c; --blue-h: #4a6ea8; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, sans-serif; }
+  header { padding: 10px 16px 4px; font-size: 16px; font-weight: 600; }
+  .bar { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; padding: 6px 16px 10px; }
+  .bar label { color: var(--dim); display: flex; align-items: center; gap: 6px; }
+  .bar output { color: var(--text); min-width: 38px; display: inline-block; }
+  .bar input[type=range] { width: 110px; }
+  button, select { background: var(--blue); color: #fff; border: 1px solid #000; border-radius: 3px; padding: 3px 10px; font: inherit; cursor: pointer; }
+  button:hover { background: var(--blue-h); }
+  .stage { padding: 0 16px; overflow-x: auto; }
+  canvas { display: block; background: var(--panel); border: 1px solid #000; }
+  .labels { display: flex; color: var(--dim); font-size: 12px; margin-top: 6px; }
+  .labels div { text-align: center; }
+  .note { color: var(--dim); font-size: 12px; padding: 10px 16px 16px; max-width: 980px; }
+</style>
+</head>
+<body>
+<header id="title">Art preview</header>
+<div class="bar" id="bar">
+  <button id="play">Pause</button>
+  <button id="step" title="One frame (while paused)">Step</button>
+  <label id="speedL">Speed <input id="speed" type="range" min="10" max="150" value="100"><output id="speedV"></output></label>
+  <label id="faceL">Facing <select id="face"><option value="1">Right</option><option value="-1">Left</option></select></label>
+  <label id="zoomL">Zoom <select id="zoom"><option>0.6</option><option>0.8</option><option selected>1</option><option>1.5</option><option>2</option></select></label>
+  <label id="newartL"><input id="newart" type="checkbox" checked> New art</label>
+</div>
+<div class="stage"><canvas id="c" width="960" height="440"></canvas><div class="labels" id="labels"></div>
+  <canvas id="x" width="10" height="10" style="display:none; margin-top:10px"></canvas></div>
+<p class="note" id="note"></p>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+function load(src) {
+  return new Promise(ok => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = ok; document.head.appendChild(s); });
+}
+(async function main() {
+  await load("job.js");
+  const J = window.ART_JOB;
+  if (!J) { $("note").textContent = "job.js not found next to this page (oni-art preview)."; return; }
+  await load((J.data || "game") + "/data.js");
+  await load((J.parts || "parts") + "/parts.js");
+  const D = window.ART_DATA, P = window.ART_PARTS || {};
+  document.title = J.title || "Art preview";
+  $("title").textContent = J.title || "Art preview";
+  $("note").innerHTML = J.note || "";
+
+  // ---- images: game sprites (data) and new parts (parts) ---------------------------------------------------------
+  const cache = {};
+  function image(dir, key) {
+    const k = dir + "/" + key;
+    if (!cache[k]) { const i = new Image(); i.src = k + ".png"; cache[k] = i; }
+    return cache[k];
+  }
+  // A drawable for an element: its cut part when it names one (and new art is on), else the game sprite.
+  function sprite(e) {
+    if (e.part && $("newart").checked && P[e.part]) return { img: image(J.parts || "parts", e.part), b: P[e.part] };
+    const key = e.key || (e.s + "_" + e.f);
+    return D.sprites[key] ? { img: image(J.data || "game", key), b: D.sprites[key] } : null;
+  }
+
+  await Promise.all(Object.keys(D.sprites).map(k => image(J.data || "game", k)).concat(Object.keys(P).map(k => image(J.parts || "parts", k)))
+    .map(i => i.complete ? 0 : new Promise(ok => { i.onload = ok; i.onerror = ok; })));
+
+  // J.bar: the built-in controls to show (default all): play, step, speed, face, zoom, newart.
+  if (J.bar) for (const id of ["play", "step", "speedL", "faceL", "zoomL", "newartL"])
+    if (!J.bar.includes(id.replace(/L$/, ""))) $(id).style.display = "none";
+
+  // ---- job controls -----------------------------------------------------------------------------------------------
+  const ctl = {};
+  for (const c of J.controls || []) {
+    const l = document.createElement("label");
+    if (c.options) {
+      l.innerHTML = `${c.label} <select id="j_${c.id}">${c.options.map((o, i) => `<option value="${o[0]}"${i === (c.value || 0) ? " selected" : ""}>${o[1]}</option>`).join("")}</select>`;
+    } else {
+      l.innerHTML = `${c.label} <input id="j_${c.id}" type="range" min="${c.min}" max="${c.max}" step="${c.step || 1}" value="${c.value}"><output id="j_${c.id}V"></output>`;
+    }
+    $("bar").appendChild(l);
+  }
+  // Controls can be set from the address: preview.html#sheet&face=tired&lift=12
+  const q = new URLSearchParams(location.hash.slice(1));
+  for (const c of J.controls || []) if (q.has(c.id)) $("j_" + c.id).value = q.get(c.id);
+  if (q.has("newart")) $("newart").checked = q.get("newart") !== "0";
+  if (q.has("facing")) $("face").value = q.get("facing") === "-1" ? "-1" : "1";
+  function params() {
+    for (const c of J.controls || []) {
+      const el = $("j_" + c.id);
+      ctl[c.id] = c.options ? el.value : +el.value;
+      if (!c.options) $("j_" + c.id + "V").textContent = el.value + (c.unit || "");
+    }
+    return ctl;
+  }
+
+  // ---- playback ---------------------------------------------------------------------------------------------------
+  const panels = J.panels;
+  const PW = J.panelWidth || 320, H = J.height || 440, GROUND = H - 45;
+  const cv = $("c");
+  let ctx = cv.getContext("2d");
+  cv.width = PW * panels.length; cv.height = H;
+  $("labels").innerHTML = panels.map(p => `<div style="width:${PW}px">${p.label}</div>`).join("");
+  // A panel plays a sequence: [{anim, frame, w (pose weight 0-1), phase (0-2pi over a loop), moving}].
+  function sequence(p) {
+    const seq = [], A = n => D.anims[n].frames;
+    const pre = p.pre ? A(p.pre) : [], loop = A(p.loop), pst = p.pst ? A(p.pst) : [];
+    // The pose weight w rises over the first blendIn frames (default: the pre anim) and falls over the blendOut frames
+    // after the loop (default: the pst anim), counted on through the hold.
+    const bin = p.blendIn || pre.length || 1, bout = p.blendOut || pst.length || 1;
+    let n = 0;
+    const win = () => Math.min(1, ++n / bin);
+    pre.forEach(f => seq.push({ f, w: win(), ph: 0, moving: true }));
+    for (let k = 0; k < (p.loops || 6); k++) loop.forEach((f, i) => seq.push({ f, w: win(), ph: 2 * Math.PI * i / loop.length, moving: true, li: i }));
+    const end = pst.concat(Array(pst.length ? (p.hold || 15) : 0).fill(pst[pst.length - 1]));
+    end.forEach((f, i) => seq.push({ f, w: Math.max(0, 1 - i / Math.max(1, bout - 1)), ph: 0, moving: false }));
+    return seq;
+  }
+  panels.forEach(p => { p.seq = sequence(p); p.t = 0; p.ground = 0; });
+  const elements = raw => raw.map(e => ({ s: e[0], f: e[1], m: [e[2], e[3], e[4], e[5], e[6], e[7]], a: e[8] }));
+
+  // A tinted copy of an image: colour multiplied by tint [r, g, b] (0-1), alpha kept, like
+  // KBatchedAnimController.SetSymbolTint. Cached per image and tint.
+  const tinted = new Map();
+  function tint(img, t) {
+    const k = img.src + "|" + t.map(v => v.toFixed(3)).join(",");
+    let c = tinted.get(k);
+    if (c) return c;
+    c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const g = c.getContext("2d");
+    g.drawImage(img, 0, 0);
+    g.globalCompositeOperation = "multiply";
+    g.fillStyle = `rgb(${t.map(v => Math.round(255 * Math.max(0, Math.min(1, v)))).join(",")})`;
+    g.fillRect(0, 0, c.width, c.height);
+    g.globalCompositeOperation = "destination-in";
+    g.drawImage(img, 0, 0);
+    if (tinted.size > 2000) tinted.clear();
+    tinted.set(k, c);
+    return c;
+  }
+  // An element may carry tint: [r, g, b] (0-1, multiplied into its colour).
+  function drawSprite(sp, m, a, t) {
+    if (!sp || !sp.img.naturalWidth) return;
+    ctx.save();
+    ctx.globalAlpha = a == null ? 1 : a;
+    ctx.transform(m[0], m[3], m[1], m[4], m[2], m[5]);
+    const b = sp.b;
+    ctx.drawImage(t ? tint(sp.img, t) : sp.img, b[0], b[1], b[2] - b[0], b[3] - b[1]);
+    ctx.restore();
+  }
+  // Overlays: {symbol, part, layer: "back" | "front"} drawn with that symbol's matrix (an effect following a snap point).
+  function drawDupe(cx, gy, sc, face, el, overlays) {
+    ctx.save();
+    ctx.translate(cx, gy);
+    ctx.scale(sc * face, sc);
+    const over = layer => (overlays || []).filter(o => o.layer === layer).forEach(o => {
+      const t = el.find(e => e.s === o.symbol);
+      if (t) drawSprite(sprite({ part: o.part, key: o.key }), o.m || t.m, o.a == null ? 1 : o.a, o.tint);
+    });
+    over("back");
+    for (let i = el.length - 1; i >= 0; i--) if (!el[i].hide) drawSprite(sprite(el[i]), el[i].m, el[i].a, el[i].tint);
+    over("front");
+    ctx.restore();
+  }
+  function frameOf(p, s, prm) {
+    const el = elements(s.f);
+    const ov = p.transform ? p.transform(el, { w: s.w, phase: s.ph, loopIndex: s.li, params: prm, panel: p }) : null;
+    return { el, ov: ov || p.overlays || [] };
+  }
+  function drawGround(x0, off, cell) {
+    ctx.fillStyle = "#4b3b2c"; ctx.fillRect(x0, GROUND, PW, H - GROUND);
+    ctx.strokeStyle = "#6b5640"; ctx.lineWidth = 2;
+    for (let x = -cell; x < PW + cell; x += cell) {
+      const gx = x0 + ((x - off) % cell + cell) % cell;
+      if (gx > x0 && gx < x0 + PW) { ctx.beginPath(); ctx.moveTo(gx, GROUND); ctx.lineTo(gx, H); ctx.stroke(); }
+    }
+  }
+  // J.extra = {height, draw(api)}: a still strip under the panels (for example the same part on every skin tone);
+  // api = {ctx, width, height, params, sprite(e), draw(sprite, m, alpha, tint)}.
+  const xc = $("x"), xctx = xc.getContext("2d");
+  function extra(prm) {
+    if (!J.extra) return;
+    xc.style.display = "block"; xc.width = cv.width; xc.height = J.extra.height || 200;
+    xctx.fillStyle = "#2a3446"; xctx.fillRect(0, 0, xc.width, xc.height);
+    const main = ctx;
+    ctx = xctx;
+    try { J.extra.draw({ ctx: xctx, width: xc.width, height: xc.height, params: prm, sprite, draw: drawSprite }); }
+    finally { ctx = main; }
+  }
+  let playing = true, last = performance.now(), stepOnce = false;
+  function tick(now) {
+    const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now;
+    const prm = params(), face = +$("face").value, zoom = +$("zoom").value, speed = $("speed").value / 100;
+    $("speedV").textContent = $("speed").value + " %";
+    const sc = 0.95 * zoom, cell = 200 * sc;
+    ctx.clearRect(0, 0, cv.width, H);
+    panels.forEach((p, k) => {
+      const rate = (typeof p.rate === "function" ? p.rate(prm) : p.rate || 1) * speed;
+      const idx = Math.floor(p.t * 30) % p.seq.length, s = p.seq[idx];
+      if (playing || stepOnce) {
+        const d = stepOnce && !playing ? 1 / 30 / rate : dt;
+        p.t += d * rate;
+        if (s.moving) p.ground += d * speed * cell * (typeof p.move === "function" ? p.move(prm) : p.move == null ? 3.325 : p.move) * face;
+      }
+      ctx.save();
+      ctx.beginPath(); ctx.rect(k * PW, 0, PW, H); ctx.clip();
+      drawGround(k * PW, p.ground, cell);
+      const fr = frameOf(p, s, prm);
+      drawDupe(k * PW + PW / 2, GROUND, sc, face, fr.el, fr.ov);
+      ctx.restore();
+    });
+    stepOnce = false;
+    extra(prm);
+    requestAnimationFrame(tick);
+  }
+  $("play").onclick = () => { playing = !playing; $("play").textContent = playing ? "Pause" : "Play"; };
+  $("step").onclick = () => { stepOnce = true; };
+
+  // ---- contact sheet (#sheet): each panel's loop frames in a row --------------------------------------------------
+  function sheet() {
+    // seq=in / seq=out: instead of the loop, each panel's start (the frames until the pose weight is full, plus 4) or
+    // stop (from the end of the loop to the end of the hold) - to check a transition frame by frame.
+    const which = q.get("seq"), rows = panels.map(p => {
+      if (which === "in") return p.seq.slice(0, p.seq.findIndex(x => x.w >= 1) + 5);
+      if (which === "out") return p.seq.slice(p.seq.findIndex(x => !x.moving) - 2);
+      const loop = D.anims[p.loop].frames;
+      return loop.map((f, i) => ({ f, w: 1, ph: 2 * Math.PI * i / loop.length, li: i }));
+    });
+    const prm = params(), n = Math.max(...rows.map(r => r.length)), cw = 120, rh = 230, face = +$("face").value;
+    cv.width = n * cw; cv.height = panels.length * rh;
+    ctx.fillStyle = "#2a3446"; ctx.fillRect(0, 0, cv.width, cv.height);
+    panels.forEach((p, r) => {
+      rows[r].forEach((st, i) => {
+        const fr = frameOf(p, st, prm);
+        drawDupe(i * cw + cw / 2, r * rh + rh - 12, 0.6, face, fr.el, fr.ov);
+      });
+      ctx.fillStyle = "#9aa3b5"; ctx.fillText(p.label, 6, r * rh + 14);
+    });
+    $("labels").innerHTML = "";
+    extra(prm);
+  }
+  // ---- pose dump (#pose&panel=1&frames=0,8): a panel's loop frames after its transform, as JSON in <pre id="pose">,
+  // front to back, overlays included. "oni-art context" reads it with a headless browser (--dump-dom) and renders the
+  // posed character itself. key: the game sprite drawn without new art; part: the cut part the element asks for.
+  function pose() {
+    const prm = params(), p = panels[+(q.get("panel") || 0)], loop = D.anims[p.loop].frames;
+    const el = e => ({ s: e.s, f: e.f, key: e.key || (e.s + "_" + e.f), part: e.part || null, m: e.m, a: e.a == null ? 1 : e.a, tint: e.tint || null });
+    const out = (q.get("frames") || "0").split(",").map(Number).map(i => {
+      const fr = frameOf(p, { f: loop[i], w: 1, ph: 2 * Math.PI * i / loop.length, li: i }, prm);
+      const ov = layer => fr.ov.filter(o => o.layer === layer).map(o => {
+        const t = fr.el.find(e => e.s === o.symbol);
+        return t ? el({ s: o.symbol, f: 0, key: o.key, part: o.part, m: o.m || t.m, a: o.a, tint: o.tint }) : null;
+      }).filter(Boolean);
+      return { panel: p.label, frame: i, elements: ov("front").concat(fr.el.filter(e => !e.hide).map(el), ov("back")) };
+    });
+    const pre = document.createElement("pre");
+    pre.id = "pose";
+    pre.textContent = JSON.stringify(out);
+    document.body.appendChild(pre);
+  }
+  if (location.hash.startsWith("#pose")) pose();
+  else if (location.hash.startsWith("#sheet")) { setTimeout(sheet, 400); for (const c of J.controls || []) $("j_" + c.id).oninput = () => setTimeout(sheet, 0); $("newart").onchange = sheet; $("face").onchange = sheet; }
+  else requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

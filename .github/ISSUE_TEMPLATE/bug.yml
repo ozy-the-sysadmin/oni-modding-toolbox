@@ -1,0 +1,25 @@
+name: Bug
+description: Something in the toolbox does not work as documented
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The command you ran and what it printed (the end of the output is usually enough).
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: "`oniprobe --version`, the game build (the main menu shows it), Windows or Linux"
+    validations:
+      required: true
