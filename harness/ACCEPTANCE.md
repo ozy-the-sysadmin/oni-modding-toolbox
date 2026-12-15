@@ -46,6 +46,10 @@ covers, and stops when none has one.
   listed in the report ("left the colony changed") and the launch's save is loaded again in the running game (seconds,
   no restart) before the next scenario. A scenario tagged `@fresh` always gets the save reloaded first; one that finds
   no room for its lab gets it too, then runs again.
+- A scenario may leave the colony: quit to the main menu, open the game's New Game screens, start or load another
+  colony. After its cleanups the runner loads the launch's save again (`Runner.LaunchSavePath` names it), so the next
+  scenario finds its colony. Cleanups run first, wherever the scenario ended: one that needs the colony must check that
+  it is loaded. A colony the scenario started stays on disk; delete its save folder in a cleanup.
 - A scenario that fails runs again once: passing then makes it `flaky`.
 - A passing scenario with `@option:<Id>` tags runs again with those options off (the control run). It must fail then;
   if it still passes, the scenario does not observe the feature (`control weak`).
