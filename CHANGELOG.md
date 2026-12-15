@@ -5,6 +5,8 @@ Each released version is a git tag `v<version>`; mods name the version they use 
 
 ## Unreleased
 
+- `accept <name>` takes a feature's name (`AutoEject` for the acceptance folder's `AutoEject.feature`) as well as a
+  path, and stops with an error for one that names no spec instead of running nothing and passing.
 - Acceptance: a scenario may leave the colony (main menu, New Game screens, another colony); the runner then loads
   the launch's save again before the next one. `Runner.LaunchSavePath` names that save.
 - `accept --parallel <n>` shares an acceptance run out over several instances at once (built once, starts staggered

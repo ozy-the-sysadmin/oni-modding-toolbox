@@ -79,7 +79,7 @@ public sealed partial class Acceptance(Session session, TextWriter output)
         IReadOnlyList<string> paths = request.Paths, options = request.Options;
         string generic = Path.Combine(HarnessFiles.Root, "acceptance", "generic");
         List<string> features = request.HealthOnly ? FeaturesIn(generic)
-            : paths.Count > 0 ? [.. paths.Select(Path.GetFullPath).SelectMany(p => Directory.Exists(p) ? FeaturesIn(p) : [p])]
+            : paths.Count > 0 ? [.. paths.SelectMany(p => FeaturesNamed(p, cfg.AcceptanceDir))]
             : options.Count > 0 ? FeaturesIn(cfg.AcceptanceDir)
             : [.. FeaturesIn(cfg.AcceptanceDir), .. FeaturesIn(generic)];
         if (features.Count == 0)
@@ -87,6 +87,20 @@ public sealed partial class Acceptance(Session session, TextWriter output)
             throw new HarnessException($"no .feature files in {cfg.AcceptanceDir}", ExitCode.Usage);
         }
         return options.Count > 0 ? SpecsFor(features, options) : features;
+    }
+
+    /// <summary>
+    /// The specs a command-line argument names: a .feature file, a folder of them, or a feature's file name without its
+    /// folder and extension (<c>AutoEject</c> for the acceptance folder's <c>AutoEject.feature</c>).
+    /// </summary>
+    private static List<string> FeaturesNamed(string arg, string acceptanceDir)
+    {
+        string full = Path.GetFullPath(arg);
+        if (Directory.Exists(full)) return FeaturesIn(full);
+        if (File.Exists(full)) return [full];
+        string named = Path.Combine(acceptanceDir, arg.EndsWith(".feature", StringComparison.OrdinalIgnoreCase) ? arg : arg + ".feature");
+        if (File.Exists(named)) return [Path.GetFullPath(named)];
+        throw new HarnessException($"no spec {arg}: give a .feature file, a folder, or a feature name in {acceptanceDir} (--option selects by option)", ExitCode.Usage);
     }
 
     public AcceptanceResult Run(AcceptRequest request)

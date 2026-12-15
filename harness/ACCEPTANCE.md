@@ -12,7 +12,7 @@ used here.
 
 ```sh
 oniprobe accept -i a                                          # every .feature of the mod
-oniprobe accept tools/acceptance/AutoEject.feature -i a
+oniprobe accept tools/acceptance/AutoEject.feature -i a     # one spec file or folder; `accept AutoEject` names it too
 oniprobe accept --option AutoEject --option UnburyItems -i a  # the specs tagged @option:AutoEject or @option:UnburyItems
 oniprobe accept --health -i a                                 # only the toolbox's generic specs (acceptance/generic)
 oniprobe accept --seed 4711 -i a                              # the same random order as the run whose report gave 4711
