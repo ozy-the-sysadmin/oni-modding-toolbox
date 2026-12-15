@@ -5,5 +5,6 @@
   </Folder>
   <Folder Name="/plugin/">
     <Project Path="plugin/skills/oni-art/tool/OniArt.csproj" />
+    <Project Path="plugin/skills/oni-duplicants/tool/OniDuplicants.csproj" />
   </Folder>
 </Solution>

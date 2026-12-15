@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The oni-duplicants command: new Duplicant hairstyles (template sheet, cut, layered PSD mannequins and their
+       read-back, the front split, repairs, colour variants) and catalog faces (sheet of blank heads, cut, the 128 px
+       icon), and one approved Gemini call. Windows and Linux; run from source with dotnet run (../SKILL.md). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>oni-duplicants</AssemblyName>
+    <RootNamespace>OniDuplicants</RootNamespace>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <!-- Needed for the unused-using check (IDE0005). -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <Deterministic>true</Deterministic>
+    <RollForward>Major</RollForward>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.CommandLine" Version="3.0.1" />
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="4.159.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The oni-art program's image, JSON and sprite helpers, shared rather than copied. -->
+    <Compile Include="../../oni-art/tool/Affine.cs" Link="OniArt/Affine.cs" />
+    <Compile Include="../../oni-art/tool/ArtException.cs" Link="OniArt/ArtException.cs" />
+    <Compile Include="../../oni-art/tool/Json.cs" Link="OniArt/Json.cs" />
+    <Compile Include="../../oni-art/tool/PartsFile.cs" Link="OniArt/PartsFile.cs" />
+    <Compile Include="../../oni-art/tool/Raster.cs" Link="OniArt/Raster.cs" />
+    <Compile Include="../../oni-art/tool/Resample.cs" Link="OniArt/Resample.cs" />
+    <Compile Include="../../oni-art/tool/Sheet.cs" Link="OniArt/Sheet.cs" />
+    <Compile Include="../../oni-art/tool/Sprites.cs" Link="OniArt/Sprites.cs" />
+    <Compile Include="../../oni-art/tool/Text.cs" Link="OniArt/Text.cs" />
+  </ItemGroup>
+</Project>
