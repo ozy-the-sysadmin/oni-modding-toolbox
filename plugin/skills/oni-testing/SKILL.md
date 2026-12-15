@@ -1,6 +1,6 @@
 ---
 name: oni-testing
-description: Testing an Oxygen Not Included mod inside the real game - starting background game instances under Moono (several at once, within free memory), running C# tests in the game, acceptance runs of Gherkin specs (after a game update), screenshots, probe commands, the oniprobe MCP tools, writing a test. Use whenever a mod change needs checking in game.
+description: Testing an Oxygen Not Included mod inside the real game - running the mod's acceptance tests (Gherkin specs) for all or some of its options, starting background game instances under Moono (several at once, within free memory), running C# tests in the game, screenshots, probe commands, the oniprobe tool and its MCP tools, writing a test or a spec, setting up a mod repository for testing. Use whenever a mod change needs checking in game, or the user asks to run, check or write acceptance tests or specs.
 ---
 
 # Testing in the game
@@ -10,6 +10,46 @@ The harness is part of the mod's toolbox version, `<toolbox>` = `%LOCALAPPDATA%\
 (`<toolbox>\harness\OniProbe`), the `oniprobe` tool that drives it (`<toolbox>\tool`) and the test kit. Full reference:
 `<toolbox>\harness\README.md` (commands, HTTP API, writing tests, input simulation, known traps). Read its "Known traps"
 before writing a test.
+
+## Run the acceptance tests
+
+When asked to run a mod's acceptance tests (specs), for every option or for some ("run the acceptance tests for
+AutoEject and Health"), in the mod repository's root:
+
+1. **The repository.** `oniprobe.json` must be there; its `acceptance` folder (default `tests/acceptance`) holds the
+   `.feature` files. Without them the repository is not set up: say so and offer "Set up a mod repository" below.
+2. **The tool.** `dotnet tool restore` (the repository pins `oniprobe` in `.config/dotnet-tools.json`). No manifest:
+   `dotnet new tool-manifest`, then `dotnet tool install oniprobe --version <the OniToolboxVersion in
+   Directory.Build.props>` (the latest when there is none), and mention the new file.
+3. **The options.** Specs select options by id: the option's property name in the mod's options class, which its
+   specs carry as `@option:<Id>` tags. When the user names an option by its title or loosely, find the id (`grep -r
+   "@option:" <acceptance folder>` and the options class) and say which ids you ran.
+4. **The run.** MCP `accept` with `options: "AutoEject,UnburyItems"`, or `dotnet oniprobe accept --option AutoEject
+   --option UnburyItems` (no option: every spec). It builds, launches as many background games as the scenarios
+   need, one after the other, runs each scenario and its control run, and stops. Minutes to an hour: from a shell,
+   run it in the background and wait for it to end. It refuses to start while the player's own game runs, or when
+   memory is short: report that rather than working around it. Before starting, `dotnet oniprobe list` (MCP
+   `instances`): when another harness game is running, wait for it to end unless the user says otherwise.
+5. **Options without a spec.** The run names them and runs the others (or stops when none has one). Say so, and offer
+   to write the spec ("Writing a spec" below).
+6. **The report.** For each scenario: its verdict (`pass`, `fail`, `flaky`, `blocked`, `skipped`) and the control
+   run's (`control ok`: it failed with the option off, as it must; `control weak`: it passed with the option off, so the
+   spec does not observe the option, a spec bug; `control n/a`: an option that needs a restart; `control blocked`). For a failure, the step and its message from the
+   report (`report.md` and `junit.xml` in the instance's `acceptance/<date>/` folder). Do not re-run a failure
+   unasked: the run already retried it once. The run also updates `<acceptance>/results/` (the game build and mod
+   version each spec last passed on); mention it, and commit it when the repository's habit or the user says so.
+
+## Set up a mod repository
+
+What a mod repository needs for the harness (ask before adding these files to a repository):
+
+- `oniprobe.json` at the root: `modId` (the mod's staticID), `project` (the mod's `.csproj`), `testSaves` (the folder
+  under the game's `save_files` holding the saves tests may load), `logTag` (the mod's log prefix), `defaultSaves`,
+  optionally `featureRegistry`, `testKit` (C# helper files), `acceptance` (the specs folder).
+- `.config/dotnet-tools.json` pinning `oniprobe` (step 2 above), and `.mcp.json` registering its MCP server:
+  `{"mcpServers":{"oniprobe":{"command":"dotnet","args":["tool","run","oniprobe","mcp"]}}}`.
+- For `@option:` specs, the mod's hooks that read and set its options during a run (a class deriving from
+  `AcceptanceMod`, in the specs folder): `<toolbox>/harness/ACCEPTANCE.md`, "Writing steps".
 
 ## Prefer the MCP tools
 
@@ -43,9 +83,8 @@ pixels, top-left origin (a `maxWidth: 0` screenshot's); the screenshot reply giv
 Several instances can be driven at the same time (one per agent or task, calls in parallel). The games never take the
 desktop focus (harness README, "Focus"); `status` and `stop` report `focus_grabs`, expect 0.
 
-Without the MCP server, the same from a shell in the mod repository: `oniprobe start|test|send|log|stop|list -i a ...`
-(background by default; `oniprobe --help`). Where the tool is not installed (`dotnet tool install -g oniprobe`):
-`dotnet run --project <toolbox>\tool\OniProbe.Cli -c Release -- <command> ...`.
+Without the MCP server, the same from a shell in the mod repository: `dotnet oniprobe start|test|accept|send|log|stop|list
+-i a ...` (background by default; `dotnet oniprobe --help`, and `--help` after a command).
 
 ## Rules
 
@@ -84,16 +123,16 @@ running game time, spawning, building) come from the toolbox; the mod adds its o
 file listed under `testKit` in `oniprobe.json` (e.g. reading the mod's features or setting its options). Restore what
 the test changes in `finally`. Never `Debug.LogError` (the game opens its crash screen).
 
-## Acceptance runs
+## Writing a spec
 
 A mod's behaviour specs, in Gherkin (`.feature` files in the folder `oniprobe.json` names as `acceptance`), with C#
-step definitions run in the game: `accept` (MCP) or `oniprobe accept`. Run them by hand, above all
-after a game update; never per change. A scenario tagged `@option:<Id>` also runs with that option off and must fail
-then, which proves it observes the feature. Writing specs and steps, tags, verdicts, the common steps:
-`<toolbox>\harness\ACCEPTANCE.md`.
+step definitions run in the game. They run when asked, above all after a game update; never on their own per change.
+A scenario tagged `@option:<Id>` also runs with that option off and must fail then, which proves it observes the
+feature. Writing specs and steps, tags, verdicts, the common steps: `<toolbox>/harness/ACCEPTANCE.md`.
 
 ## Machine settings
 
 - `GameManaged`: the game's Managed folder (or the mod's `_refs\managed-<build>`), for building tests.
-- `ONIPROBE_TEST_SAVES`: this machine's test-save folder under `save_files\` when it differs from `oniprobe.json`.
+- `ONIPROBE_TEST_SAVES`: this machine's test-save folder under `save_files` when it differs from `oniprobe.json` (set it
+  as a user environment variable on that machine; a start that finds no save names the folders there).
 - `ONIPROBE_MIN_FREE_GB`, `ONIPROBE_MAX_INSTANCES`: the memory guard, for a machine with less or more RAM.

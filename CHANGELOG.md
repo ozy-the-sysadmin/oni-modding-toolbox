@@ -3,6 +3,14 @@
 Each released version is a git tag `v<version>`; mods name the version they use (see
 `plugin/skills/oni-modding/reference/toolbox-versions.md`).
 
+## 0.10.1 (2026-12-14)
+
+- `oniprobe accept --option <Id>` (repeatable; MCP `accept` `options`): only the specs of those mod options, chosen
+  before any launch; options without a spec are named.
+- The `oni-testing` skill says how to run a mod's acceptance tests for some or all options, and how to set up a mod
+  repository, with nothing in the mod's own instructions.
+- A start that finds no test save names the other `save_files` folders and `ONIPROBE_TEST_SAVES`.
+
 ## 0.10.0 (2026-12-14)
 
 - `oniprobe`, a .NET tool (`dotnet tool install -g oniprobe`), replaces `harness/oniprobe.ps1`: the same commands

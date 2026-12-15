@@ -106,7 +106,9 @@ public sealed partial class Session
         string savePath = saveName.Length > 0 ? Path.Combine(TestDir, saveName) : "";
         if (!o.MainMenu && !(savePath.Length > 0 && File.Exists(savePath)))
         {
-            throw new HarnessException($"no save to load in the run home's {TestDir} (put test saves in {OwnerTestDir}, pass --save, or use --main-menu)", ExitCode.Usage);
+            string others = Directory.Exists(Path.GetDirectoryName(OwnerTestDir)) ? string.Join(", ", Directory.EnumerateDirectories(Path.GetDirectoryName(OwnerTestDir)!).Select(Path.GetFileName).Where(n => n is not ("auto_save" or null)).Order(StringComparer.OrdinalIgnoreCase)) : "";
+            throw new HarnessException($"no save to load in the run home's {TestDir} (put test saves in {OwnerTestDir}, pass --save, or use --main-menu"
+                + (others.Length > 0 ? $"; on a machine whose test saves sit in another save_files folder ({others}), set ONIPROBE_TEST_SAVES to its name)" : ")"), ExitCode.Usage);
         }
         if (!o.NoBuild)
         {
