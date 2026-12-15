@@ -13,7 +13,7 @@ Workshop from day one.
   src/<Mod>/mod_info.yaml      supportedContent, minimumSupportedBuild, APIVersion: 2 (no version: the build writes it)
   changes/README.md            change notes waiting for the next release (copy Gravitas Toolkit's)
   tools/tests/                 in-game tests (namespace OniTests), see the oni-testing skill
-  workshop/                    description.bbcode, preview.png (item-id.txt after the first upload)
+  workshop/                    description.bbcode, preview.png, optional gallery/ (item-id.txt after the first upload)
   oniprobe.json                the test harness's view of the mod (oni-testing skill)
   Directory.Build.props        OniToolboxVersion and OniToolboxDir (toolbox-versions.md); GameManaged -> _refs\managed-<build>
                                when present; PathMap for the repo root
