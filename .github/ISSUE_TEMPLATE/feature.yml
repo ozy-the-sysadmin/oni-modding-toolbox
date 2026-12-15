@@ -1,0 +1,16 @@
+name: Idea
+description: A step, a check or a command that would help test your mod
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What you want to test or do
+      description: The situation in your mod, as a player would see it if it applies.
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How it could look
+      description: A Gherkin step, a command line, an option. Optional.

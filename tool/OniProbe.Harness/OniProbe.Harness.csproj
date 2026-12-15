@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Everything the oniprobe tool and the MCP server do: find and isolate game instances, build and deploy the mod and
+       the probe, launch, talk to the probe, run tests and acceptance specs. Windows and Linux. -->
+  <PropertyGroup>
+    <RootNamespace>OniProbe.Harness</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <!-- LibraryImport (the Windows calls) generates unsafe marshalling code. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Windows only at run time (process command lines, launching through WMI); guarded by OperatingSystem checks. -->
+    <PackageReference Include="System.Management" Version="10.0.16" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OniProbe.Harness.Tests" />
+  </ItemGroup>
+</Project>

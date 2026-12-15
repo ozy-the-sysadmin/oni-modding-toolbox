@@ -3,11 +3,11 @@ using System.ComponentModel;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
-namespace OniProbe.Mcp;
+namespace OniProbe.Cli.Mcp;
 
 /// <summary>
-/// The tools Claude Code sees. Every call runs the game in background mode only (Moono, an isolated run home inside the
-/// mod repository): nothing here can touch the player's real profile. Instances are named ("a", "b", ...) so several
+/// The tools an MCP client (Claude Code, or any other) sees. Every call runs the game in background mode only (an isolated run home inside the mod
+/// repository): nothing here can touch the player's real profile. Instances are named ("a", "b", ...) so several
 /// can run at once; the harness refuses a start when free memory or the instance cap does not allow it.
 /// </summary>
 [McpServerToolType]
@@ -18,7 +18,7 @@ internal static class Tools
     private static readonly TimeSpan TestRun = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan AcceptRun = TimeSpan.FromMinutes(180);
 
-    internal static CallToolResult Text(Harness.Result result)
+    internal static CallToolResult Text(SelfRunner.Result result)
     {
         return new CallToolResult
         {
@@ -29,7 +29,7 @@ internal static class Tools
 
     internal static List<string> Instance(string command, string? instance)
     {
-        return [command, "-Background", "-Instance", string.IsNullOrWhiteSpace(instance) ? "a" : instance];
+        return [command, "--instance", string.IsNullOrWhiteSpace(instance) ? "a" : instance];
     }
 
     [McpServerTool(Name = "instances"), Description("Lists the game instances the test harness runs on this machine (any mod repository): instance, repository, port, process, memory. Also shows free and total memory.")]
@@ -37,10 +37,10 @@ internal static class Tools
         [Description("Mod repository (default: the current project).")] string? repo = null,
         CancellationToken cancel = default)
     {
-        return Text(await Harness.RunAsync(Harness.Repo(repo), ["list"], Quick, cancel).ConfigureAwait(false));
+        return Text(await SelfRunner.RunAsync(SelfRunner.Repo(repo), ["list"], Quick, cancel).ConfigureAwait(false));
     }
 
-    [McpServerTool(Name = "start"), Description("Builds the mod and the probe into the instance's own run home, launches the game in the background under Moono and loads a test save (or the main menu). Takes 30 s to a few minutes. Refused when a game the harness did not start runs (unless allowOthers), when this instance already runs, or when free memory or the instance cap does not allow another game (each takes 6-7 GB).")]
+    [McpServerTool(Name = "start"), Description("Builds the mod and the probe into the instance's own run home, launches the game in the background (under Moono on Windows) and loads a test save (or the main menu). Takes 30 s to a few minutes. Refused when a game the harness did not start runs (unless allowOthers), when this instance already runs, or when free memory or the instance cap does not allow another game (each takes 6-7 GB).")]
     public static async Task<CallToolResult> Start(
         [Description("Instance name, e.g. a, b (default a). Use another name to run a second game beside the first.")] string? instance = null,
         [Description("Test save to load, a file name in the mod's test save folder (default: the configured default save).")] string? save = null,
@@ -55,23 +55,23 @@ internal static class Tools
         List<string> args = Instance("start", instance);
         if (!string.IsNullOrWhiteSpace(save))
         {
-            args.AddRange(["-Save", save]);
+            args.AddRange(["--save", save]);
         }
         if (mainMenu)
         {
-            args.Add("-MainMenu");
+            args.Add("--main-menu");
         }
         if (noBuild)
         {
-            args.Add("-NoBuild");
+            args.Add("--no-build");
         }
         if (withoutMod)
         {
-            args.Add("-WithoutMod");
+            args.Add("--without-mod");
         }
         if (allowOthers)
         {
-            args.Add("-AllowOthers");
+            args.Add("--allow-others");
         }
         if (!string.IsNullOrWhiteSpace(size))
         {
@@ -80,9 +80,9 @@ internal static class Tools
             {
                 return Error("size must look like 1280x800");
             }
-            args.AddRange(["-Width", w.ToString(System.Globalization.CultureInfo.InvariantCulture), "-Height", h.ToString(System.Globalization.CultureInfo.InvariantCulture), "-NoMinimize"]);
+            args.AddRange(["--size", string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{w}x{h}"), "--no-minimize"]);
         }
-        return Text(await Harness.RunAsync(Harness.Repo(repo), args, Launch, cancel).ConfigureAwait(false));
+        return Text(await SelfRunner.RunAsync(SelfRunner.Repo(repo), args, Launch, cancel).ConfigureAwait(false));
     }
 
     [McpServerTool(Name = "stop"), Description("Quits an instance's game cleanly and reports leftovers and the player's-profile check. Always stop what you started.")]
@@ -91,7 +91,7 @@ internal static class Tools
         [Description("Mod repository (default: the current project).")] string? repo = null,
         CancellationToken cancel = default)
     {
-        return Text(await Harness.RunAsync(Harness.Repo(repo), Instance("stop", instance), Launch, cancel).ConfigureAwait(false));
+        return Text(await SelfRunner.RunAsync(SelfRunner.Repo(repo), Instance("stop", instance), Launch, cancel).ConfigureAwait(false));
     }
 
     [McpServerTool(Name = "send"), Description("Sends one command to an instance's probe over HTTP and returns the reply, e.g. status, help, camera?cell=123, select?x=&y=, get?p=SpeedControlScreen.Instance.IsPaused, ui/click?path=. 'help' lists them all.")]
@@ -103,7 +103,7 @@ internal static class Tools
     {
         List<string> args = Instance("send", instance);
         args.Insert(1, command);
-        return Text(await Harness.RunAsync(Harness.Repo(repo), args, Quick, cancel).ConfigureAwait(false));
+        return Text(await SelfRunner.RunAsync(SelfRunner.Repo(repo), args, Quick, cancel).ConfigureAwait(false));
     }
 
     [McpServerTool(Name = "test"), Description("Compiles a C# test file of the mod (tools/tests/*.cs) and runs it inside an instance's game. Returns the test's report; a passing test ends with 'RESULT PASS n/n'.")]
@@ -115,7 +115,7 @@ internal static class Tools
         [Description("Mod repository (default: the current project).")] string? repo = null,
         CancellationToken cancel = default)
     {
-        string repoPath = Harness.Repo(repo);
+        string repoPath = SelfRunner.Repo(repo);
         List<string> args = Instance("test", instance);
         args.Insert(1, Path.GetFullPath(Path.Combine(repoPath, file)));
         if (!string.IsNullOrWhiteSpace(method) || !string.IsNullOrWhiteSpace(arg))
@@ -127,25 +127,25 @@ internal static class Tools
                 args.Insert(3, arg);
             }
         }
-        Harness.Result result = await Harness.RunAsync(repoPath, args, TestRun, cancel).ConfigureAwait(false);
+        SelfRunner.Result result = await SelfRunner.RunAsync(repoPath, args, TestRun, cancel).ConfigureAwait(false);
         bool passed = result.Ok && result.Output.Contains("RESULT PASS", StringComparison.Ordinal);
         return new CallToolResult { IsError = !passed, Content = [new TextContentBlock { Text = result.Output }] };
     }
 
-    [McpServerTool(Name = "accept"), Description("Acceptance run (harness ACCEPTANCE.md): the mod's Gherkin specs (its oniprobe.json acceptance folder) run in the game, each scenario in its launch, a failure run again once, a scenario tagged @option: run again with the option off (it must fail then). Starts the instance when it is not running and stops it after. Long: minutes to an hour. Returns the report; for after a game update or by hand, never per change.")]
+    [McpServerTool(Name = "accept"), Description("Acceptance run (harness ACCEPTANCE.md): the mod's Gherkin specs (its oniprobe.json acceptance folder) run in the game, each scenario in its launch, a failure run again once, a scenario tagged @option: run again with the option off (it must fail then). Starts the instance when it is not running and stops it after. Long: minutes to an hour. Returns the report (junit.xml beside it); for after a game update or by hand, never per change.")]
     public static async Task<CallToolResult> Accept(
         [Description("Feature files or folders, relative to the mod repository, comma-separated (default: every .feature of the acceptance folder).")] string? features = null,
         [Description("Instance name (default a).")] string? instance = null,
         [Description("Mod repository (default: the current project).")] string? repo = null,
         CancellationToken cancel = default)
     {
-        string repoPath = Harness.Repo(repo);
+        string repoPath = SelfRunner.Repo(repo);
         List<string> args = Instance("accept", instance);
         if (!string.IsNullOrWhiteSpace(features))
         {
-            args.Insert(1, string.Join(",", features.Split(',').Select(f => Path.GetFullPath(Path.Combine(repoPath, f.Trim())))));
+            args.InsertRange(1, features.Split(',').Select(f => Path.GetFullPath(Path.Combine(repoPath, f.Trim()))));
         }
-        Harness.Result result = await Harness.RunAsync(repoPath, args, AcceptRun, cancel).ConfigureAwait(false);
+        SelfRunner.Result result = await SelfRunner.RunAsync(repoPath, args, AcceptRun, cancel).ConfigureAwait(false);
         // The report says it all; the launch logs before it are left out.
         Match m = Regex.Match(result.Output, @"(?m)^report: (.+?)\s*$");
         string text = m.Success && File.Exists(m.Groups[1].Value)
@@ -160,7 +160,7 @@ internal static class Tools
         [Description("Mod repository (default: the current project).")] string? repo = null,
         CancellationToken cancel = default)
     {
-        return Text(await Harness.RunAsync(Harness.Repo(repo), Instance("log", instance), Quick, cancel).ConfigureAwait(false));
+        return Text(await SelfRunner.RunAsync(SelfRunner.Repo(repo), Instance("log", instance), Quick, cancel).ConfigureAwait(false));
     }
 
     [McpServerTool(Name = "screenshot"), Description("Takes a screenshot of an instance's game (all UI included) and returns it as an image. Optional crop in screen pixels.")]
@@ -171,7 +171,7 @@ internal static class Tools
         [Description("Mod repository (default: the current project).")] string? repo = null,
         CancellationToken cancel = default)
     {
-        return await Shot(Harness.Repo(repo), instance, maxWidth, crop, cancel).ConfigureAwait(false);
+        return await Shot(SelfRunner.Repo(repo), instance, maxWidth, crop, cancel).ConfigureAwait(false);
     }
 
     /// <summary>Screenshot of an instance as an image block plus the probe's reply (the mapping back to screen pixels).</summary>
@@ -190,7 +190,7 @@ internal static class Tools
         }
         List<string> args = Instance("send", instance);
         args.Insert(1, command);
-        Harness.Result result = await Harness.RunAsync(repoPath, args, Quick, cancel).ConfigureAwait(false);
+        SelfRunner.Result result = await SelfRunner.RunAsync(repoPath, args, Quick, cancel).ConfigureAwait(false);
         try
         {
             if (!result.Ok || !File.Exists(path))

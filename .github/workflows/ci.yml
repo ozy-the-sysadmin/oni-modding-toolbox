@@ -1,0 +1,36 @@
+# Builds and tests everything that runs without the game, on Windows and Linux, for every push and pull request.
+# The parts compiled against the game (the probe mod, the kit, test files) are built on each user's machine instead:
+# the game's assemblies cannot be redistributed.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # MinVer reads the version from tags
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Test
+        run: dotnet test tool -c Release
+      - name: Pack
+        run: dotnet pack tool/OniProbe.Cli -c Release -o out
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'ubuntu-latest'
+        with:
+          name: package
+          path: out/*.nupkg

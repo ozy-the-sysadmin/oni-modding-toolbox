@@ -3,7 +3,7 @@ using System.Globalization;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
-namespace OniProbe.Mcp;
+namespace OniProbe.Cli.Mcp;
 
 /// <summary>
 /// Tools that drive a running instance's game: each builds one probe command (see the harness README's HTTP commands;
@@ -64,10 +64,10 @@ internal static class GameTools
         {
             return Tools.Error(q.Problem);
         }
-        string repoPath = Harness.Repo(repo);
+        string repoPath = SelfRunner.Repo(repo);
         List<string> args = Tools.Instance("send", instance);
         args.Insert(1, q.ToString());
-        Harness.Result result = await Harness.RunAsync(repoPath, args, timeout ?? Tools.Quick, cancel).ConfigureAwait(false);
+        SelfRunner.Result result = await SelfRunner.RunAsync(repoPath, args, timeout ?? Tools.Quick, cancel).ConfigureAwait(false);
         bool failed = !result.Ok || result.Output.StartsWith("ERR", StringComparison.Ordinal);
         CallToolResult reply = Tools.Text(result with { ExitCode = failed ? Math.Max(1, result.ExitCode) : 0 });
         if (!shot || failed)

@@ -1,16 +1,18 @@
 <Project>
   <!--
     Where the game and its user folder are on this machine, for builds (imported by OniGame.props and by the harness).
-    Moono is a requirement of the toolbox; its Steam Workshop install records the folder it came from, which lies in
+    On Windows, Moono's Steam Workshop install records the folder it came from, which lies in
     the Steam library that holds the game, so the game is found wherever it is installed.
 
     GameManaged (the game's OxygenNotIncluded_Data\Managed folder), first found wins:
       1. -p:GameManaged=<path> or a GameManaged environment variable (a mod may also set it, e.g. to its _refs copy);
       2. the Steam library Moono was installed from (%LOCALAPPDATA%\oni-moono\versioned\state\source);
       3. Steam's own folder from the registry (HKCU\Software\Valve\Steam, SteamPath);
-      4. the default Steam folder under Program Files (x86).
-    OniUserDir (the game's user folder: mods, saves, config): Windows' Documents folder, wherever it is redirected
-    (OneDrive), + Klei\OxygenNotIncluded.
+      4. the default Steam folder under Program Files (x86);
+      on Linux: Steam's usual folders under the home folder (native, then Flatpak).
+    OniUserDir (the game's user folder: mods, saves, config): on Windows, the Documents folder wherever it is
+    redirected (OneDrive), + Klei\OxygenNotIncluded; on Linux, Unity's data folder
+    ($XDG_CONFIG_HOME, else ~/.config, + unity3d/Klei/Oxygen Not Included).
   -->
   <PropertyGroup>
     <_OniManagedTail>steamapps\common\OxygenNotIncluded\OxygenNotIncluded_Data\Managed</_OniManagedTail>
@@ -25,8 +27,17 @@
     <_OniSteamPath Condition="'$(_OniSteamPath)' != ''">$(_OniSteamPath.Replace('/', '\'))</_OniSteamPath>
     <GameManaged Condition="'$(GameManaged)' == '' and '$(_OniSteamPath)' != '' and Exists('$(_OniSteamPath)\$(_OniManagedTail)')">$(_OniSteamPath)\$(_OniManagedTail)</GameManaged>
 
+    <_OniHome>$([System.Environment]::GetFolderPath(SpecialFolder.UserProfile))</_OniHome>
+    <_OniLinuxTail>steamapps/common/OxygenNotIncluded/OxygenNotIncluded_Data/Managed</_OniLinuxTail>
+    <GameManaged Condition="'$(GameManaged)' == '' and $([MSBuild]::IsOSPlatform('Linux')) and Exists('$(_OniHome)/.local/share/Steam/$(_OniLinuxTail)')">$(_OniHome)/.local/share/Steam/$(_OniLinuxTail)</GameManaged>
+    <GameManaged Condition="'$(GameManaged)' == '' and $([MSBuild]::IsOSPlatform('Linux')) and Exists('$(_OniHome)/.steam/steam/$(_OniLinuxTail)')">$(_OniHome)/.steam/steam/$(_OniLinuxTail)</GameManaged>
+    <GameManaged Condition="'$(GameManaged)' == '' and $([MSBuild]::IsOSPlatform('Linux')) and Exists('$(_OniHome)/.var/app/com.valvesoftware.Steam/.local/share/Steam/$(_OniLinuxTail)')">$(_OniHome)/.var/app/com.valvesoftware.Steam/.local/share/Steam/$(_OniLinuxTail)</GameManaged>
+
     <GameManaged Condition="'$(GameManaged)' == ''">$(MSBuildProgramFiles32)\Steam\$(_OniManagedTail)</GameManaged>
 
+    <_OniConfigHome Condition="'$(XDG_CONFIG_HOME)' != ''">$(XDG_CONFIG_HOME)</_OniConfigHome>
+    <_OniConfigHome Condition="'$(_OniConfigHome)' == ''">$(_OniHome)/.config</_OniConfigHome>
+    <OniUserDir Condition="'$(OniUserDir)' == '' and $([MSBuild]::IsOSPlatform('Linux'))">$(_OniConfigHome)/unity3d/Klei/Oxygen Not Included</OniUserDir>
     <OniUserDir Condition="'$(OniUserDir)' == ''">$([System.Environment]::GetFolderPath(SpecialFolder.MyDocuments))\Klei\OxygenNotIncluded</OniUserDir>
   </PropertyGroup>
 </Project>

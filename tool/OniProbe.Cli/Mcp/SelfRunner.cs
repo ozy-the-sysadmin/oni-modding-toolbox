@@ -1,31 +1,16 @@
 using System.Diagnostics;
 using System.Text;
 
-namespace OniProbe.Mcp;
+namespace OniProbe.Cli.Mcp;
 
 /// <summary>
-/// Runs the harness script (harness/oniprobe.ps1) in Windows PowerShell and returns what it printed. The script owns
-/// every rule (instances, ports, the memory guard, refusing while the player's own game runs); this server only calls it.
+/// Runs one oniprobe command in a child process of this same tool and returns what it printed. The command owns every
+/// rule (instances, ports, the memory guard, refusing while the player's own game runs); the MCP server only calls it,
+/// so a command that fails or hangs never takes the server down.
 /// </summary>
-internal static class Harness
+internal static class SelfRunner
 {
-    /// <summary>The toolbox root: ONIPROBE_TOOLBOX, else two folders above this server's build output.</summary>
-    private static string ToolboxRoot()
-    {
-        string? fromEnv = Environment.GetEnvironmentVariable("ONIPROBE_TOOLBOX");
-        if (!string.IsNullOrEmpty(fromEnv))
-        {
-            return fromEnv;
-        }
-        DirectoryInfo? dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "harness", "oniprobe.ps1")))
-        {
-            dir = dir.Parent;
-        }
-        return dir?.FullName ?? throw new InvalidOperationException("harness\\oniprobe.ps1 not found above " + AppContext.BaseDirectory + "; set ONIPROBE_TOOLBOX.");
-    }
-
-    /// <summary>The mod repository a call works on: the given path, else the folder Claude Code started the server in.</summary>
+    /// <summary>The mod repository a call works on: the given path, else the project the MCP client started the server in.</summary>
     public static string Repo(string? repo)
     {
         if (!string.IsNullOrWhiteSpace(repo))
@@ -41,11 +26,12 @@ internal static class Harness
         public bool Ok => ExitCode == 0;
     }
 
-    /// <summary>Runs oniprobe.ps1 with the arguments, in the mod repository, and waits at most <paramref name="timeout"/>.</summary>
+    /// <summary>Runs <c>oniprobe &lt;arguments&gt; --repo &lt;repo&gt;</c> and waits at most <paramref name="timeout"/>.</summary>
     public static async Task<Result> RunAsync(string repo, IEnumerable<string> arguments, TimeSpan timeout, CancellationToken cancel)
     {
-        string script = Path.Combine(ToolboxRoot(), "harness", "oniprobe.ps1");
-        ProcessStartInfo start = new ProcessStartInfo("powershell.exe")
+        // Run as an apphost (oniprobe.exe, the installed tool) or through dotnet (oniprobe.dll).
+        string self = Environment.ProcessPath ?? "dotnet";
+        ProcessStartInfo start = new(self)
         {
             WorkingDirectory = repo,
             RedirectStandardOutput = true,
@@ -55,20 +41,20 @@ internal static class Harness
             StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8,
         };
-        foreach (string a in new[] { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script })
+        if (Path.GetFileNameWithoutExtension(self).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
         {
-            start.ArgumentList.Add(a);
+            start.ArgumentList.Add(typeof(SelfRunner).Assembly.Location);
         }
         foreach (string a in arguments)
         {
             start.ArgumentList.Add(a);
         }
-        start.ArgumentList.Add("-Repo");
+        start.ArgumentList.Add("--repo");
         start.ArgumentList.Add(repo);
 
-        using Process process = new Process { StartInfo = start };
-        StringBuilder output = new StringBuilder();
-        object gate = new object();
+        using Process process = new() { StartInfo = start };
+        StringBuilder output = new();
+        object gate = new();
         process.OutputDataReceived += (_, e) => { if (e.Data != null) { lock (gate) { output.AppendLine(e.Data); } } };
         process.ErrorDataReceived += (_, e) => { if (e.Data != null) { lock (gate) { output.AppendLine(e.Data); } } };
         process.Start();
@@ -82,7 +68,7 @@ internal static class Harness
         }
         catch (OperationCanceledException)
         {
-            // The script is stopped; a game it launched keeps running and is reported by "instances" / stopped by "stop".
+            // The command is stopped; a game it launched keeps running and is reported by "instances" / stopped by "stop".
             try
             {
                 process.Kill(entireProcessTree: false);
@@ -92,7 +78,7 @@ internal static class Harness
             }
             lock (gate)
             {
-                output.AppendLine("(harness script stopped after " + timeout.TotalSeconds + " s)");
+                output.AppendLine("(oniprobe stopped after " + timeout.TotalSeconds + " s)");
             }
             return new Result(-1, Trim(output));
         }
@@ -107,10 +93,6 @@ internal static class Harness
     private static string Trim(StringBuilder output)
     {
         string[] lines = output.ToString().TrimEnd().Split('\n');
-        if (lines.Length <= 200)
-        {
-            return string.Join('\n', lines);
-        }
-        return "(" + (lines.Length - 200) + " earlier lines omitted)\n" + string.Join('\n', lines[^200..]);
+        return lines.Length <= 200 ? string.Join('\n', lines) : "(" + (lines.Length - 200) + " earlier lines omitted)\n" + string.Join('\n', lines[^200..]);
     }
 }

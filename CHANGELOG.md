@@ -3,6 +3,19 @@
 Each released version is a git tag `v<version>`; mods name the version they use (see
 `plugin/skills/oni-modding/reference/toolbox-versions.md`).
 
+## Unreleased
+
+- `oniprobe`, a .NET tool (`dotnet tool install -g oniprobe`), replaces `harness/oniprobe.ps1`: the same commands
+  (`list`, `start`, `stop`, `send`, `test`, `accept`, `log`, `restore`, `os`) as `--options`, background by default,
+  `--foreground` for the player's own game. Windows and Linux (Linux untested yet: XDG_CONFIG_HOME isolates the run
+  home, xvfb-run keeps the game off screen). The script stays until mods have moved over.
+- The MCP server is now `oniprobe mcp` (`tool/OniProbe.Cli/Mcp`); `mcp/oniprobe-mcp.cmd` starts it from a checkout.
+- Acceptance runs also write `junit.xml`.
+- The kit finds the game and its user folder on Linux (`kit/OniGamePaths.props`).
+- Licence: plain MIT.
+- Project files: CI on Windows and Linux, a release workflow publishing to NuGet, Dependabot, CONTRIBUTING, SECURITY,
+  issue and pull request templates; the README is a quick start for any modder.
+
 ## 0.9.1 (2026-12-14)
 
 - Acceptance runs: common steps for a block of an element, ore buried in it, discovering an item, sandbox mode with
