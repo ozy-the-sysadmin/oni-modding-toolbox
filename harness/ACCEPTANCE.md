@@ -16,6 +16,7 @@ oniprobe accept tools/acceptance/AutoEject.feature -i a
 oniprobe accept --option AutoEject --option UnburyItems -i a  # the specs tagged @option:AutoEject or @option:UnburyItems
 oniprobe accept --health -i a                                 # only the toolbox's generic specs (acceptance/generic)
 oniprobe accept --seed 4711 -i a                              # the same random order as the run whose report gave 4711
+oniprobe accept --parallel 2 -i a                             # every spec, shared out over instances a and a2 at once
 ```
 
 Or the MCP tool `accept` (`features`, `options`, `seed`, `health`, `instance`), which returns the report. `--option` picks the scenarios
@@ -31,6 +32,13 @@ covers, and stops when none has one.
   for the scenarios, then runs them one per call, grouped by launch: the default save first, then each other launch
   (`@base-game`, `@every-option-on`, `@every-option-off`, `@without-mod`), then the launches that load a save
   (`@save:<file>`, which an earlier launch may have written), stopping and starting the instance between them.
+- `--parallel <n>` shares the features out over n instances (named after `-i`: a, a2, a3...), heaviest first, each
+  to the least loaded: a feature weighs two runs per scenario plus a launch when it needs its own. The mod is built
+  once and deployed into each run home; each instance then runs its share as an ordinary run in its own oniprobe
+  process (live lines prefixed `[a2]`, full logs in `<instance>/acceptance/parallel-<time>/`). Starts are staggered
+  and wait for memory: a start refused by the memory guard is tried again every minute. Every share uses the same seed.
+- At the end, the run compares the result records with those before it and lists the scenarios **now failing** and
+  **now passing** since the last run: after a game update, the first list is what the update broke.
 - Within a launch, the scenarios run in a random order, so a scenario that only passes after another shows up. The
   output and the report give the seed; `--seed <n>` repeats that order, `--seed 0` keeps the files' order.
 - Before and after each scenario, the runner compares the colony outside the labs: Duplicants, buildings, research,

@@ -28,7 +28,8 @@ AutoEject and Health"), in the mod repository's root:
    --option UnburyItems` (no option: every spec). It builds, launches as many background games as the scenarios
    need, one after the other, runs each scenario and its control run (in a random order within a launch; the report
    gives the seed, `--seed` repeats it), and stops. A full run (no option) adds the toolbox's generic health specs;
-   `--health` runs only them. Minutes to an hour: from a shell,
+   `--health` runs only them; `--parallel 2` shares the specs out over two games at once (when memory allows two),
+   and the end of the run lists what is now failing or passing since the last run. Minutes to an hour: from a shell,
    run it in the background and wait for it to end. It refuses to start while the player's own game runs, or when
    memory is short: report that rather than working around it. Before starting, `dotnet oniprobe list` (MCP
    `instances`): when another harness game is running, wait for it to end unless the user says otherwise.

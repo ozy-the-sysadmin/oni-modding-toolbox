@@ -41,7 +41,8 @@ public sealed class ScenarioRun
 /// <param name="Seed">The seed of the scenarios' random order within each launch; null: a new one; 0: the files' order.</param>
 /// <param name="HealthOnly">Only the toolbox's generic health specs.</param>
 /// <param name="CompileOnly">Build the mod and compile the step files, without the game (no instance slot taken).</param>
-public sealed record AcceptRequest(IReadOnlyList<string> Paths, IReadOnlyList<string> Options, int? Seed = null, bool HealthOnly = false, bool CompileOnly = false);
+/// <param name="NoBuild">The mod and the probe are already built into the instance's run home (a parallel run's worker).</param>
+public sealed record AcceptRequest(IReadOnlyList<string> Paths, IReadOnlyList<string> Options, int? Seed = null, bool HealthOnly = false, bool CompileOnly = false, bool NoBuild = false);
 
 public sealed record AcceptanceResult(IReadOnlyList<ScenarioRun> Scenarios, string ReportPath, string JUnitPath)
 {
@@ -66,18 +67,16 @@ public sealed partial class Acceptance(Session session, TextWriter output)
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
     private string dll = "";
 
-    public AcceptanceResult Run(AcceptRequest request)
+    /// <summary>The feature files a request runs: those given, those of its options, or the acceptance folder's and the
+    /// toolbox's generic ones.</summary>
+    public List<string> Features(AcceptRequest request)
     {
-        IReadOnlyList<string> paths = request.Paths, options = request.Options;
-        if (!session.Background)
-        {
-            throw new HarnessException("acceptance runs are background only", ExitCode.Usage);
-        }
         ModConfig cfg = session.Config;
         if (!Directory.Exists(cfg.AcceptanceDir))
         {
             throw new HarnessException($"no acceptance folder {cfg.AcceptanceDir} (oniprobe.json acceptance)", ExitCode.Usage);
         }
+        IReadOnlyList<string> paths = request.Paths, options = request.Options;
         string generic = Path.Combine(HarnessFiles.Root, "acceptance", "generic");
         List<string> features = request.HealthOnly ? FeaturesIn(generic)
             : paths.Count > 0 ? [.. paths.Select(Path.GetFullPath).SelectMany(p => Directory.Exists(p) ? FeaturesIn(p) : [p])]
@@ -87,10 +86,18 @@ public sealed partial class Acceptance(Session session, TextWriter output)
         {
             throw new HarnessException($"no .feature files in {cfg.AcceptanceDir}", ExitCode.Usage);
         }
-        if (options.Count > 0)
+        return options.Count > 0 ? SpecsFor(features, options) : features;
+    }
+
+    public AcceptanceResult Run(AcceptRequest request)
+    {
+        if (!session.Background)
         {
-            features = SpecsFor(features, options);
+            throw new HarnessException("acceptance runs are background only", ExitCode.Usage);
         }
+        ModConfig cfg = session.Config;
+        IReadOnlyList<string> options = request.Options;
+        List<string> features = Features(request);
         List<string> stepFiles = [.. Directory.EnumerateFiles(cfg.AcceptanceDir, "*.cs", SearchOption.AllDirectories)
             .Where(f => !Regex.IsMatch(f, @"[\\/](obj|bin|results)[\\/]"))];
         if (request.CompileOnly)
@@ -108,8 +115,8 @@ public sealed partial class Acceptance(Session session, TextWriter output)
         string current = "default";
         if (!session.IsRunning)
         {
-            output.WriteLine("== launch: default (build, deploy)");
-            session.Start(new StartOptions());
+            output.WriteLine(request.NoBuild ? "== launch: default" : "== launch: default (build, deploy)");
+            session.Start(new StartOptions { NoBuild = request.NoBuild });
             startedHere = true;
         }
         else
@@ -291,7 +298,9 @@ public sealed partial class Acceptance(Session session, TextWriter output)
             session.Stop();
         }
 
+        Dictionary<string, Dictionary<string, string>> before = ResultRecords.Read(Path.Combine(cfg.AcceptanceDir, "results"));
         WriteRecords(features, featureNames, scenarios, gameBuild, modVersion);
+        ResultRecords.WriteChanges(before, ResultRecords.Read(Path.Combine(cfg.AcceptanceDir, "results")), output);
         string report = Path.Combine(runDir, "report.md");
         File.WriteAllText(report, Markdown(scenarios, featureNames, undefined, gameBuild, modVersion, seed));
         string junit = Path.Combine(runDir, "junit.xml");
