@@ -50,8 +50,11 @@ public sealed partial class Acceptance(Session session, TextWriter output)
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
     private string dll = "";
 
-    public AcceptanceResult Run(IReadOnlyList<string> paths)
+    /// <param name="paths">Feature files or folders; none: the acceptance folder.</param>
+    /// <param name="options">Only the scenarios tagged <c>@option:</c> one of these (on the feature or the scenario); none: all.</param>
+    public AcceptanceResult Run(IReadOnlyList<string> paths, IReadOnlyList<string>? options = null)
     {
+        options ??= [];
         if (!session.Background)
         {
             throw new HarnessException("acceptance runs are background only", ExitCode.Usage);
@@ -66,6 +69,10 @@ public sealed partial class Acceptance(Session session, TextWriter output)
         if (features.Count == 0)
         {
             throw new HarnessException($"no .feature files in {cfg.AcceptanceDir}", ExitCode.Usage);
+        }
+        if (options.Count > 0)
+        {
+            features = SpecsFor(features, options);
         }
         List<string> stepFiles = [.. Directory.EnumerateFiles(cfg.AcceptanceDir, "*.cs", SearchOption.AllDirectories)
             .Where(f => !Regex.IsMatch(f, @"[\\/](obj|bin|results)[\\/]"))];
@@ -130,6 +137,10 @@ public sealed partial class Acceptance(Session session, TextWriter output)
                         break;
                 }
             }
+        }
+        if (options.Count > 0)
+        {
+            scenarios.RemoveAll(s => !s.Options.Any(o => options.Contains(o["option:".Length..], StringComparer.OrdinalIgnoreCase)));
         }
         foreach (ScenarioRun s in scenarios.Where(s => s.Tags.Contains("original-player") || s.Tags.Contains("skip")))
         {
@@ -199,6 +210,38 @@ public sealed partial class Acceptance(Session session, TextWriter output)
         output.WriteLine($"junit: {junit}");
         output.WriteLine(result.Summary);
         return result;
+    }
+
+    /// <summary>The feature files that tag one of the options, found before any launch; names the options no spec covers.</summary>
+    private List<string> SpecsFor(List<string> features, IReadOnlyList<string> options)
+    {
+        Dictionary<string, List<string>> byOption = new(StringComparer.OrdinalIgnoreCase);
+        foreach (string f in features)
+        {
+            foreach (Match m in Regex.Matches(File.ReadAllText(f), @"@option:([A-Za-z0-9_]+)"))
+            {
+                string id = m.Groups[1].Value;
+                if (!byOption.TryGetValue(id, out List<string>? files))
+                {
+                    byOption[id] = files = [];
+                }
+                if (!files.Contains(f))
+                {
+                    files.Add(f);
+                }
+            }
+        }
+        List<string> missing = [.. options.Where(o => !byOption.ContainsKey(o))];
+        string covered = byOption.Count == 0 ? "none" : string.Join(", ", byOption.Keys.Order(StringComparer.OrdinalIgnoreCase));
+        if (missing.Count == options.Count)
+        {
+            throw new HarnessException($"no spec covers {string.Join(", ", missing)}; options with specs: {covered}", ExitCode.Usage);
+        }
+        if (missing.Count > 0)
+        {
+            output.WriteLine($"no spec covers {string.Join(", ", missing)} (options with specs: {covered}); running the others");
+        }
+        return [.. features.Where(f => options.Any(o => byOption.TryGetValue(o, out List<string>? files) && files.Contains(f)))];
     }
 
     private static List<string> FeaturesIn(string dir) => [.. Directory.EnumerateFiles(dir, "*.feature", SearchOption.AllDirectories).Order(StringComparer.Ordinal)];

@@ -135,6 +135,7 @@ internal static class Tools
     [McpServerTool(Name = "accept"), Description("Acceptance run (harness ACCEPTANCE.md): the mod's Gherkin specs (its oniprobe.json acceptance folder) run in the game, each scenario in its launch, a failure run again once, a scenario tagged @option: run again with the option off (it must fail then). Starts the instance when it is not running and stops it after. Long: minutes to an hour. Returns the report (junit.xml beside it); for after a game update or by hand, never per change.")]
     public static async Task<CallToolResult> Accept(
         [Description("Feature files or folders, relative to the mod repository, comma-separated (default: every .feature of the acceptance folder).")] string? features = null,
+        [Description("Only the specs of these mod options, by id (their @option: tags), comma-separated, e.g. \"AutoEject,UnburyItems\". The run says which options have no spec.")] string? options = null,
         [Description("Instance name (default a).")] string? instance = null,
         [Description("Mod repository (default: the current project).")] string? repo = null,
         CancellationToken cancel = default)
@@ -144,6 +145,11 @@ internal static class Tools
         if (!string.IsNullOrWhiteSpace(features))
         {
             args.InsertRange(1, features.Split(',').Select(f => Path.GetFullPath(Path.Combine(repoPath, f.Trim()))));
+        }
+        foreach (string o in (options ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            args.Add("--option");
+            args.Add(o);
         }
         SelfRunner.Result result = await SelfRunner.RunAsync(repoPath, args, AcceptRun, cancel).ConfigureAwait(false);
         // The report says it all; the launch logs before it are left out.

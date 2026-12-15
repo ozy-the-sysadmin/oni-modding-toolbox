@@ -161,11 +161,12 @@ root.Subcommands.Add(test);
 
 // ---------------------------------------------------------------- accept
 Argument<string[]> features = new("features") { Description = "Feature files or folders (default: the acceptance folder of oniprobe.json)", Arity = ArgumentArity.ZeroOrMore };
-Command accept = new("accept", "Run the Gherkin acceptance specs, each scenario in the launch it needs, with control runs; writes report.md and junit.xml") { features };
+Option<string[]> acceptOptions = new("--option") { Description = "Only the specs of this mod option, by its id (its @option: tag); repeatable", AllowMultipleArgumentsPerToken = true };
+Command accept = new("accept", "Run the Gherkin acceptance specs, each scenario in the launch it needs, with control runs; writes report.md and junit.xml") { features, acceptOptions };
 accept.SetAction(r => Guard(() =>
 {
     Session s = Open(r);
-    AcceptanceResult result = new Acceptance(s, output).Run(r.GetValue(features) ?? []);
+    AcceptanceResult result = new Acceptance(s, output).Run(r.GetValue(features) ?? [], r.GetValue(acceptOptions) ?? []);
     return result.Passed ? ExitCode.Ok : ExitCode.Failed;
 }));
 root.Subcommands.Add(accept);

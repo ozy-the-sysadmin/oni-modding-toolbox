@@ -13,9 +13,12 @@ used here.
 ```sh
 oniprobe accept -i a                                          # every .feature of the mod
 oniprobe accept tools/acceptance/AutoEject.feature -i a
+oniprobe accept --option AutoEject --option UnburyItems -i a  # the specs tagged @option:AutoEject or @option:UnburyItems
 ```
 
-Or the MCP tool `accept` (`features`, `instance`), which returns the report.
+Or the MCP tool `accept` (`features`, `options`, `instance`), which returns the report. `--option` picks the scenarios
+tagged with one of those options (on the scenario or its feature), before any launch; it names the options no spec
+covers, and stops when none has one.
 
 - Starts the instance when it is not running (and stops it at the end), or uses the running one as the default
   launch.
