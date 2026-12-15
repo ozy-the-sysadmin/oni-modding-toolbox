@@ -5,6 +5,8 @@ Each released version is a git tag `v<version>`; mods name the version they use 
 
 ## Unreleased
 
+- Acceptance: a scenario may leave the colony (main menu, New Game screens, another colony); the runner then loads
+  the launch's save again before the next one. `Runner.LaunchSavePath` names that save.
 - `accept --parallel <n>` shares an acceptance run out over several instances at once (built once, starts staggered
   and waiting for memory), and every acceptance run ends with the scenarios now failing and now passing since the
   last run: after a game update, what it broke.

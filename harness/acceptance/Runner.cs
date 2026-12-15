@@ -168,6 +168,8 @@ namespace OniTests.Acceptance
         private const string LaunchSaveKey = "OniTests.Acceptance.launchSave";
 
         /// <summary>The save this launch loaded, noted before its first scenario (a scenario may save and load another).</summary>
+        public static string LaunchSavePath => LaunchSave();
+
         private static string LaunchSave()
         {
             if (!(AppDomain.CurrentDomain.GetData(LaunchSaveKey) is string path))
@@ -196,7 +198,7 @@ namespace OniTests.Acceptance
                 output.Append("ERR no save to reload (").Append(path).Append(")\n");
                 yield break;
             }
-            Kit.Pause();
+            if (SpeedControlScreen.Instance != null) Kit.Pause();
             Game old = Game.Instance;
             Lab.ForgetAll();   // the launch's save has none of the labs
             LoadScreen.DoLoad(path);
@@ -243,6 +245,7 @@ namespace OniTests.Acceptance
             ScenarioContext.Reset(sc, control);
             ScenarioContext.Mod = FindMod();
             SortedDictionary<string, string> stateBefore = ColonyState.Take(ScenarioContext.Mod);
+            Game colony = Game.Instance;
             output.Append("SCENARIO ").Append(feature.Name).Append(" / ").Append(sc.Name).Append(control ? " (control: options off)" : "").Append('\n');
             long logStart = LogSignatures.Length();
             string verdict = "pass", reason = "";
@@ -328,7 +331,19 @@ namespace OniTests.Acceptance
                     try { ScenarioContext.Mod.SetOption(kv.Key, kv.Value); }
                     catch (Exception e) { output.Append("  restoring ").Append(kv.Key).Append(": ").Append(e.Message).Append('\n'); }
                 }
-                if (!Kit.Paused) Kit.Pause();
+                if (SpeedControlScreen.Instance != null && !Kit.Paused) Kit.Pause();
+            }
+            // A scenario may go to the main menu or start another colony (New colony screens): the next one expects the
+            // launch's colony, so it is loaded again.
+            if (Game.Instance == null || Game.Instance != colony || SpeedControlScreen.Instance == null)
+            {
+                output.Append("  the scenario left the colony: loading the launch's save again\n");
+                yield return Reload(output);
+                if (Game.Instance == null || SpeedControlScreen.Instance == null)
+                {
+                    output.Append("VERDICT fail the launch's colony could not be loaded again\nRESULT FAIL 1/1 failed\n");
+                    yield break;
+                }
             }
             foreach (string leak in ColonyState.Compare(stateBefore, ColonyState.Take(ScenarioContext.Mod)))
                 output.Append("LEAK ").Append(leak).Append('\n');
