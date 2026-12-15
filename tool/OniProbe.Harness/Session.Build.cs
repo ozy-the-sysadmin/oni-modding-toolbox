@@ -12,6 +12,13 @@ public sealed partial class Session
         $"-p:OniUserDir={UserDir}", $"-p:ModRepo={Config.RepoRoot}",
         $"-p:BaseIntermediateOutputPath={Path.Combine(BuildDir, "probe", "obj")}/", $"-p:OutputPath={Path.Combine(BuildDir, "probe", "bin")}/");
 
+    /// <summary>Builds the mod and the probe into the instance's run home, without launching: for compiling tests only.</summary>
+    public void BuildAndDeploy()
+    {
+        BuildMod(Config.Project ?? throw new HarnessException("oniprobe.json names no project", ExitCode.Usage), UserDir);
+        BuildProbe();
+    }
+
     private void BuildMod(string project, string? userDir)
     {
         if (!File.Exists(project))

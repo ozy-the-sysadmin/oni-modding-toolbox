@@ -133,7 +133,11 @@ namespace OniTests.Acceptance
                         if (cond != null && what != null) throw new StepFailed("not within " + gameSeconds + " s of game time: " + what());
                         yield break;
                     }
-                    if (Time.realtimeSinceStartup > realEnd) throw new StepFailed("the game ran too slowly: " + (GameClock.Instance.GetTime() - t0).ToString("0", CultureInfo.InvariantCulture) + " of " + gameSeconds + " s of game time passed");
+                    if (Time.realtimeSinceStartup > realEnd)
+                    {
+                        throw new StepFailed((SpeedControlScreen.Instance.IsPaused ? "the game was paused by something else (a message or dialog?): " : "the game ran too slowly: ")
+                            + (GameClock.Instance.GetTime() - t0).ToString("0", CultureInfo.InvariantCulture) + " of " + gameSeconds + " s of game time passed");
+                    }
                     yield return null;
                 }
             }

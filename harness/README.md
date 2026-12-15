@@ -101,7 +101,9 @@ repository), the game processes that are not harness instances, and free and tot
 2. **exit 3** when a game that is not a harness instance runs: the owner playing (`OxygenNotIncluded`, or `OniMoono`
    without an `.oniprobe` run home) or another tool; `--allow-others` starts anyway. Other harness instances are allowed;
 3. **exit 4** (memory guard) when available physical memory (Windows: `GlobalMemoryStatusEx`; Linux: `MemAvailable`)
-   is below `--min-free-gb` (default 8: a game takes 6.2-6.9 GB, so about 1.5 GB stays free, or the `ONIPROBE_MIN_FREE_GB` environment variable), or when the running harness instances
+   is below what a start needs: `--min-free-gb` for the new game (default 9, or `ONIPROBE_MIN_FREE_GB`), plus, for
+   each running instance, what it has still to grow to the size of a game with its colony loaded a few times
+   (`ONIPROBE_GAME_GB`, default 9: about 7.5 GB at the first load, 8.3-8.5 GB after the next ones); or when the running harness instances
    number `--max-instances` or more (default `max(1, floor(total GB / 12))`, or `ONIPROBE_MAX_INSTANCES`). The message
    gives free and total GB, the instances running (name, repository, RAM) and these overrides.
 

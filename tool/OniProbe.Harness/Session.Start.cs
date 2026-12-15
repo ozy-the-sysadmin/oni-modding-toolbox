@@ -51,9 +51,11 @@ public sealed partial class Session
         MemoryInfo mem = platform.Memory();
         MemoryLimits lim = MemoryLimits.For(mem, o.MinFreeGB, o.MaxInstances);
         List<string> why = [];
-        if (mem.FreeGB < lim.MinFreeGB)
+        double needed = lim.NeededGB(inst);
+        if (mem.FreeGB < needed)
         {
-            why.Add($"only {F(mem.FreeGB)} GB of {F(mem.TotalGB)} GB free, {F(lim.MinFreeGB)} GB needed");
+            why.Add($"only {F(mem.FreeGB)} GB of {F(mem.TotalGB)} GB free, {F(needed)} GB needed"
+                + (needed > lim.MinFreeGB ? $" ({F(lim.MinFreeGB)} for this game, the rest for the running ones to grow to {F(lim.GameGB)} GB each)" : ""));
         }
         if (inst.Count >= lim.MaxInstances)
         {
@@ -63,7 +65,7 @@ public sealed partial class Session
         {
             throw new HarnessException($"refusing to start: {string.Join("; ", why)}. Nothing was started or changed.\n"
                 + (inst.Count > 0 ? "harness instances running:\n" + string.Join('\n', inst.Select(i => "  " + i.Describe())) : "harness instances running: none")
-                + "\noverride: --min-free-gb <n> and --max-instances <n> (or ONIPROBE_MIN_FREE_GB / ONIPROBE_MAX_INSTANCES), or stop an instance first.", ExitCode.RefusedMemory);
+                + "\noverride: --min-free-gb <n> and --max-instances <n> (or ONIPROBE_MIN_FREE_GB / ONIPROBE_MAX_INSTANCES / ONIPROBE_GAME_GB), or stop an instance first.", ExitCode.RefusedMemory);
         }
         output.WriteLine($"memory: {F(mem.FreeGB)} GB free of {F(mem.TotalGB)} GB; harness instances running: {inst.Count} (max {lim.MaxInstances})");
     }
