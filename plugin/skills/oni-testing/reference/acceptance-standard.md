@@ -60,7 +60,9 @@ scenario), in a random order within a launch (the report gives the seed; `--seed
   Out; every DLC; a mid-game colony when features need industry), never one per spec. Each is listed in the plan
   with its game build and what it contains. Nothing pending in them: no research in progress, no construction, dig
   or deliveries queued (the colony's own Duplicants would do it during a scenario, and the run compares the colony
-  before and after each one).
+  before and after each one); and the whole map revealed: the game creates a world's ruins, items and critters only
+  when their cells are first uncovered (`WorldGenSpawner`), so a lab carved into unexplored rock would make them
+  appear mid-run.
 - **Each scenario builds what it needs, in its own lab.** `Given a lab` carves a sealed room away from earlier ones;
   buildings, items and Duplicants come from Given steps and go with the scenario (`ScenarioContext.OnCleanup`).
 - **New Duplicants, not the colony's.** `Given a Duplicant in the lab` prints a new one (no memories, relationships or
