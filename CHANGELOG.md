@@ -3,6 +3,13 @@
 Each released version is a git tag `v<version>`; mods name the version they use (see
 `plugin/skills/oni-modding/reference/toolbox-versions.md`).
 
+## Unreleased
+
+- The `oni-art` skill gains the lessons of the hair, building-skin and decor-building jobs (4 items per sheet, hard
+  edges, hair and headgear on white with the mouth and eyes visible, no see-through materials or wispy fur, bionic
+  hair as headgear, skins that change the building's shape, an in-game mock-up to choose in) and the rule for calling
+  the Gemini API: only with the owner's yes to that exact call, through `oni-duplicants generate`.
+
 ## 0.10.1 (2026-12-14)
 
 - `oniprobe accept --option <Id>` (repeatable; MCP `accept` `options`): only the specs of those mod options, chosen
