@@ -11,7 +11,18 @@ Each released version is a git tag `v<version>`; mods name the version they use 
   home, xvfb-run keeps the game off screen). `harness/oniprobe.ps1` and `harness/SteamStandIn/build.ps1` are removed.
   A mod pins the tool in its `.config/dotnet-tools.json` (`dotnet tool install oniprobe`), at the toolbox's version.
 - The MCP server is now `oniprobe mcp`; `mcp/` is removed (`.mcp.json`: `dotnet tool run oniprobe mcp`).
-- The art scripts moved from `tools/art/` to `plugin/skills/oni-art/scripts/`.
+- The art tools are one .NET 10 program, `oni-art` (`plugin/skills/oni-art/tool/`, SkiaSharp), replacing `art.ps1`
+  and System.Drawing: the same commands with `--options` (`template`, `cut`, `key`, `render`, `preview`, `context`,
+  `cut-context`, `latest`). Reads webp; `context --out` may name a new folder.
+- Workshop publishing is one .NET 10 program (`plugin/skills/oni-publishing/publisher/`: `whats-new`, `publish`,
+  `check`, `zip`), replacing `publish.ps1`, `whats-new.ps1` and the .NET Framework uploader; options are
+  `--dry-run`, `--change-note`, `--visibility`... It uses the game's own Steam library, on Windows or Linux.
+- The plugin's hook is a C# file run by `dotnet` (`hooks/guard.cs`) instead of a PowerShell script.
+- `oniprobe os` (real mouse and keyboard, foreground) works on Linux too, through `xdotool`; keys are named (letters,
+  digits, `F1`-`F24`, `escape`, `enter`, `space`, `tab`): Windows key codes are no longer taken.
+- The offline Steam stand-in works on Linux: built with the system's C compiler, the game started from a copy of its
+  install folder made of links.
+- Build files use forward slashes, so mods and the kit build on Linux.
 - Acceptance runs also write `junit.xml`.
 - The kit finds the game and its user folder on Linux (`kit/OniGamePaths.props`).
 - Licence: plain MIT.

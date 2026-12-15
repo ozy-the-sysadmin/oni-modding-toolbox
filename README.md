@@ -14,7 +14,9 @@ Test your Oxygen Not Included mod inside the real game, automatically.
   is caught. Results as Markdown and JUnit XML.
 - **A shared kit** for mods (build against the game, helpers, a UI kit) and an optional **Claude Code plugin**.
 
-Windows and Linux (Linux support is new and not yet tested on a real machine: reports welcome). Base game and Spaced
+Windows and Linux, natively: everything is a .NET 10 program, run from PowerShell or any shell, with no PowerShell,
+Git Bash or WSL required. Linux builds everything and runs every command, but a whole game session has not yet been
+tried there: reports welcome. Base game and Spaced
 Out, update U60 and later.
 
 ## Quick start
@@ -77,8 +79,10 @@ allows; each game needs 6 to 7 GB.
 | `tool/OniProbe.Harness/` | What the tool does: instances, the memory guard, builds, launching, the probe client, acceptance runs; `Platform/` holds what differs between Windows and Linux |
 | `harness/` | What runs inside the game, compiled on your machine against your copy of it: the probe mod (`OniProbe/`), the test kit (`tests/`), the acceptance runner (`acceptance/`), the offline Steam stand-in's generator (`SteamStandIn/`). Shipped inside the tool's package |
 | `kit/` | Shared C# compiled into each mod: the build against the game, core helpers, the UI kit, PLib |
-| `plugin/` | The Claude Code plugin: skills (game knowledge, testing, publishing, playing, art) with their scripts, hooks |
-| `oni-modding-toolbox.slnx` | The solution: `dotnet build` at the root builds the tool |
+| `plugin/` | The Claude Code plugin: skills (game knowledge, testing, publishing, playing, art) and a hook (`hooks/guard.cs`) |
+| `plugin/skills/oni-art/tool/` | `oni-art`: image-model sheets from the game's art, cutting the result into parts, previews (SkiaSharp) |
+| `plugin/skills/oni-publishing/publisher/` | The Workshop release: version, `CHANGELOG.md`, tag, zip, upload; built against your copy of the game, so outside the solution |
+| `oni-modding-toolbox.slnx` | The solution: `dotnet build` at the root builds the tool and `oni-art` |
 
 ## With an AI coding assistant
 
@@ -101,7 +105,9 @@ conventions, testing, Workshop publishing). Enable it for the mod's repository i
 }
 ```
 
-Nothing in the toolbox needs an assistant: every command works from a terminal.
+The plugin's skills run their programs with `dotnet run --project <folder> -- <command>` (see each skill), and its
+hook with `dotnet run --file`: the .NET 10 SDK is all they need. Nothing in the toolbox needs an assistant: every
+command works from a terminal.
 
 ## Never in this repository
 

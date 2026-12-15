@@ -101,7 +101,7 @@ Rules that follow:
   line names your run home. [measured]
 - Leaving a running colony from code stalls the game in some quits: pause first (`debugging-and-testing.md`,
   "Leaving a colony from code").
-- Driver and harness to reuse: the test mod's `tools\probe.ps1 -Background` (§5b). Moono specifics (options, versions,
+- Driver and harness to use: `oniprobe` (the `oni-testing` skill), grown from the test mod's `probe.ps1` that §5b describes. Moono specifics (options, versions,
   what differs, performance): `running-under-moono.md`.
 
 ## 5. On the original engine
@@ -164,7 +164,7 @@ Measured in session 1 (`...\scratchpad\findings\TestSession1.md` has the details
 - **Minimised, Moono ignores window-size changes**: a 1280x800 windowed start came up 2560x1440, and `Screen.SetResolution`
   from a test changed nothing. Small-window runs: `-NoMinimize` (window sent behind all others, not minimised). [measured]
 
-`<mod repo>\tools\probe.ps1 <action> -Background` (README there, "Background mode"):
+How the test mod's `tools\probe.ps1 <action> -Background` worked, the design `oniprobe` keeps:
 - `start -Background` refuses (exit 3) when any `OxygenNotIncluded`/`OniMoono`/`Restarter` process exists and prints
   who and since when; otherwise snapshots the owner's profile, fills the run home `tools\.runhome\home` (copies of
   `save_files\ModTest\` only, MyMod + TestProbe deployed as Dev mods with `-p:OniUserDir=<run home's Klei folder>`,
