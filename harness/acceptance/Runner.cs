@@ -360,6 +360,8 @@ namespace OniTests.Acceptance
                     yield break;
                 }
             }
+            // Objects deleted by the cleanups go at the end of the frame: counted before that, they would be reported.
+            yield return null;
             foreach (string leak in ColonyState.Compare(stateBefore, ColonyState.Take(ScenarioContext.Mod)))
                 output.Append("LEAK ").Append(leak).Append('\n');
             List<string> fresh = LogSignatures.NewSince(logStart);
