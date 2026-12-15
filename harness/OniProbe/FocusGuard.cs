@@ -9,7 +9,7 @@ using UnityEngine;
 namespace OniProbe
 {
     /// <summary>
-    /// Background mode: the game never takes the desktop focus, for the whole session (oniprobe.ps1 only watches while
+    /// Background mode: the game never takes the desktop focus, for the whole session (oniprobe only watches while
     /// it starts a game). Three layers:
     /// 1. At the source: Moono's window calls that activate (GLFW maximise, restore, show, focus, request attention,
     ///    through Brutal.GlfwApi.Glfw.PInvoke) are patched: maximise, focus and attention do nothing, restore and show
@@ -20,8 +20,8 @@ namespace OniProbe
     ///    goes behind all others and the focus goes back to the window the user had (the foreground process may set the
     ///    foreground; one in the background may not), else the window is minimised. Other harness games (same
     ///    executable) never count as "the user's window". It runs off the main thread, so it also acts while the game loads.
-    /// The launch itself (before mods load) is oniprobe.ps1's: started through WMI, minimised, Moono's --no-focus.
-    /// Off with -KeepOnTop (focusGuard=0) or <c>focusguard?on=0</c>; the patches then pass every call through.
+    /// The launch itself (before mods load) is oniprobe's: started through WMI, minimised, Moono's --no-focus.
+    /// Off with --keep-on-top (focusGuard=0) or <c>focusguard?on=0</c>; the patches then pass every call through.
     /// </summary>
     internal static class FocusGuard
     {

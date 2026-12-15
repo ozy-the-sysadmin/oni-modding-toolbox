@@ -49,7 +49,7 @@ symbols each frame draws, which of those must change, how many frames each new s
 them with the harness (background instance with a save loaded; `oni-testing` skill):
 
 ```
-oniprobe.ps1 test <toolbox>\tools\art\ArtExport.cs OniTests.ArtExport.Run "out=<mod>\_previews\art\<job>\game;dupe=0;accessories;anim=anim_loco_new_kanim/floor_floor_1_0_pre/floor_floor_1_0_loop/floor_floor_1_0_pst;part=hand_paint/0-47;face=Neutral,Tired,Sick,Zombie" -Background -Instance a
+oniprobe test <toolbox>\tools\art\ArtExport.cs OniTests.ArtExport.Run "out=<mod>\_previews\art\<job>\game;dupe=0;accessories;anim=anim_loco_new_kanim/floor_floor_1_0_pre/floor_floor_1_0_loop/floor_floor_1_0_pst;part=hand_paint/0-47;face=Neutral,Tired,Sick,Zombie" -Background -Instance a
 ```
 
 (the method name is required before the argument). Steps: `out`, `dupe`, `accessories` (which build each part comes

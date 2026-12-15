@@ -39,8 +39,8 @@ record (`kit/OniGamePaths.props`); the harness runs the game under it.
 |---|---|
 | Build against the game, shared code | `<toolbox>\kit\OniGame.props`, `<toolbox>\kit\OniKit.props`, imported by the mod's `.csproj` through `$(OniToolboxDir)` |
 | PLib's notice shipped with the mod | `<toolbox>\kit\THIRD-PARTY-NOTICES` |
-| Test harness | `<toolbox>\harness\oniprobe.ps1` (run from the mod repository's root), reference `<toolbox>\harness\README.md` |
-| MCP server | `<toolbox>\mcp\oniprobe-mcp.cmd`, registered in the mod's `.mcp.json` as `${LOCALAPPDATA}\\oni-modding-toolbox\\v<version>\\mcp\\oniprobe-mcp.cmd` |
+| Test harness | the `oniprobe` tool (`dotnet tool install -g oniprobe`, or `<toolbox>\tool\OniProbe.Cli`), run from the mod repository's root; reference `<toolbox>\harness\README.md` |
+| MCP server | `oniprobe mcp`; from a toolbox folder `<toolbox>\mcp\oniprobe-mcp.cmd`, registered in the mod's `.mcp.json` as `${LOCALAPPDATA}\\oni-modding-toolbox\\v<version>\\mcp\\oniprobe-mcp.cmd` |
 | Workshop release (version, tag, upload) | `<toolbox>\plugin\skills\oni-publishing\scripts\publish.ps1` |
 | What is new since the last release | `<toolbox>\plugin\skills\oni-publishing\scripts\whats-new.ps1` |
 | The mod's version from git tags | `<toolbox>\kit\OniModVersion.props` (imported by `OniGame.props`) |
@@ -56,7 +56,7 @@ record (`kit/OniGamePaths.props`); the harness runs the game under it.
 
 1. Work in a clone of the toolbox repository (for example `Documents\oni-modding-toolbox`), never in a cache folder.
 2. Try the change in a mod before releasing: set the environment variable `OniToolboxDir` to the clone for that shell
-   (MSBuild reads it as the property; the harness is then `<clone>\harness\oniprobe.ps1`). Check the kit alone builds:
+   (MSBuild reads it as the property; the tool is then `dotnet run --project <clone>\tool\OniProbe.Cli -c Release --`). Check the kit alone builds:
    `dotnet build kit\check\OniKit.Check.csproj -c Release`.
 3. Release: add the version's lines to `CHANGELOG.md`, set the same `version` in `plugin/.claude-plugin/plugin.json`,
    commit, `git tag v<version>`, `git push origin main v<version>`. A published tag never moves; fix forward with a

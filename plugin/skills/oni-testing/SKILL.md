@@ -7,7 +7,7 @@ description: Testing an Oxygen Not Included mod inside the real game - starting 
 
 The harness is part of the mod's toolbox version, `<toolbox>` = `%LOCALAPPDATA%\oni-modding-toolbox\v<version>`
 (fetch it first if missing: the `oni-modding` skill, `reference/toolbox-versions.md`): the probe mod
-(`<toolbox>\harness\OniProbe`), the driver (`<toolbox>\harness\oniprobe.ps1`) and the test kit. Full reference:
+(`<toolbox>\harness\OniProbe`), the `oniprobe` tool that drives it (`<toolbox>\tool`) and the test kit. Full reference:
 `<toolbox>\harness\README.md` (commands, HTTP API, writing tests, input simulation, known traps). Read its "Known traps"
 before writing a test.
 
@@ -43,8 +43,9 @@ pixels, top-left origin (a `maxWidth: 0` screenshot's); the screenshot reply giv
 Several instances can be driven at the same time (one per agent or task, calls in parallel). The games never take the
 desktop focus (harness README, "Focus"); `status` and `stop` report `focus_grabs`, expect 0.
 
-Without the MCP server, the same from PowerShell in the mod repository:
-`<toolbox>\harness\oniprobe.ps1 start|test|send|log|stop|list -Background -Instance a ...`.
+Without the MCP server, the same from a shell in the mod repository: `oniprobe start|test|send|log|stop|list -i a ...`
+(background by default; `oniprobe --help`). Where the tool is not installed (`dotnet tool install -g oniprobe`):
+`dotnet run --project <toolbox>\tool\OniProbe.Cli -c Release -- <command> ...`.
 
 ## Rules
 
@@ -53,9 +54,9 @@ Without the MCP server, the same from PowerShell in the mod repository:
 - **Memory.** Each game takes 6-7 GB. A start is refused when free memory is under 8 GB or the cap (one per 12 GB of
   RAM) is reached; do not override the guard to squeeze in another game, finish or stop one instead.
 - **Never the player's game.** A start is refused while the player's own game runs. A game started by another agent's
-  older harness shows as "not a harness instance": `-AllowOthers` starts beside it, leave it running.
+  older harness shows as "not a harness instance": `--allow-others` starts beside it, leave it running.
 - **No Steam.** Test games run on an offline Steam stand-in (all DLCs owned, no Workshop items), so they never take
-  the player's Steam session on another device (a Steam Deck). `-RealSteam` (script only) signs a test game in;
+  the player's Steam session on another device (a Steam Deck). `--real-steam` (command line only) signs a test game in;
   only for something that needs the Workshop or Steam itself, and only when the player is not playing elsewhere.
 - **Batch.** Few launches, many checks per launch; a test takes steps in its argument (`"setup;run;check"`).
 - **What the harness cannot confirm**: looks with real fonts at the player's scale, real mouse and controller feel,
@@ -86,7 +87,7 @@ the test changes in `finally`. Never `Debug.LogError` (the game opens its crash 
 ## Acceptance runs
 
 A mod's behaviour specs, in Gherkin (`.feature` files in the folder `oniprobe.json` names as `acceptance`), with C#
-step definitions run in the game: `accept` (MCP) or `oniprobe.ps1 accept -Background`. Run them by hand, above all
+step definitions run in the game: `accept` (MCP) or `oniprobe accept`. Run them by hand, above all
 after a game update; never per change. A scenario tagged `@option:<Id>` also runs with that option off and must fail
 then, which proves it observes the feature. Writing specs and steps, tags, verdicts, the common steps:
 `<toolbox>\harness\ACCEPTANCE.md`.
