@@ -18,6 +18,9 @@ Each released version is a git tag `v<version>`; mods name the version they use 
 
 - Acceptance runs compile every step file of the mod, not only one; also several `testKit` files and extra mods
   (the lists reached the build as a single path).
+- Options that need a restart to turn on: a scenario tagged with one runs in a launch started with it on, set at the
+  main menu through the mod's new `AcceptanceMod.SetOptionsAtLoad` and `NeedsRestartToTurnOn` hooks; the run home's
+  settings are put back after.
 
 ## 0.10.1 (2026-12-14)
 
