@@ -116,7 +116,8 @@ The default for every session. On Windows the game runs under Moono (by default 
 than through the `versioned\OniMoono.exe` launcher so one process is tracked; else `%LOCALAPPDATA%\oni-moono\player`) in
 its own profile, takes no focus, and never writes the owner's profile. On Linux the game itself runs with
 `XDG_CONFIG_HOME` pointing into the run home (Unity keeps saves, mods, settings and Player.log under it), on a virtual
-display through `xvfb-run` when installed (Linux support is new and not yet tried on a Linux machine).
+display through `xvfb-run` when installed, from a copy of the install folder made of links in the run home's `game/`
+(see Steam below). Linux support is new: everything but the game itself has run on Linux, a whole session not yet.
 
 ```sh
 oniprobe start                        # [-i b] [--save Cycle1.sav] [--main-menu] [--no-build] [--fresh-saves] [--without-mod]
@@ -221,17 +222,21 @@ Limits:
 
 Steam lets one device play at a time: a test game signed in as the player takes their session, and a game they play
 elsewhere (a Steam Deck) is disconnected, or knocks this PC's Steam offline. So a background test game never signs
-into Steam: it runs on an offline stand-in for `steam_api64.dll` (`SteamStandIn/`), and Steam shows nothing running
-(`RunningAppID` 0 under `HKCU\Software\Valve\Steam`).
+into Steam: it runs on an offline stand-in for the game's Steam API library (`SteamStandIn/`; `steam_api64.dll` on
+Windows, `libsteam_api.so` on Linux), and Steam shows nothing running.
 
 - `SteamStandIn/gen.cs` reads every native function the game's own Steamworks.NET binds
   (`com.rlabrecque.steamworks.net.dll`, 930 in U60) and writes a C file with one export each: a harmless default, except
   what the game needs to start (Steam running, signed in, the game and every DLC owned, English, app 457140). No
   Workshop items, no callbacks, nothing sent anywhere.
-- The tool compiles it once per game build (and generator) into
-  `%LOCALAPPDATA%\oni-modding-toolbox\steam-stand-in\<hash>\steam_api64.dll`, with llvm-mingw (a pinned release, checked
-  against its SHA-256, downloaded once into `%LOCALAPPDATA%\oni-modding-toolbox\tools`, about 190 MB).
-- `start` passes it to Moono as `--native-override steam_api64=<dll>` with `ONI_HOST_NO_DIALOG=1` in the game's
+- The tool compiles it once per game build (and generator) into the toolbox cache's `steam-stand-in/<hash>/`
+  (`%LOCALAPPDATA%\oni-modding-toolbox` on Windows, `~/.local/share/oni-modding-toolbox` on Linux, or `ONIPROBE_CACHE`).
+  Windows: with llvm-mingw (a pinned release, checked against its SHA-256, downloaded once into the cache's `tools`,
+  about 190 MB). Linux: with the system's C compiler (`cc`: install gcc or clang).
+- Linux: the game runs from `<run home>/game`, a copy of its install folder made of symbolic links, where the
+  executable is a real copy (Unity finds its data folder from it) and `libsteam_api.so` is the stand-in. The install
+  itself is never changed; the copy is rebuilt at each start.
+- Windows: `start` passes it to Moono as `--native-override steam_api64=<dll>` with `ONI_HOST_NO_DIALOG=1` in the game's
   environment: Moono takes an override only in a test run, which that variable marks (it also keeps Moono's dialogs and
   launcher away). The log says `Native steam_api64: <path> (--native-override)`.
 - The game folder comes from `ONIPROBE_GAME_DIR`, else the Steam library holding Oxygen Not Included.
@@ -282,7 +287,7 @@ runs), 4 refused (memory), 64 wrong usage or configuration.
 | `list` | Every harness instance on the machine, other game processes, memory and the start limits. Needs no repository. |
 | `os wheel X Y [--notches -3] --foreground` | Real mouse wheel at game pixel X,Y (negative = scroll down). For scroll views; the first notches right after the window takes focus may go to the camera. |
 | `os drag X Y --to "X2,Y2" [--mods alt] [--button right] --foreground` | Real button drag from X,Y to X2,Y2 in 12 steps with the modifiers held throughout. |
-| `os focus` / `os click X Y [--mods shift,ctrl,alt] [--button right]` / `os move X Y` / `os key K [--mods ...]` (with `--foreground`) | Real OS input (focuses the game window first; steals focus from whatever the user is doing). X/Y are game pixels, top-left origin. `K`: a letter, `F1`..`F12`, `escape`/`enter`/`space`/`tab`, or a VK code. Windows, foreground only; use only when the in-process route cannot do it. |
+| `os focus` / `os click X Y [--mods shift,ctrl,alt] [--button right]` / `os move X Y` / `os key K [--mods ...]` (with `--foreground`) | Real OS input (focuses the game window first; steals focus from whatever the user is doing). X/Y are game pixels, top-left origin. `K`: a letter, a digit, `F1`..`F24`, `escape`/`enter`/`space`/`tab`. Foreground only (Linux: X11 or XWayland, with `xdotool` installed); use only when the in-process route cannot do it. |
 | `stop` | `quit` over HTTP, waits (30 s foreground, 90 s background), then closes the window, then kills (background: only a process naming this instance's run home). |
 | `restore` | Foreground: stops the game if needed, removes the OniProbe entry and folder. Background: stop and report. |
 | `mcp` | Serves the commands as Model Context Protocol tools over stdio, for AI coding assistants (`.mcp.json`: `{ "command": "oniprobe", "args": ["mcp"] }`). Each call runs the tool in a child process. |
@@ -445,8 +450,9 @@ Limits:
 - Code that reads `Input.inputString`, `Input.anyKey` or raw Win32 state is not covered.
 - Click targets must be on screen and not covered by UI (the game ignores world clicks under UI, like for a player).
 
-**OS-level input (`oniprobe os ... --foreground`, Windows only).** Focuses the game window (synthetic Alt + `SetForegroundWindow`),
-moves the real cursor (`SetCursorPos`, DPI aware) and sends `keybd_event`/`mouse_event`. Verified: `os click X Y --mods
+**OS-level input (`oniprobe os ... --foreground`).** Focuses the game window and moves the real cursor, then sends real
+mouse and key events: on Windows through user32 (synthetic Alt + `SetForegroundWindow`, `SetCursorPos` DPI aware,
+`keybd_event`/`mouse_event`), on Linux through `xdotool`. The gestures (drag steps, modifiers held) are the same code. Verified: `os click X Y --mods
 shift` on a Signal Switch queued the toggle like a player's Shift+click. Caveats: it takes focus and the real mouse from
 the user; the game's camera can move (edge scrolling, a human at the controls) between reading a screen position and
 clicking, so read the position and click in one go; anything else on the desktop can intercept it.

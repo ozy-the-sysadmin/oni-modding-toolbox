@@ -7,7 +7,8 @@ namespace OniProbe.Harness.Platform;
 /// Linux (untested so far): the game keeps everything (saves, mods, settings, Player.log) in Unity's data folder,
 /// $XDG_CONFIG_HOME/unity3d/Klei/Oxygen Not Included, so a background game is isolated by pointing XDG_CONFIG_HOME
 /// into its run home. It runs on a virtual display (xvfb-run) when one is available, which keeps it off the desktop
-/// entirely; else in a normal window. The game takes Steam from the running Steam client (no stand-in on Linux yet).
+/// entirely; else in a normal window. Steam is the offline stand-in (SteamStandIn): the game runs from a copy of its
+/// install folder made of links, in the run home, where the stand-in replaces libsteam_api.so.
 /// </summary>
 [SupportedOSPlatform("linux")]
 internal sealed class LinuxPlatform : IPlatform
@@ -112,17 +113,26 @@ internal sealed class LinuxPlatform : IPlatform
         Path.Combine(Home, ".var", "app", "com.valvesoftware.Steam", ".local", "share", "Steam"),
     ]);
 
+    private const string GameExe = "OxygenNotIncluded";
+
     public void LaunchBackground(LaunchSpec spec, TextWriter output)
     {
-        string game = Path.Combine(spec.GameDir, "OxygenNotIncluded");
-        if (!File.Exists(game))
+        if (!File.Exists(Path.Combine(spec.GameDir, GameExe)))
         {
-            throw new HarnessException($"the game's Linux executable was not found: {game}", ExitCode.Usage);
+            throw new HarnessException($"the game's Linux executable was not found: {Path.Combine(spec.GameDir, GameExe)}", ExitCode.Usage);
         }
-        if (!spec.RealSteam)
+        string gameDir = spec.GameDir;
+        if (spec.RealSteam)
         {
-            output.WriteLine("Steam: no offline stand-in on Linux yet; the test game uses the running Steam client");
+            output.WriteLine("Steam: the running Steam client (--real-steam)");
         }
+        else
+        {
+            string standIn = SteamStandIn.Build(spec.GameDir, output);
+            gameDir = GameMirror.Make(spec.GameDir, Path.Combine(spec.RunHome, "game"), GameExe, standIn);
+            output.WriteLine($"Steam: offline stand-in ({standIn}); --real-steam signs the test game into Steam");
+        }
+        string game = Path.Combine(gameDir, GameExe);
         // Unity ignores arguments it does not know: --run-home only marks the process as this instance's.
         List<string> gameArgs = ["-screen-width", $"{spec.Width}", "-screen-height", $"{spec.Height}", "-screen-fullscreen", "0", "--run-home", spec.RunHome];
         gameArgs.AddRange(spec.ExtraArgs);
@@ -146,7 +156,7 @@ internal sealed class LinuxPlatform : IPlatform
         {
             psi.ArgumentList.Add(a);
         }
-        psi.WorkingDirectory = spec.GameDir;
+        psi.WorkingDirectory = gameDir;
         psi.Environment["XDG_CONFIG_HOME"] = Path.Combine(spec.RunHome, ".config");
         psi.Environment["SteamAppId"] = "457140";
         psi.Environment["SteamGameId"] = "457140";
@@ -165,6 +175,8 @@ internal sealed class LinuxPlatform : IPlatform
     public void PutBehind(Process game, bool minimise)
     {
     }
+
+    public IDesktopInput DesktopInput => new LinuxDesktopInput();
 
     public void SetPriority(Process game, string priority)
     {

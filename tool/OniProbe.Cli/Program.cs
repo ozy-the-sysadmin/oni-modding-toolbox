@@ -190,12 +190,12 @@ Option<string?> mods = new("--mods") { Description = "Modifiers held: shift, ctr
 Option<string> button = new("--button") { DefaultValueFactory = _ => "left" };
 Option<int> notches = new("--notches") { Description = "Wheel notches; negative scrolls down", DefaultValueFactory = _ => -3 };
 Option<string?> to = new("--to") { Description = "Drag end, \"X,Y\"" };
-Command os = new("os", "Real mouse and keyboard input to the player's own game (Windows, foreground only; takes the desktop)") { osAction, osA, osB, mods, button, notches, to };
+Command os = new("os", "Real mouse and keyboard input to the player's own game (foreground only; takes the desktop; Linux needs xdotool)") { osAction, osA, osB, mods, button, notches, to };
 os.SetAction(r => Guard(() =>
 {
-    if (!OperatingSystem.IsWindows() || !r.GetValue(foreground))
+    if (!r.GetValue(foreground))
     {
-        throw new HarnessException("os input takes the real mouse and the desktop: Windows with --foreground only (background games take click, key and input over the probe)", ExitCode.Usage);
+        throw new HarnessException("os input takes the real mouse and the desktop: --foreground only (background games take click, key and input over the probe)", ExitCode.Usage);
     }
     Session s = Open(r);
     System.Diagnostics.Process game = s.Game() ?? throw new HarnessException("game not running", ExitCode.NotRunning);
@@ -203,7 +203,7 @@ os.SetAction(r => Guard(() =>
     string? a = r.GetValue(osA);
     int x = action == "key" || a is null ? 0 : int.Parse(a, System.Globalization.CultureInfo.InvariantCulture);
     int y = r.GetValue(osB) is string b ? int.Parse(b, System.Globalization.CultureInfo.InvariantCulture) : 0;
-    output.WriteLine(OsInput.Run(game, action, x, y, r.GetValue(mods), r.GetValue(button)!, r.GetValue(notches), r.GetValue(to), action == "key" ? a : null));
+    output.WriteLine(OsInput.Run(IPlatform.Current.DesktopInput, game, action, x, y, r.GetValue(mods), r.GetValue(button)!, r.GetValue(notches), r.GetValue(to), action == "key" ? a : null));
     return ExitCode.Ok;
 }));
 root.Subcommands.Add(os);

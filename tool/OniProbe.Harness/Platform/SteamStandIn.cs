@@ -5,11 +5,12 @@ using System.Security.Cryptography;
 namespace OniProbe.Harness.Platform;
 
 /// <summary>
-/// Builds (once per game build and generator) the offline Steam stand-in for Windows test games and returns its path.
-/// The stand-in is a steam_api64.dll generated from the game's own Steamworks.NET (harness/SteamStandIn/gen.cs):
-/// Steam up, signed in, the game and its DLCs owned, no Workshop items, nothing sent to Steam. Test games use it so
-/// they never take the player's Steam session (Steam lets one device play at a time). The compiler is llvm-mingw, a
-/// pinned release checked against its SHA-256, kept in the toolbox cache.
+/// Builds (once per game build and generator) the offline Steam stand-in for test games and returns its path: the
+/// game's Steam API library (steam_api64.dll on Windows, libsteam_api.so on Linux) generated from the game's own
+/// Steamworks.NET (harness/SteamStandIn/gen.cs): Steam up, signed in, the game and its DLCs owned, no Workshop items,
+/// nothing sent to Steam. Test games use it so they never take the player's Steam session (Steam lets one device play
+/// at a time). The compiler: on Windows llvm-mingw, a pinned release checked against its SHA-256, kept in the toolbox
+/// cache; on Linux the system's C compiler.
 /// </summary>
 internal static class SteamStandIn
 {
@@ -19,8 +20,6 @@ internal static class SteamStandIn
 
     public static string Build(string gameDir, TextWriter output)
     {
-        string tools = Path.Combine(HarnessFiles.CacheRoot, "tools");
-        string clang = Path.Combine(tools, LlvmName, "bin", "x86_64-w64-mingw32-clang.exe");
         string managed = Path.Combine(gameDir, "OxygenNotIncluded_Data", "Managed");
         string steamworks = Path.Combine(managed, "com.rlabrecque.steamworks.net.dll");
         if (!File.Exists(steamworks))
@@ -30,20 +29,34 @@ internal static class SteamStandIn
         string gen = HarnessFiles.StandInGenerator;
         string key = (Hash12(steamworks) + "-" + Hash12(gen)).ToLowerInvariant();
         string outDir = Path.Combine(HarnessFiles.CacheRoot, "steam-stand-in", key);
-        string dll = Path.Combine(outDir, "steam_api64.dll");
-        if (File.Exists(dll))
+        string lib = Path.Combine(outDir, OperatingSystem.IsWindows() ? "steam_api64.dll" : "libsteam_api.so");
+        if (File.Exists(lib))
         {
-            return dll;
+            return lib;
         }
+        Directory.CreateDirectory(outDir);
+        string src = Path.Combine(outDir, "steam_api.c");
+        Run(output, "dotnet", "run", "--file", gen, "--", managed, src);
+        if (OperatingSystem.IsWindows())
+        {
+            Run(output, WindowsCompiler(output), "-O1", "-shared", "-nostdlib", "-Wl,--no-insert-timestamp", "-o", lib, src);
+        }
+        else
+        {
+            Run(output, "cc", "-O1", "-shared", "-fPIC", "-nostdlib", "-o", lib, src);
+        }
+        return File.Exists(lib) ? lib : throw new HarnessException("Steam stand-in: the compiler produced no library");
+    }
+
+    private static string WindowsCompiler(TextWriter output)
+    {
+        string tools = Path.Combine(HarnessFiles.CacheRoot, "tools");
+        string clang = Path.Combine(tools, LlvmName, "bin", "x86_64-w64-mingw32-clang.exe");
         if (!File.Exists(clang))
         {
             DownloadCompiler(tools, output);
         }
-        Directory.CreateDirectory(outDir);
-        string src = Path.Combine(outDir, "steam_api64.c");
-        Run(output, "dotnet", "run", "--file", gen, "--", managed, src);
-        Run(output, clang, "-O1", "-shared", "-nostdlib", "-Wl,--no-insert-timestamp", "-o", dll, src);
-        return File.Exists(dll) ? dll : throw new HarnessException("Steam stand-in: compile produced no DLL");
+        return clang;
     }
 
     // Downloaded into a folder of its own, checked, then unpacked; nothing is run from the download folder.
@@ -86,7 +99,16 @@ internal static class SteamStandIn
         {
             psi.ArgumentList.Add(a);
         }
-        using Process p = Process.Start(psi) ?? throw new HarnessException($"cannot start {exe}");
+        Process? started;
+        try
+        {
+            started = Process.Start(psi);
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            throw new HarnessException($"Steam stand-in: {exe} not found (on Linux, install a C compiler: gcc or clang); --real-steam runs without the stand-in", ExitCode.Usage);
+        }
+        using Process p = started ?? throw new HarnessException($"cannot start {exe}");
         Task<string> err = p.StandardError.ReadToEndAsync();
         string text = p.StandardOutput.ReadToEnd();
         p.WaitForExit();

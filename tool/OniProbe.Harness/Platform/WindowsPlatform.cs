@@ -224,6 +224,8 @@ internal sealed partial class WindowsPlatform : IPlatform
         }
     }
 
+    public IDesktopInput DesktopInput => new WindowsDesktopInput();
+
     public void SetPriority(Process game, string priority)
     {
         try

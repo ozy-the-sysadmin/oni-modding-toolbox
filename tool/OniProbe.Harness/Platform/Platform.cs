@@ -68,6 +68,9 @@ public interface IPlatform
     /// <summary>The primary screen's work area (without the taskbar), when the platform has one.</summary>
     (int Width, int Height)? WorkArea();
 
+    /// <summary>Real mouse and keyboard input to a game window on the desktop (foreground mode).</summary>
+    IDesktopInput DesktopInput { get; }
+
     /// <summary>Sets the process priority by name (Idle, BelowNormal, Normal); ignored where not allowed.</summary>
     void SetPriority(Process game, string priority);
 

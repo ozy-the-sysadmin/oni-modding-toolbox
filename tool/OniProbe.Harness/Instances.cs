@@ -142,7 +142,7 @@ public static partial class Instances
         {
             output.WriteLine("other game processes: none");
         }
-        output.WriteLine(string.Format(CultureInfo.InvariantCulture, "memory: {0} GB free of {1} GB; a start needs {2} GB free and fewer than {3} instances running", mem.FreeGB, mem.TotalGB, lim.MinFreeGB, lim.MaxInstances));
+        output.WriteLine(string.Format(CultureInfo.InvariantCulture, "memory: {0} GB free of {1} GB; a start needs {2} GB free; at most {3} instance(s) at once", mem.FreeGB, mem.TotalGB, lim.MinFreeGB, lim.MaxInstances));
     }
 
     [GeneratedRegex("""--run-home\s+(?:"([^"]+)"|(\S+))""")]
