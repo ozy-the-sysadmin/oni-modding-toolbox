@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Art preview</title>
 <!-- Animated preview of an art job (oni-art skill, reference/art-with-gemini.md). Copied next to the job's job.js by
-     "art.ps1 preview"; it reads job.js (window.ART_JOB), the game export <data>/data.js (window.ART_DATA, from
-     ArtExport.cs) and the cut parts <parts>/parts.js (window.ART_PARTS, from "art.ps1 cut"). Local only: the sprites are
+     "oni-art preview"; it reads job.js (window.ART_JOB), the game export <data>/data.js (window.ART_DATA, from
+     ArtExport.cs) and the cut parts <parts>/parts.js (window.ART_PARTS, from "oni-art cut"). Local only: the sprites are
      game art. Add #sheet to the address for a contact sheet of the loop frames (#sheet&seq=in or &seq=out: the start
-     or stop frames instead); facing=-1 faces left; #pose dumps posed frames for art.ps1 context. -->
+     or stop frames instead); facing=-1 faces left; #pose dumps posed frames for "oni-art context". -->
 <style>
   :root { --bg: #1e2230; --panel: #2a3446; --text: #e8e8e8; --dim: #9aa3b5; --blue: #3a5a8c; --blue-h: #4a6ea8; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, sans-serif; }
@@ -48,7 +48,7 @@ function load(src) {
 (async function main() {
   await load("job.js");
   const J = window.ART_JOB;
-  if (!J) { $("note").textContent = "job.js not found next to this page (art.ps1 preview)."; return; }
+  if (!J) { $("note").textContent = "job.js not found next to this page (oni-art preview)."; return; }
   await load((J.data || "game") + "/data.js");
   await load((J.parts || "parts") + "/parts.js");
   const D = window.ART_DATA, P = window.ART_PARTS || {};
@@ -248,7 +248,7 @@ function load(src) {
     extra(prm);
   }
   // ---- pose dump (#pose&panel=1&frames=0,8): a panel's loop frames after its transform, as JSON in <pre id="pose">,
-  // front to back, overlays included. art.ps1 context reads it with a headless browser (--dump-dom) and renders the
+  // front to back, overlays included. "oni-art context" reads it with a headless browser (--dump-dom) and renders the
   // posed character itself. key: the game sprite drawn without new art; part: the cut part the element asks for.
   function pose() {
     const prm = params(), p = panels[+(q.get("panel") || 0)], loop = D.anims[p.loop].frames;

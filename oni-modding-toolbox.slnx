@@ -3,4 +3,7 @@
     <Project Path="tool/OniProbe.Cli/OniProbe.Cli.csproj" />
     <Project Path="tool/OniProbe.Harness/OniProbe.Harness.csproj" />
   </Folder>
+  <Folder Name="/plugin/">
+    <Project Path="plugin/skills/oni-art/tool/OniArt.csproj" />
+  </Folder>
 </Solution>
