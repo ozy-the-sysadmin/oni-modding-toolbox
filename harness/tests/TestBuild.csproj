@@ -27,10 +27,11 @@
     <Compile Include="$(MSBuildThisFileDirectory)TestKit.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)TestLab.cs" />
     <!-- The mod's own additions to Kit and TestLab (partial classes), from oniprobe.json's testKit. -->
-    <Compile Include="$(TestKitFiles)" Condition="'$(TestKitFiles)' != ''" />
-    <!-- oniprobe accept: the Gherkin runner and common steps, then the mod's step files (a.cs%3Bb.cs). -->
+    <Compile Include="$([MSBuild]::Unescape($(TestKitFiles)))" Condition="'$(TestKitFiles)' != ''" />
+    <!-- oniprobe accept: the Gherkin runner and common steps, then the mod's step files. Lists come as a.cs%3Bb.cs (a
+         ";" would end the -p value) and are unescaped here, or they would stay one item. -->
     <Compile Include="$(MSBuildThisFileDirectory)../acceptance/*.cs" Condition="'$(Acceptance)' == 'true'" />
-    <Compile Include="$(AcceptanceFiles)" Condition="'$(AcceptanceFiles)' != ''" />
+    <Compile Include="$([MSBuild]::Unescape($(AcceptanceFiles)))" Condition="'$(AcceptanceFiles)' != ''" />
   </ItemGroup>
 
   <ItemGroup>
@@ -55,7 +56,7 @@
   </ItemGroup>
 
   <ItemGroup Condition="'$(ExtraNames)' != ''">
-    <ExtraName Include="$(ExtraNames)" />
+    <ExtraName Include="$([MSBuild]::Unescape($(ExtraNames)))" />
     <Publicize Include="@(ExtraName)" />
     <DoNotPublicize Include="@(ExtraName->'%(Identity):System.Runtime.CompilerServices.IgnoresAccessChecksToAttribute')" />
   </ItemGroup>
@@ -63,7 +64,7 @@
   <ItemGroup>
     <Reference Include="OniProbe" HintPath="$(OniProbeDll)" Private="false" />
     <!-- Other mods deployed for the session (the extra mods of oniprobe start): their DLL paths and assembly names. -->
-    <Reference Include="$(ExtraRefs)" Private="false" Condition="'$(ExtraRefs)' != ''" />
+    <Reference Include="$([MSBuild]::Unescape($(ExtraRefs)))" Private="false" Condition="'$(ExtraRefs)' != ''" />
     <Reference Include="Assembly-CSharp" HintPath="$(GameManaged)/Assembly-CSharp.dll" Private="false" />
     <Reference Include="Assembly-CSharp-firstpass" HintPath="$(GameManaged)/Assembly-CSharp-firstpass.dll" Private="false" />
     <Reference Include="0Harmony" HintPath="$(GameManaged)/0Harmony.dll" Private="false" />
