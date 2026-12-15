@@ -3,7 +3,7 @@
 Each released version is a git tag `v<version>`; mods name the version they use (see
 `plugin/skills/oni-modding/reference/toolbox-versions.md`).
 
-## Unreleased
+## 0.11.0 (2026-12-15)
 
 - New skill `oni-duplicants`: adding Duplicants to a mod (personality rules, a new hairstyle in the game's hair layer
   plus a second layer for long hair, PSD mannequins, the catalog face), with its program `oni-duplicants`
@@ -13,6 +13,20 @@ Each released version is a git tag `v<version>`; mods name the version they use 
   edges, hair and headgear on white with the mouth and eyes visible, no see-through materials or wispy fur, bionic
   hair as headgear, skins that change the building's shape, an in-game mock-up to choose in) and the rule for calling
   the Gemini API: only with the owner's yes to that exact call, through `oni-duplicants generate`.
+- Acceptance runs share one colony safely: scenarios run in random order (`--seed` repeats one), a state check after
+  each one reloads the launch's save when a scenario left the colony changed, `Given a Duplicant in the lab` prints a
+  new Duplicant with no trait of its own, objects named with `ScenarioContext.Add` are deleted after the scenario and
+  found again after a save and load, and options that need a restart run together in one launch with every option on,
+  each scenario with the others turned off. New tags `@every-option-on`, `@every-option-off`, `@fresh`, `@no-control`.
+- Generic mod-health specs run with every full acceptance run, or alone with `accept --health`: every option on at
+  load, each option turned off and on in game, a save loaded with every option off and without the mod.
+- `accept --compile-only` checks spec steps without starting the game. A crashed game is noticed at once and its
+  launch started again.
+- Standard for acceptance specs (tiers, writing rules, sharing a colony): `oni-testing` skill,
+  `reference/acceptance-standard.md`.
+- Memory: the harness compacts .NET's large-object heap after each colony load (a game no longer grows about 150 MB a
+  load), an acceptance run restarts a game grown past 10.5 GB, and the start guard counts what running games have
+  still to grow (`ONIPROBE_GAME_GB`, default 9; `--min-free-gb` now defaults to 9).
 
 ## 0.10.2 (2026-12-14)
 

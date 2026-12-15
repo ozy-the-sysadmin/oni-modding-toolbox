@@ -61,7 +61,7 @@ Option<string> size = new("--size") { Description = "The game's window size, WID
 Option<int> maxFps = new("--max-fps") { Description = "Frame-rate cap (0: none)", DefaultValueFactory = _ => 60 };
 Option<bool> keepDialogs = new("--keep-dialogs") { Description = "Leave the dialogs open once loaded" };
 Option<bool> allowOthers = new("--allow-others") { Description = "Start even while a game that is not a harness instance runs" };
-Option<double?> minFreeGB = new("--min-free-gb") { Description = "Free memory a start needs (default 8, or ONIPROBE_MIN_FREE_GB)" };
+Option<double?> minFreeGB = new("--min-free-gb") { Description = "Free memory a new game needs, besides what running games have still to grow (default 9, or ONIPROBE_MIN_FREE_GB)" };
 Option<int?> maxInstances = new("--max-instances") { Description = "Most games at once (default one per 12 GB of RAM, or ONIPROBE_MAX_INSTANCES)" };
 Option<string?> moono = new("--moono") { Description = "Windows: the OniMoono.exe to run (default: the newest installed)" };
 Option<string[]> moonoArg = new("--moono-arg") { Description = "An extra argument for Moono or the game (repeatable)", AllowMultipleArgumentsPerToken = true };
@@ -162,11 +162,14 @@ root.Subcommands.Add(test);
 // ---------------------------------------------------------------- accept
 Argument<string[]> features = new("features") { Description = "Feature files or folders (default: the acceptance folder of oniprobe.json)", Arity = ArgumentArity.ZeroOrMore };
 Option<string[]> acceptOptions = new("--option") { Description = "Only the specs of this mod option, by its id (its @option: tag); repeatable", AllowMultipleArgumentsPerToken = true };
-Command accept = new("accept", "Run the Gherkin acceptance specs, each scenario in the launch it needs, with control runs; writes report.md and junit.xml") { features, acceptOptions };
+Option<int?> acceptSeed = new("--seed") { Description = "Repeat a run's random order (its report gives the seed); 0: the files' order" };
+Option<bool> acceptHealth = new("--health") { Description = "Only the toolbox's generic health specs (every option on, off and on again, saved and loaded, without the mod)" };
+Option<bool> acceptCompile = new("--compile-only") { Description = "Build the mod and compile the step files, without launching the game" };
+Command accept = new("accept", "Run the Gherkin acceptance specs, each scenario in the launch it needs, with control runs; writes report.md and junit.xml") { features, acceptOptions, acceptSeed, acceptHealth, acceptCompile };
 accept.SetAction(r => Guard(() =>
 {
     Session s = Open(r);
-    AcceptanceResult result = new Acceptance(s, output).Run(r.GetValue(features) ?? [], r.GetValue(acceptOptions) ?? []);
+    AcceptanceResult result = new Acceptance(s, output).Run(new AcceptRequest(r.GetValue(features) ?? [], r.GetValue(acceptOptions) ?? [], r.GetValue(acceptSeed), r.GetValue(acceptHealth), r.GetValue(acceptCompile)));
     return result.Passed ? ExitCode.Ok : ExitCode.Failed;
 }));
 root.Subcommands.Add(accept);

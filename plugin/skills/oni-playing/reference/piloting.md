@@ -21,7 +21,7 @@ the harness come from the toolbox's `harness/README.md`.
 - Saves: load a test save from the mod's test-save folder. Never point the harness at the player's own save files;
   copy a save into the test-save folder only when the player asks for it. The harness turns autosave off and never
   writes the save, so what you do in a session is thrown away.
-- Memory: each game takes 6-7 GB; the guard refuses a start below 8 GB free. Finish or stop a game before starting
+- Memory: each game takes 7.5-9 GB; the guard refuses a start below 9 GB free plus what running games have still to grow. Finish or stop a game before starting
   another.
 - Pause before loading another save or quitting (`control` `action: pause`): loading or quitting while the game runs
   unpaused can stall it in "loading" for good.

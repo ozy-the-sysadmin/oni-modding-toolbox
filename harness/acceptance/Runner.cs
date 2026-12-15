@@ -1,7 +1,12 @@
 // Runs Gherkin scenarios inside the game. oniprobe accept compiles this folder, the mod's step files and
 // TestKit/TestLab into one assembly and calls Runner.Run through the probe's run command, one scenario per call:
 //   list:<feature file>                      the scenarios: index, line, tags, name; undefined steps with a stub
-//   run:<feature file>#<index>[:control]     one scenario; control runs it with its @option: options off
+//   run:<feature file>#<index>[:control][;isolate]  one scenario; control runs it with its @option: options off;
+//                                            isolate turns every other option off for it (a launch with every option on)
+//   reload:                                  loads the launch's save again in the running game (seconds, no restart)
+//   restart:<ids>, atload:<id>=0|1,...       options that need a restart; writes options for the next start (* = all)
+// Before and after each scenario the runner compares the colony's state outside the labs (ColonyState): a difference
+// is printed as LEAK lines, and the harness then reloads the save before the next scenario.
 // A scenario's verdict: pass; fail (a When or Then step failed, or a new error signature in the log); blocked (a Given
 // step failed, a step is undefined, or the harness failed): blocked never counts against a feature.
 using System;
@@ -39,6 +44,10 @@ namespace OniTests.Acceptance
         /// start only (the running game may ignore them). Needed for options that need a restart.</summary>
         public virtual void SetOptionsAtLoad(IDictionary<string, bool> values) =>
             throw new NotSupportedException("the mod's AcceptanceMod does not implement SetOptionsAtLoad");
+
+        /// <summary>The mod's own colony-wide state, compared before and after each scenario with the harness's own
+        /// (Duplicants, buildings outside the labs, research, schedules, sandbox, options): name to a short value.</summary>
+        public virtual IDictionary<string, string> State() => new Dictionary<string, string>();
     }
 
     /// <summary>The running scenario: what its steps share. Reset before each scenario.</summary>
@@ -57,7 +66,25 @@ namespace OniTests.Acceptance
         internal static StringBuilder Output;
         internal static readonly List<System.Action> Cleanups = new List<System.Action>();
 
+        /// <summary>Names of the objects the scenario made (<see cref="Add"/>): deleted after it.</summary>
+        internal static readonly HashSet<string> Created = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         public static void Note(string line) => Output?.Append("  ").Append(line).Append('\n');
+
+        /// <summary>
+        /// Names an object the scenario made: deleted when the scenario ends, and found again (the loaded copy) after
+        /// "the colony is saved and loaded again". Use it for everything a step creates.
+        /// </summary>
+        public static void Add(string name, GameObject go)
+        {
+            Objects[name] = go;
+            if (!Created.Add(name)) return;
+            OnCleanup(() =>
+            {
+                GameObject current;
+                if (Objects.TryGetValue(name, out current) && current != null) Util.KDestroyGameObject(current);
+            });
+        }
 
         /// <summary>Runs after the scenario, pass or fail, last registered first.</summary>
         public static void OnCleanup(System.Action a) => Cleanups.Add(a);
@@ -84,6 +111,7 @@ namespace OniTests.Acceptance
             Objects.Clear();
             Values.Clear();
             Cleanups.Clear();
+            Created.Clear();
         }
     }
 
@@ -104,12 +132,19 @@ namespace OniTests.Acceptance
                 AtLoad(arg, output);
                 yield break;
             }
+            if (arg == "reload:")
+            {
+                yield return Reload(output);
+                yield break;
+            }
             if (!arg.StartsWith("run:"))
             {
-                output.Append("ERR use list:<feature>, run:<feature>#<index>[:control], restart:<ids> or atload:<id>=0|1,...\n");
+                output.Append("ERR use list:<feature>, run:<feature>#<index>[:control][;isolate], reload:, restart:<ids> or atload:<id>=0|1,...\n");
                 yield break;
             }
             string spec = arg.Substring(4);
+            bool isolate = spec.EndsWith(";isolate");
+            if (isolate) spec = spec.Substring(0, spec.Length - 8);
             bool control = spec.EndsWith(":control");
             if (control) spec = spec.Substring(0, spec.Length - 8);
             int hash = spec.LastIndexOf('#');
@@ -126,7 +161,61 @@ namespace OniTests.Acceptance
                 output.Append("VERDICT blocked ").Append(e.Message).Append('\n');
                 yield break;
             }
-            yield return RunScenario(feature, sc, control, output);
+            LaunchSave();
+            yield return RunScenario(feature, sc, control, isolate, output);
+        }
+
+        private const string LaunchSaveKey = "OniTests.Acceptance.launchSave";
+
+        /// <summary>The save this launch loaded, noted before its first scenario (a scenario may save and load another).</summary>
+        private static string LaunchSave()
+        {
+            if (!(AppDomain.CurrentDomain.GetData(LaunchSaveKey) is string path))
+            {
+                path = SaveLoader.GetActiveSaveFilePath();
+                AppDomain.CurrentDomain.SetData(LaunchSaveKey, path);
+            }
+            return path;
+        }
+
+        /// <summary>
+        /// Gives back the memory a colony load left in holes: each load allocates the colony's big arrays anew, and .NET
+        /// does not compact large objects by default, so without this a game grows about 150 MB a load.
+        /// </summary>
+        public static void CompactMemory()
+        {
+            System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+            GC.Collect();
+        }
+
+        private static IEnumerator Reload(StringBuilder output)
+        {
+            string path = LaunchSave();
+            if (string.IsNullOrEmpty(path) || !File.Exists(path))
+            {
+                output.Append("ERR no save to reload (").Append(path).Append(")\n");
+                yield break;
+            }
+            Kit.Pause();
+            Game old = Game.Instance;
+            Lab.ForgetAll();   // the launch's save has none of the labs
+            LoadScreen.DoLoad(path);
+            float t0 = Time.realtimeSinceStartup;
+            while (!(Game.Instance != null && Game.Instance != old && !Game.Instance.IsLoading() && SpeedControlScreen.Instance != null
+                && GameClock.Instance != null && Kit.Dupes().Count > 0))
+            {
+                if (Time.realtimeSinceStartup - t0 > 240f)
+                {
+                    output.Append("ERR the colony did not load again within 240 s\n");
+                    yield break;
+                }
+                yield return null;
+            }
+            yield return Kit.Frames(30);
+            OniProbe.Ui.CloseDialogs();
+            Kit.Pause();
+            CompactMemory();
+            output.Append("ok reloaded ").Append(Path.GetFileName(path)).Append('\n');
         }
 
         private static void List(string path, StringBuilder output)
@@ -149,10 +238,11 @@ namespace OniTests.Acceptance
             }
         }
 
-        private static IEnumerator RunScenario(GherkinFeature feature, GherkinScenario sc, bool control, StringBuilder output)
+        private static IEnumerator RunScenario(GherkinFeature feature, GherkinScenario sc, bool control, bool isolate, StringBuilder output)
         {
             ScenarioContext.Reset(sc, control);
             ScenarioContext.Mod = FindMod();
+            SortedDictionary<string, string> stateBefore = ColonyState.Take(ScenarioContext.Mod);
             output.Append("SCENARIO ").Append(feature.Name).Append(" / ").Append(sc.Name).Append(control ? " (control: options off)" : "").Append('\n');
             long logStart = LogSignatures.Length();
             string verdict = "pass", reason = "";
@@ -167,6 +257,20 @@ namespace OniTests.Acceptance
                     restore[opt] = ScenarioContext.Mod.GetOption(opt);
                     ScenarioContext.Mod.SetOption(opt, !control);
                     output.Append("  option ").Append(opt).Append(control ? " off" : " on").Append('\n');
+                }
+                if (isolate && verdict == "pass" && ScenarioContext.Mod != null)
+                {
+                    // A launch with every option on at load: only the scenario's own options stay on.
+                    var off = new List<string>();
+                    foreach (string id in ScenarioContext.Mod.OptionIds())
+                    {
+                        if (restore.ContainsKey(id) || !ScenarioContext.Mod.GetOption(id)) continue;
+                        if (ScenarioContext.Mod.NeedsRestart(id)) { output.Append("  option ").Append(id).Append(" stays on: turning it off needs a restart\n"); continue; }
+                        restore[id] = true;
+                        ScenarioContext.Mod.SetOption(id, false);
+                        off.Add(id);
+                    }
+                    output.Append("  ").Append(off.Count).Append(" other options off\n");
                 }
                 if (verdict == "pass")
                 {
@@ -226,6 +330,8 @@ namespace OniTests.Acceptance
                 }
                 if (!Kit.Paused) Kit.Pause();
             }
+            foreach (string leak in ColonyState.Compare(stateBefore, ColonyState.Take(ScenarioContext.Mod)))
+                output.Append("LEAK ").Append(leak).Append('\n');
             List<string> fresh = LogSignatures.NewSince(logStart);
             foreach (string s in fresh) output.Append("LOGERR ").Append(s).Append('\n');
             if (fresh.Count > 0 && verdict == "pass" && !sc.Tags.Contains("allow-log-errors"))
@@ -256,6 +362,8 @@ namespace OniTests.Acceptance
                     return;
                 }
                 var values = new Dictionary<string, bool>();
+                if (items.Length == 1 && items[0].StartsWith("*="))
+                    items = mod.OptionIds().Select(id => id + items[0].Substring(1)).ToArray();
                 foreach (string item in items)
                 {
                     string[] kv = item.Split('=');
@@ -319,6 +427,57 @@ namespace OniTests.Acceptance
                 if (y is IEnumerator nested) { stack.Push(nested); continue; }
                 yield return y;
             }
+        }
+    }
+
+    /// <summary>
+    /// The colony's state outside the scenarios' labs, compared before and after each scenario: what one scenario left
+    /// behind that the next would see. Game time, speed (each wait sets its own), needs and items on the floor are left out.
+    /// </summary>
+    public static class ColonyState
+    {
+        public static SortedDictionary<string, string> Take(AcceptanceMod mod)
+        {
+            var s = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            if (Game.Instance == null) return s;
+            string[] dupes = Components.LiveMinionIdentities.Items.Where(m => m != null).Select(m => m.GetProperName())
+                .OrderBy(n => n, StringComparer.Ordinal).ToArray();
+            s["Duplicants"] = dupes.Length + " (" + string.Join(", ", dupes) + ")";
+            List<BuildingComplete> outside = Components.BuildingCompletes.Items.Where(b => b != null && !Lab.InAnyLab(Grid.PosToCell(b))).ToList();
+            s["buildings outside the labs"] = outside.Count + " (" + string.Join(", ", outside.GroupBy(b => b.PrefabID().Name)
+                .OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).Take(4).Select(g => g.Key + " " + g.Count()).ToArray()) + ")";
+            if (Research.Instance != null)
+            {
+                TechInstance active = Research.Instance.GetActiveResearch();
+                s["research"] = Db.Get().Techs.resources.Count(t => t.IsComplete()) + " done, active " + (active?.tech?.Id ?? "none");
+            }
+            if (ScheduleManager.Instance != null)
+                s["schedules"] = string.Join(" | ", ScheduleManager.Instance.GetSchedules().Select(sch => sch.name + ":" + string.Join(",", sch.GetBlocks().Select(b => b.GroupId).ToArray())).ToArray());
+            s["sandbox"] = (SaveGame.Instance != null && SaveGame.Instance.sandboxEnabled) + "/" + Game.Instance.SandboxModeActive;
+            if (mod != null)
+            {
+                try
+                {
+                    s["options on"] = string.Join(",", mod.OptionIds().Where(mod.GetOption).OrderBy(i => i, StringComparer.Ordinal).ToArray());
+                    foreach (KeyValuePair<string, string> kv in mod.State()) s["mod: " + kv.Key] = kv.Value;
+                }
+                catch (Exception e) { s["mod"] = "state unreadable: " + e.Message; }
+            }
+            return s;
+        }
+
+        /// <summary>One line per difference: "what: before -> after".</summary>
+        public static List<string> Compare(SortedDictionary<string, string> before, SortedDictionary<string, string> after)
+        {
+            var leaks = new List<string>();
+            foreach (string k in before.Keys.Union(after.Keys).OrderBy(k => k, StringComparer.Ordinal))
+            {
+                string a, b;
+                before.TryGetValue(k, out a);
+                after.TryGetValue(k, out b);
+                if (a != b) leaks.Add(k + ": " + (a ?? "none") + " -> " + (b ?? "none"));
+            }
+            return leaks;
         }
     }
 
