@@ -3,7 +3,41 @@
 Each released version is a git tag `v<version>`; mods name the version they use (see
 `plugin/skills/oni-modding/reference/toolbox-versions.md`).
 
-## Unreleased
+## 0.14.0 (2026-12-15)
+
+- Acceptance: the colony state after a scenario is taken a frame after its cleanups, so objects they deleted are no
+  longer reported as left behind.
+- Content mods for a launch: `start --content-mod <folder>` installs and enables a mod without code in the run home,
+  and the acceptance launch tag `@with-mod:<name>` does it with the acceptance folder's `mods/<name>/`. A `make.cs` in
+  the folder writes files into the installed copy when the launch starts (files made from the game's install, or
+  generated), so a repository never holds them.
+- A test Workshop on the offline Steam stand-in: tests declare subscribed items with their install folders and the
+  Steam announcements the game gets about them (subscribed, unsubscribed, updated); the game installs them as Workshop
+  mods. Acceptance steps for it ("Given the player is subscribed to the Workshop mod ...", "Then the Mods screen lists
+  ..."), listed in `harness/ACCEPTANCE.md`. The stand-in is rebuilt once, as its generator changed.
+
+## 0.13.0 (2026-12-15)
+
+- Acceptance: a modal screen left open or a pause left held after a scenario counts as a change to the colony, so the
+  scenario that left it is named and the save is loaded again (an open screen used to swallow the next scenarios'
+  input). `ScenarioContext.ReloadAfter(why)` asks for that reload for a change no cleanup can undo; the Bionic
+  Duplicant step uses it for the schedule the game adds.
+
+## 0.12.0 (2026-12-15)
+
+- `accept <name>` takes a feature's name (`AutoEject` for the acceptance folder's `AutoEject.feature`) as well as a
+  path, and stops with an error for one that names no spec instead of running nothing and passing.
+- Acceptance: a scenario may leave the colony (main menu, New Game screens, another colony); the runner then loads
+  the launch's save again before the next one. `Runner.LaunchSavePath` names that save.
+- `accept --parallel <n>` shares an acceptance run out over several instances at once (built once, starts staggered
+  and waiting for memory), and every acceptance run ends with the scenarios now failing and now passing since the
+  last run: after a game update, what it broke.
+- A step text matching two step expressions is ambiguous only when both give values of their types: a `{building}`
+  or `{element}` that does not name one no longer makes a step clash with a longer, unrelated sentence.
+- `oniprobe.json` gains `saves`, a repository folder of saves copied into every run home (saves kept with the mod,
+  for any machine, never in the player's profile), and `acceptanceSave`, the base save acceptance launches load.
+
+## 0.11.0 (2026-12-15)
 
 - The Workshop publisher sends a mod's gallery: the pictures in `gallery/` beside `description.bbcode` (PNG, JPEG or
   GIF, under 1 MB each, in file-name order) replace the page's pictures at each release; `--dry-run` lists and checks
@@ -16,6 +50,20 @@ Each released version is a git tag `v<version>`; mods name the version they use 
   edges, hair and headgear on white with the mouth and eyes visible, no see-through materials or wispy fur, bionic
   hair as headgear, skins that change the building's shape, an in-game mock-up to choose in) and the rule for calling
   the Gemini API: only with the owner's yes to that exact call, through `oni-duplicants generate`.
+- Acceptance runs share one colony safely: scenarios run in random order (`--seed` repeats one), a state check after
+  each one reloads the launch's save when a scenario left the colony changed, `Given a Duplicant in the lab` prints a
+  new Duplicant with no trait of its own, objects named with `ScenarioContext.Add` are deleted after the scenario and
+  found again after a save and load, and options that need a restart run together in one launch with every option on,
+  each scenario with the others turned off. New tags `@every-option-on`, `@every-option-off`, `@fresh`, `@no-control`.
+- Generic mod-health specs run with every full acceptance run, or alone with `accept --health`: every option on at
+  load, each option turned off and on in game, a save loaded with every option off and without the mod.
+- `accept --compile-only` checks spec steps without starting the game. A crashed game is noticed at once and its
+  launch started again.
+- Standard for acceptance specs (tiers, writing rules, sharing a colony): `oni-testing` skill,
+  `reference/acceptance-standard.md`.
+- Memory: the harness compacts .NET's large-object heap after each colony load (a game no longer grows about 150 MB a
+  load), an acceptance run restarts a game grown past 10.5 GB, and the start guard counts what running games have
+  still to grow (`ONIPROBE_GAME_GB`, default 9; `--min-free-gb` now defaults to 9).
 
 ## 0.10.2 (2026-12-14)
 

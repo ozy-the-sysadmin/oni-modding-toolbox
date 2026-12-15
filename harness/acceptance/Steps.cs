@@ -133,7 +133,11 @@ namespace OniTests.Acceptance
                         if (cond != null && what != null) throw new StepFailed("not within " + gameSeconds + " s of game time: " + what());
                         yield break;
                     }
-                    if (Time.realtimeSinceStartup > realEnd) throw new StepFailed("the game ran too slowly: " + (GameClock.Instance.GetTime() - t0).ToString("0", CultureInfo.InvariantCulture) + " of " + gameSeconds + " s of game time passed");
+                    if (Time.realtimeSinceStartup > realEnd)
+                    {
+                        throw new StepFailed((SpeedControlScreen.Instance.IsPaused ? "the game was paused by something else (a message or dialog?): " : "the game ran too slowly: ")
+                            + (GameClock.Instance.GetTime() - t0).ToString("0", CultureInfo.InvariantCulture) + " of " + gameSeconds + " s of game time passed");
+                    }
                     yield return null;
                 }
             }
@@ -277,18 +281,19 @@ namespace OniTests.Acceptance
             {
                 Match m = b.Pattern.Match(step.Text);
                 if (!m.Success) continue;
-                if (found != null)
-                    throw new Exception("ambiguous step \"" + step.Text + "\": \"" + found.Binding.Expression + "\" and \"" + b.Expression + "\"");
                 var args = new List<object>();
                 try
                 {
                     for (int g = 1; g < m.Groups.Count && g - 1 < b.Converters.Count; g++)
                         args.Add(b.Converters[g - 1](m.Groups[g].Value));
                 }
-                catch (StepFailed)
+                catch (Exception e) when (e is StepFailed || e is FormatException || e is InvalidCastException || e is OverflowException)
                 {
                     continue;   // the text matched but is not a value of the type ({building} on a longer phrase)
                 }
+                // Only matches whose values convert compete, as with Cucumber expressions' typed parameters.
+                if (found != null)
+                    throw new Exception("ambiguous step \"" + step.Text + "\": \"" + found.Binding.Expression + "\" and \"" + b.Expression + "\"");
                 ParameterInfo[] ps = b.Method.GetParameters();
                 if (ps.Length > args.Count && ps[args.Count].ParameterType == typeof(DataTable)) args.Add(new DataTable(step.Table));
                 else if (ps.Length > args.Count && ps[args.Count].ParameterType == typeof(DocString)) args.Add(new DocString(step.DocString));

@@ -77,12 +77,7 @@ namespace OniTests.Acceptance
                 list = new List<int[]>();
                 AppDomain.CurrentDomain.SetData(UsedKey, list);
             }
-            if (Game.Instance != null && !ReferenceEquals(AppDomain.CurrentDomain.GetData(UsedKey + ".game"), Game.Instance))
-            {
-                list.Clear();   // another colony (or the same one loaded again): its labs are in the save or gone
-                AppDomain.CurrentDomain.SetData(UsedKey + ".game", Game.Instance);
-            }
-            return list;
+            return list;   // a save made in this launch and loaded keeps its labs; reloading the launch's save clears them
         }
 
         /// <summary>The next free spot on the floor for something <paramref name="width"/> wide: its origin cell.</summary>
@@ -95,7 +90,76 @@ namespace OniTests.Acceptance
             return Cell(x, 1);
         }
 
-        internal static void Forget() => World = -1;
+        /// <summary>Every lab of this launch is gone: the launch's save was loaded again.</summary>
+        internal static void ForgetAll()
+        {
+            Used().Clear();
+            World = -1;
+        }
+
+        /// <summary>True when the cell is inside one of this launch's labs, walls included.</summary>
+        public static bool InAnyLab(int cell)
+        {
+            int x, y;
+            Grid.CellToXY(cell, out x, out y);
+            foreach (int[] u in Used())
+                if (x >= u[0] && x < u[0] + u[2] && y >= u[1] && y < u[1] + u[3]) return true;
+            return false;
+        }
+    }
+
+    /// <summary>Duplicants for a scenario.</summary>
+    public static class LabDupes
+    {
+        /// <summary>
+        /// A new Duplicant at lab x on the floor, as the printing pod makes one but with no trait of its own (only its
+        /// model's base trait, so a random trait cannot decide a scenario; "the Duplicant has the trait ..." adds one),
+        /// random personality and attributes, the colony's default priorities, fed and rested, named <paramref name="name"/> in the scenario and
+        /// deleted after it, as the sandbox's Destroy tool deletes one: no memory, relationship or stress from an earlier
+        /// scenario. <paramref name="model"/>: a Duplicant model (GameTags.Minions.Models.Standard, .Bionic); null: Standard.
+        /// </summary>
+        public static IEnumerator New(string name, int x, Tag? model = null)
+        {
+            ScenarioContext.SetupOnly("printing a Duplicant");
+            if (!Lab.Exists) throw new Exception("no lab: start the scenario with \"Given a lab\"");
+            var stats = new MinionStartingStats(model ?? GameTags.Minions.Models.Standard, is_starter_minion: false);
+            stats.Traits.RemoveRange(1, stats.Traits.Count - 1);   // [0] is the model's base trait
+            GameObject prefab = Assets.GetPrefab(BaseMinionConfig.GetMinionIDForModel(stats.personality.model));
+            GameObject go = Util.KInstantiate(prefab);
+            go.name = prefab.name;
+            Immigration.Instance.ApplyDefaultPersonalPriorities(go);
+            go.transform.SetLocalPosition(Grid.CellToPosCBC(Lab.Cell(x, 1), Grid.SceneLayer.Move));
+            go.SetActive(true);
+            stats.Apply(go);
+            ScenarioContext.Add(name, go);
+            yield return Kit.Frames(5);
+            TestLab.FillDupe(go.GetComponent<MinionIdentity>());
+            ScenarioContext.Note(name + ": new Duplicant " + go.GetProperName());
+        }
+
+        /// <summary>
+        /// One of the colony's own Duplicants, the nearest to the lab, moved in, fed and rested; moved back after. It keeps
+        /// what it is (memories, relationships, stress): only for what needs a Duplicant with a past.
+        /// </summary>
+        public static IEnumerator Borrow(string name, int x)
+        {
+            ScenarioContext.SetupOnly("moving a Duplicant");
+            if (!Lab.Exists) throw new Exception("no lab: start the scenario with \"Given a lab\"");
+            Vector3 centre = Grid.CellToPosCBC(Lab.Cell(Lab.W / 2, 1), Grid.SceneLayer.Move);
+            MinionIdentity dupe = Kit.Dupes().Where(d => d.GetMyWorldId() == Lab.World && !ScenarioContext.Objects.Values.Contains(d.gameObject))
+                .OrderBy(d => (d.transform.position - centre).sqrMagnitude).FirstOrDefault();
+            if (dupe == null) throw new Exception("no Duplicant on the lab's world");
+            Vector3 home = dupe.transform.position;
+            TestLab.FillDupe(dupe);
+            dupe.transform.SetPosition(Grid.CellToPosCBC(Lab.Cell(x, 1), Grid.SceneLayer.Move));
+            ScenarioContext.Objects[name] = dupe.gameObject;
+            ScenarioContext.OnCleanup(() =>
+            {
+                GameObject current;   // after a save and load, the loaded copy
+                if (ScenarioContext.Objects.TryGetValue(name, out current) && current != null) current.transform.SetPosition(home);
+            });
+            yield return Kit.Frames(5);
+        }
     }
 
     public static class CommonSteps
@@ -116,27 +180,35 @@ namespace OniTests.Acceptance
             var log = new System.Text.StringBuilder();
             GameObject go = TestLab.Build(def.PrefabID, cell, log, "lab floor");
             if (go == null) throw new Exception("could not place " + Names.Plain(def.Name) + ": " + log.ToString().Trim());
-            ScenarioContext.Objects["the " + Names.Plain(def.Name)] = go;
-            ScenarioContext.OnCleanup(() => { if (go != null) Util.KDestroyGameObject(go); });
+            ScenarioContext.Add("the " + Names.Plain(def.Name), go);
             yield return Kit.Frames(5);
         }
 
         [Given("a Duplicant in the lab")]
-        public static IEnumerator ADuplicantInTheLab()
+        public static IEnumerator ADuplicantInTheLab() => LabDupes.New("the Duplicant", Lab.W - 2);
+
+        [Given("a Bionic Duplicant in the lab")]
+        public static IEnumerator ABionicDuplicantInTheLab()
         {
-            ScenarioContext.SetupOnly("moving a Duplicant");
-            if (!Lab.Exists) throw new Exception("no lab: start the scenario with \"Given a lab\"");
-            Vector3 centre = Grid.CellToPosCBC(Lab.Cell(Lab.W / 2, 1), Grid.SceneLayer.Move);
-            MinionIdentity dupe = Kit.Dupes().Where(d => d.GetMyWorldId() == Lab.World)
-                .OrderBy(d => (d.transform.position - centre).sqrMagnitude).FirstOrDefault();
-            if (dupe == null) throw new Exception("no Duplicant on the lab's world");
-            Vector3 home = dupe.transform.position;
-            TestLab.FillDupe(dupe);
-            dupe.transform.SetPosition(Grid.CellToPosCBC(Lab.Cell(Lab.W - 2, 1), Grid.SceneLayer.Move));
-            ScenarioContext.Objects["the Duplicant"] = dupe.gameObject;
-            ScenarioContext.OnCleanup(() => { if (dupe != null) dupe.transform.SetPosition(home); });
-            yield return Kit.Frames(5);
+            if (!DlcManager.IsContentSubscribed(DlcManager.DLC3_ID)) throw new Exception("Bionic Duplicants need the Bionic Booster Pack");
+            if (ScheduleManager.Instance != null && ScheduleManager.Instance.GetDefaultBionicSchedule() == null)
+                ScenarioContext.ReloadAfter("the first Bionic Duplicant added the game's Default Bionic Schedule");
+            return LabDupes.New("the Duplicant", Lab.W - 2, GameTags.Minions.Models.Bionic);
         }
+
+        [Given("the Duplicant has the trait {string}")]
+        public static void DuplicantHasTrait(string trait)
+        {
+            ScenarioContext.SetupOnly("giving a trait");
+            Klei.AI.Trait t = Db.Get().traits.TryGet(trait)
+                ?? Db.Get().traits.resources.FirstOrDefault(r => string.Equals(Names.Plain(r.Name), trait, StringComparison.OrdinalIgnoreCase))
+                ?? throw new Exception("no trait " + trait + " (by id or by the name the game shows)");
+            Klei.AI.Traits traits = ScenarioContext.Get("the Duplicant").GetComponent<Klei.AI.Traits>();
+            if (!traits.HasTrait(t.Id)) traits.Add(t);
+        }
+
+        [Given("one of the colony's Duplicants in the lab")]
+        public static IEnumerator AColonyDuplicantInTheLab() => LabDupes.Borrow("the Duplicant", Lab.W - 2);
 
         [Given("a block of {element} in the lab")]
         public static IEnumerator ABlock(Element element)
@@ -194,8 +266,7 @@ namespace OniTests.Acceptance
             var log = new System.Text.StringBuilder();
             GameObject go = TestLab.Build(def.PrefabID, cell, log, "lab floor");
             Expect.That(go != null, "could not build " + Names.Plain(def.Name) + ": " + log.ToString().Trim());
-            ScenarioContext.Objects["the " + Names.Plain(def.Name)] = go;
-            ScenarioContext.OnCleanup(() => { if (go != null) Util.KDestroyGameObject(go); });
+            ScenarioContext.Add("the " + Names.Plain(def.Name), go);
             yield return Kit.Frames(5);
         }
 
@@ -256,6 +327,49 @@ namespace OniTests.Acceptance
             ScenarioContext.Note(before.Count + " options on");
         }
 
+        [When("every option is turned off and on again")]
+        public static IEnumerator EveryOptionOffAndOn()
+        {
+            AcceptanceMod mod = ScenarioContext.Mod ?? throw new Exception("the mod has no AcceptanceMod class");
+            var before = mod.OptionIds().ToDictionary(id => id, mod.GetOption);
+            ScenarioContext.OnCleanup(() => { foreach (var kv in before) mod.SetOption(kv.Key, kv.Value); });
+            var bad = new List<string>();
+            int n = 0;
+            foreach (string id in before.Keys.Where(k => before[k] && !mod.NeedsRestart(k)).ToList())
+            {
+                long start = LogSignatures.Length();
+                string err = null;
+                Progress("turning " + id + " off and on again");
+                try { mod.SetOption(id, false); } catch (Exception e) { err = "turning it off: " + e.Message; }
+                yield return Wait.GameTime(2f);
+                try { mod.SetOption(id, true); } catch (Exception e) { err = (err == null ? "" : err + "; ") + "turning it on: " + e.Message; }
+                yield return Wait.GameTime(2f);
+                List<string> fresh = LogSignatures.NewSince(start);
+                if (err != null || fresh.Count > 0) bad.Add(id + ": " + (err ?? fresh[0]));
+                n++;
+            }
+            ScenarioContext.Values["options that logged an error"] = bad;
+            ScenarioContext.Note(n + " options turned off and on again");
+        }
+
+        /// <summary>
+        /// The step's progress in acceptance-progress.txt beside Player.log, written through at once: a native crash loses
+        /// the log's last lines, not this file.
+        /// </summary>
+        private static void Progress(string line)
+        {
+            try { File.WriteAllText(Path.Combine(Path.GetDirectoryName(LogSignatures.LogPath), "acceptance-progress.txt"), line + "\n"); }
+            catch (Exception) { }
+        }
+
+        [Then("no option logged an error doing so")]
+        public static void NoOptionLoggedAnError()
+        {
+            var bad = ScenarioContext.Values.TryGetValue("options that logged an error", out object v) ? (List<string>)v
+                : throw new Exception("no option was turned off and on: \"When every option is turned off and on again\" first");
+            Expect.That(bad.Count == 0, bad.Count + " option(s) logged an error: " + string.Join(" | ", bad.ToArray()));
+        }
+
         [Given("the option {string} is on/off")]
         public static void TheOption(string id) =>
             throw new Exception("use the tag @option:" + id + " on the scenario or feature: the control run turns it off");
@@ -271,16 +385,22 @@ namespace OniTests.Acceptance
         // ---------------------------------------------------------------- saving and loading
 
         [When("the colony is saved and loaded again")]
-        public static IEnumerator SaveAndLoad()
+        public static IEnumerator SaveAndLoad() => SaveAndLoadAs("Acceptance");
+
+        /// <summary>Saves as &lt;name&gt;.sav in the test saves, which a later launch may load (@save:&lt;name&gt;.sav).</summary>
+        [When("the colony is saved as {string} and loaded again")]
+        public static IEnumerator SaveAndLoadAs(string name)
         {
             Kit.Pause();
             // New objects join the save list in their OnSpawn, a few frames after they appear: saved at once, they are lost.
             yield return Kit.Frames(10);
-            string path = Path.Combine(Kit.SaveDir, "Acceptance.sav");
+            string path = Path.Combine(Kit.SaveDir, name + ".sav");
             string saved = SaveLoader.Instance.Save(path, false, false);
             // Loading while the file (or its preview) is still being written crashed the game: wait until neither grows.
             yield return Wait.Stable(() => Len(saved) + "/" + Len(Path.ChangeExtension(saved, ".png")), 30, 60f, "the save on disk");
             Expect.That(Len(saved) > 0, "the colony was not saved (" + saved + " is missing or empty)");
+            // What the scenario named, to find again in the loaded colony: Duplicants by name, the rest by kind and cell.
+            var named = ScenarioContext.Objects.Where(kv => kv.Value != null).Select(kv => new KeyValuePair<string, Again>(kv.Key, new Again(kv.Value))).ToList();
             Game old = Game.Instance;
             LoadScreen.DoLoad(saved);
             yield return Wait.Until(() => Game.Instance != null && Game.Instance != old && !Game.Instance.IsLoading()
@@ -288,9 +408,48 @@ namespace OniTests.Acceptance
             yield return Kit.Frames(30);
             OniProbe.Ui.CloseDialogs();
             Kit.Pause();
+            Runner.CompactMemory();
             ScenarioContext.Objects.Clear();
-            Lab.Forget();
-            ScenarioContext.Note("saved and loaded " + Path.GetFileName(saved));
+            var lost = new List<string>();
+            foreach (KeyValuePair<string, Again> kv in named)
+            {
+                GameObject found = kv.Value.Find();
+                if (found != null) ScenarioContext.Objects[kv.Key] = found;
+                else lost.Add(kv.Key);
+            }
+            ScenarioContext.Note("saved and loaded " + Path.GetFileName(saved) + (lost.Count > 0 ? "; not found again: " + string.Join(", ", lost.ToArray()) : ""));
+        }
+
+        /// <summary>An object noted before a save, to find its copy after the load.</summary>
+        private sealed class Again
+        {
+            private readonly Tag prefab;
+            private readonly int cell;
+            private readonly string dupeName;
+
+            public Again(GameObject go)
+            {
+                KPrefabID id = go.GetComponent<KPrefabID>();
+                prefab = id != null ? id.PrefabTag : Tag.Invalid;
+                cell = Grid.PosToCell(go);
+                MinionIdentity m = go.GetComponent<MinionIdentity>();
+                dupeName = m != null ? m.GetProperName() : null;
+            }
+
+            public GameObject Find()
+            {
+                if (dupeName != null)
+                {
+                    // A new Duplicant may share its name with one of the colony's: the one nearest to where it was.
+                    Vector3 at = Grid.CellToPos(cell);
+                    MinionIdentity m = Components.LiveMinionIdentities.Items.Where(d => d != null && d.GetProperName() == dupeName)
+                        .OrderBy(d => (d.transform.position - at).sqrMagnitude).FirstOrDefault();
+                    return m != null ? m.gameObject : null;
+                }
+                foreach (KPrefabID k in UnityEngine.Object.FindObjectsOfType<KPrefabID>())
+                    if (k.PrefabTag == prefab && Grid.PosToCell(k.gameObject) == cell) return k.gameObject;
+                return null;
+            }
         }
 
         private static long Len(string p)

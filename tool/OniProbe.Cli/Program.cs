@@ -55,13 +55,14 @@ Option<bool> noBuild = new("--no-build") { Description = "Do not build and deplo
 Option<bool> mainMenu = new("--main-menu") { Description = "Stop at the main menu instead of loading a save" };
 Option<bool> withoutMod = new("--without-mod") { Description = "Start with the mod under test disabled" };
 Option<string[]> extraMod = new("--extra-mod") { Description = "Another mod's .csproj to build, deploy and enable beside the mod (repeatable)", AllowMultipleArgumentsPerToken = true };
+Option<string[]> contentMod = new("--content-mod") { Description = "A folder holding a mod without code (and maybe a make.cs writing its files) to install and enable in the run home (repeatable)", AllowMultipleArgumentsPerToken = true };
 Option<bool> baseGame = new("--base-game") { Description = "The base game instead of Spaced Out" };
 Option<bool> freshSaves = new("--fresh-saves") { Description = "Copy the test saves again, dropping saves a test wrote" };
 Option<string> size = new("--size") { Description = "The game's window size, WIDTHxHEIGHT", DefaultValueFactory = _ => "2560x1440" };
 Option<int> maxFps = new("--max-fps") { Description = "Frame-rate cap (0: none)", DefaultValueFactory = _ => 60 };
 Option<bool> keepDialogs = new("--keep-dialogs") { Description = "Leave the dialogs open once loaded" };
 Option<bool> allowOthers = new("--allow-others") { Description = "Start even while a game that is not a harness instance runs" };
-Option<double?> minFreeGB = new("--min-free-gb") { Description = "Free memory a start needs (default 8, or ONIPROBE_MIN_FREE_GB)" };
+Option<double?> minFreeGB = new("--min-free-gb") { Description = "Free memory a new game needs, besides what running games have still to grow (default 9, or ONIPROBE_MIN_FREE_GB)" };
 Option<int?> maxInstances = new("--max-instances") { Description = "Most games at once (default one per 12 GB of RAM, or ONIPROBE_MAX_INSTANCES)" };
 Option<string?> moono = new("--moono") { Description = "Windows: the OniMoono.exe to run (default: the newest installed)" };
 Option<string[]> moonoArg = new("--moono-arg") { Description = "An extra argument for Moono or the game (repeatable)", AllowMultipleArgumentsPerToken = true };
@@ -79,7 +80,7 @@ priority.AcceptOnlyFromAmong("Idle", "BelowNormal", "Normal");
 
 Command start = new("start", "Build and deploy the mod and the probe, launch the game in the background and load a test save")
 {
-    save, noBuild, mainMenu, withoutMod, extraMod, baseGame, freshSaves, size, maxFps, keepDialogs, allowOthers, minFreeGB, maxInstances,
+    save, noBuild, mainMenu, withoutMod, extraMod, contentMod, baseGame, freshSaves, size, maxFps, keepDialogs, allowOthers, minFreeGB, maxInstances,
     moono, moonoArg, realSteam, headless, keepOnTop, noMinimize, lockInput, gameTweak, vsyncOff, windowMode, priority, timeout,
 };
 start.SetAction(r => Guard(() =>
@@ -96,6 +97,7 @@ start.SetAction(r => Guard(() =>
         MainMenu = r.GetValue(mainMenu),
         WithoutMod = r.GetValue(withoutMod),
         ExtraMods = r.GetValue(extraMod) ?? [],
+        ContentMods = r.GetValue(contentMod) ?? [],
         BaseGame = r.GetValue(baseGame),
         FreshSaves = r.GetValue(freshSaves),
         Width = w,
@@ -162,11 +164,24 @@ root.Subcommands.Add(test);
 // ---------------------------------------------------------------- accept
 Argument<string[]> features = new("features") { Description = "Feature files or folders (default: the acceptance folder of oniprobe.json)", Arity = ArgumentArity.ZeroOrMore };
 Option<string[]> acceptOptions = new("--option") { Description = "Only the specs of this mod option, by its id (its @option: tag); repeatable", AllowMultipleArgumentsPerToken = true };
-Command accept = new("accept", "Run the Gherkin acceptance specs, each scenario in the launch it needs, with control runs; writes report.md and junit.xml") { features, acceptOptions };
+Option<int?> acceptSeed = new("--seed") { Description = "Repeat a run's random order (its report gives the seed); 0: the files' order" };
+Option<bool> acceptHealth = new("--health") { Description = "Only the toolbox's generic health specs (every option on, off and on again, saved and loaded, without the mod)" };
+Option<bool> acceptCompile = new("--compile-only") { Description = "Build the mod and compile the step files, without launching the game" };
+Option<int> acceptParallel = new("--parallel") { Description = "Share the features out over this many instances at once (named after --instance: a, a2, a3...), each started when memory allows", DefaultValueFactory = _ => 1 };
+Option<bool> acceptNoBuild = new("--no-build") { Description = "The mod and the probe are already built into the run home (a parallel run's workers)", Hidden = true };
+Command accept = new("accept", "Run the Gherkin acceptance specs, each scenario in the launch it needs, with control runs; writes report.md and junit.xml") { features, acceptOptions, acceptSeed, acceptHealth, acceptCompile, acceptParallel, acceptNoBuild };
 accept.SetAction(r => Guard(() =>
 {
-    Session s = Open(r);
-    AcceptanceResult result = new Acceptance(s, output).Run(r.GetValue(features) ?? [], r.GetValue(acceptOptions) ?? []);
+    AcceptRequest request = new(r.GetValue(features) ?? [], r.GetValue(acceptOptions) ?? [], r.GetValue(acceptSeed), r.GetValue(acceptHealth), r.GetValue(acceptCompile), r.GetValue(acceptNoBuild));
+    int n = r.GetValue(acceptParallel);
+    if (n > 1 && !request.CompileOnly)
+    {
+        string baseName = r.GetValue(instance)!;
+        List<string> names = [.. Enumerable.Range(1, n).Select(i => i == 1 ? baseName : baseName + i.ToString(System.Globalization.CultureInfo.InvariantCulture))];
+        ModConfig cfg = ModConfig.Load(ModConfig.FindRepo(r.GetValue(repo), Environment.CurrentDirectory));
+        return new ParallelAcceptance(name => new Session(cfg, name, true, output), output).Run(request, names) ? ExitCode.Ok : ExitCode.Failed;
+    }
+    AcceptanceResult result = new Acceptance(Open(r), output).Run(request);
     return result.Passed ? ExitCode.Ok : ExitCode.Failed;
 }));
 root.Subcommands.Add(accept);

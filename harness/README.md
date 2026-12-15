@@ -53,6 +53,9 @@ current one that holds `oniprobe.json`.
 | `featureRegistry` | no | Full name of a mod type with a static `All` (property or field) listing objects that have `Id`, `Active`, `Wanted`, `Broken`, `ConflictWith`; used by the `features` command, which otherwise answers `ERR no featureRegistry configured` |
 | `defaultSaves` | no | Save file names tried in order when `start` gets no `--save`; then the newest save in the folder |
 | `acceptance` | no | The mod's acceptance folder (Gherkin `.feature` files and step `.cs` files) for `accept`; default `tests/acceptance` |
+| `saves` | no | A repository folder of saves copied into every background run home's test-save folder at each start, after the owner's test saves (a repository save of the same name wins). Saves kept with the mod, for every machine, without touching the player's profile |
+| `acceptanceSave` | no | The save an acceptance run's launches load (a base save: map revealed, nothing pending; the `oni-testing` standard); default: `defaultSaves` |
+| `acceptanceBaseGameSave` | no | The save `@base-game` launches load |
 | `testKit` | no | Repository-relative `.cs` files compiled into every test DLL beside `TestKit.cs` and `TestLab.cs`: the mod's own additions to the `partial` classes `OniTests.Kit` and `OniTests.TestLab` |
 
 What the mod's project must do: `dotnet build <project> -c Release -p:Deploy=true -p:OniUserDir=<Klei folder>` builds and
@@ -101,7 +104,9 @@ repository), the game processes that are not harness instances, and free and tot
 2. **exit 3** when a game that is not a harness instance runs: the owner playing (`OxygenNotIncluded`, or `OniMoono`
    without an `.oniprobe` run home) or another tool; `--allow-others` starts anyway. Other harness instances are allowed;
 3. **exit 4** (memory guard) when available physical memory (Windows: `GlobalMemoryStatusEx`; Linux: `MemAvailable`)
-   is below `--min-free-gb` (default 8: a game takes 6.2-6.9 GB, so about 1.5 GB stays free, or the `ONIPROBE_MIN_FREE_GB` environment variable), or when the running harness instances
+   is below what a start needs: `--min-free-gb` for the new game (default 9, or `ONIPROBE_MIN_FREE_GB`), plus, for
+   each running instance, what it has still to grow to the size of a game with its colony loaded a few times
+   (`ONIPROBE_GAME_GB`, default 9: about 7.5 GB at the first load, 8.3-8.5 GB after the next ones); or when the running harness instances
    number `--max-instances` or more (default `max(1, floor(total GB / 12))`, or `ONIPROBE_MAX_INSTANCES`). The message
    gives free and total GB, the instances running (name, repository, RAM) and these overrides.
 
@@ -212,7 +217,8 @@ Limits:
 - `--run-home` redirects `Application.temporaryCachePath` but not .NET's `Path.GetTempPath()`: `%TEMP%` files are shared
   with the owner's and with other instances.
 - With `--real-steam`, Steam installs subscribed Workshop mods into the run home's `mods` folder; the main menu may then
-  show a "MOD EVENTS" dialog (`send dialogs/close`). The stand-in has no Workshop items.
+  show a "MOD EVENTS" dialog (`send dialogs/close`). The stand-in has no Workshop items until a test declares some
+  (see "Steam" below).
 - `os` input stays foreground-only (it acts on the real desktop).
 - Moono may show a message box once if several Steam installs of the game exist.
 - A launch with under about 1 GB of free RAM failed at start-up with an out-of-memory error; the memory guard keeps far
@@ -227,8 +233,22 @@ Windows, `libsteam_api.so` on Linux), and Steam shows nothing running.
 
 - `SteamStandIn/gen.cs` reads every native function the game's own Steamworks.NET binds
   (`com.rlabrecque.steamworks.net.dll`, 930 in U60) and writes a C file with one export each: a harmless default, except
-  what the game needs to start (Steam running, signed in, the game and every DLC owned, English, app 457140). No
-  Workshop items, no callbacks, nothing sent anywhere.
+  what the game needs to start (Steam running, signed in, the game and every DLC owned, English, app 457140). Nothing
+  is sent anywhere.
+- A test Workshop: no items at start; a test declares them through the stand-in's own exports, which the acceptance
+  helper `OniTests.Acceptance.Workshop` (`acceptance/WorkshopSteps.cs`) calls in the game's process:
+  `OniProbeSteam_SetItem(id, state, folder, time)` (an item with its `EItemState`, subscribed and installed, and its
+  install folder; state 0 forgets it), `OniProbeSteam_Callback(callback, id)` (queues `RemoteStoragePublishedFile`
+  `Subscribed_t` 1321, `Unsubscribed_t` 1322 or `Updated_t` 1330 for the game's next `SteamAPI.RunCallbacks`),
+  `OniProbeSteam_Pending()` and `OniProbeSteam_Version()`. The UGC calls the game makes about items
+  (`GetNumSubscribedItems`, `GetSubscribedItems`, `GetItemState`, `GetItemInstallInfo`) answer from those items, and
+  the details query the game sends for them completes with `k_EResultFail`, so the game installs each from its install
+  folder as a "proxy" mod named by its `mod.yaml` (`SteamUGCService`). The game takes Steam's answers only at the main
+  menu. Steps: "Given the player is subscribed to the Workshop mod "<title>"", "Given the Workshop mod "<title>" is
+  still installed though the player is no longer subscribed to it", "When the player unsubscribes from the Workshop
+  mod ...", "When Steam briefly reports the Workshop mod ... as unsubscribed", "When Steam reports an update to the
+  Workshop mod ...", "Then the Mods screen lists / does not list "<title>"", "Then the game no longer has the Workshop
+  mod ... or its files" ([ACCEPTANCE.md](ACCEPTANCE.md)). Items live in the run home (`workshop-stand-in\<id>`).
 - The tool compiles it once per game build (and generator) into the toolbox cache's `steam-stand-in/<hash>/`
   (`%LOCALAPPDATA%\oni-modding-toolbox` on Windows, `~/.local/share/oni-modding-toolbox` on Linux, or `ONIPROBE_CACHE`).
   Windows: with llvm-mingw (a pinned release, checked against its SHA-256, downloaded once into the cache's `tools`,
@@ -283,6 +303,7 @@ runs), 4 refused (memory), 64 wrong usage or configuration.
 | `log [--since <text>] [--all]` | Player.log lines matching `[<logTag>]`, `[OniProbe]`, `[ERROR]`, `Exception`, `Assert`. Default: only lines added since the previous `log` call (position kept in `state\log.pos`, reset by `start`). `--since` prints from the last line containing the text (pair with `send "mark?text=..."`). |
 | `start --without-mod [--save <path>]` | Launches with the mod's Dev entry disabled for this launch (its `enabledForDlc` emptied; the next plain `start` re-enables it, byte for byte). For "a colony made with the mod loads without it". Tests that use the mod's types cannot run then; tests that use none of them can. |
 | `start --extra-mod <csproj> [--extra-mod <csproj>]` | Also builds, deploys and enables other mods (their project file name is the mod's staticID and assembly name) in the run home. Remembered in the instance's state for the session: `test` then compiles against those DLLs, publicized like the mod. A plain `start` enables none. |
+| `start --content-mod <folder> [--content-mod <folder>]` | Also installs and enables mods without code (content mods: anims, `personalities.json`, translations...) in the run home's `mods\Dev\<folder name>`; the folder name is the staticID. A `make.cs` in the folder is not copied but run once the folder is copied (`dotnet run --file make.cs -- <installed copy> <game folder>`, from the toolbox cache, away from the repository's `Directory.Build.props`) to write files into the installed copy: files made from the game's own install, or generated, which a repository must not hold. A plain `start` removes them again. Background only. Acceptance: the launch tag `@with-mod:<name>`. |
 | `start --main-menu [--no-build]` | Same build/deploy/launch, but no save is loaded: ready once the main menu has answered for 6 s (for the Mods screen and the mod's options dialog). A main-menu "Resume game" click then loads the save the game last loaded, which is a test save copy after any harness session. |
 | `list` | Every harness instance on the machine, other game processes, memory and the start limits. Needs no repository. |
 | `os wheel X Y [--notches -3] --foreground` | Real mouse wheel at game pixel X,Y (negative = scroll down). For scroll views; the first notches right after the window takes focus may go to the camera. |

@@ -12,16 +12,29 @@ public sealed record Instance(string Name, string Repo, string Port, IReadOnlyLi
 }
 
 /// <summary>How many games may run: free memory needed for one more, and the most at once.</summary>
-public sealed record MemoryLimits(double MinFreeGB, int MaxInstances)
+/// <param name="MinFreeGB">Free memory a new game needs for itself.</param>
+/// <param name="MaxInstances">The most games at once.</param>
+/// <param name="GameGB">What one game grows to with a colony loaded a few times: a running game smaller than that
+/// still needs the difference, so it counts against the free memory a new start needs.</param>
+public sealed record MemoryLimits(double MinFreeGB, int MaxInstances, double GameGB)
 {
-    /// <summary>Overrides, else ONIPROBE_MIN_FREE_GB / ONIPROBE_MAX_INSTANCES, else 8 GB free and one game per 12 GB of RAM.</summary>
+    /// <summary>
+    /// Overrides, else ONIPROBE_MIN_FREE_GB / ONIPROBE_MAX_INSTANCES / ONIPROBE_GAME_GB, else 9 GB free, one game per
+    /// 12 GB of RAM and 9 GB a game.
+    /// </summary>
     public static MemoryLimits For(MemoryInfo mem, double? minFreeGB = null, int? maxInstances = null)
     {
-        double min = minFreeGB ?? (double.TryParse(Environment.GetEnvironmentVariable("ONIPROBE_MIN_FREE_GB"), CultureInfo.InvariantCulture, out double e) ? e : 8);
+        double min = minFreeGB ?? Env("ONIPROBE_MIN_FREE_GB") ?? 9;
         int max = maxInstances ?? (int.TryParse(Environment.GetEnvironmentVariable("ONIPROBE_MAX_INSTANCES"), CultureInfo.InvariantCulture, out int m) && m > 0
             ? m : Math.Max(1, (int)Math.Floor(mem.TotalGB / 12)));
-        return new MemoryLimits(min, max);
+        return new MemoryLimits(min, max, Env("ONIPROBE_GAME_GB") ?? 9);
     }
+
+    /// <summary>Free memory a new game needs: its own, plus what the running games have still to grow.</summary>
+    public double NeededGB(IEnumerable<Instance> running) => MinFreeGB + running.Sum(i => Math.Max(0, GameGB - i.RamGB));
+
+    private static double? Env(string name) =>
+        double.TryParse(Environment.GetEnvironmentVariable(name), CultureInfo.InvariantCulture, out double v) && v > 0 ? v : null;
 }
 
 /// <summary>
@@ -142,7 +155,7 @@ public static partial class Instances
         {
             output.WriteLine("other game processes: none");
         }
-        output.WriteLine(string.Format(CultureInfo.InvariantCulture, "memory: {0} GB free of {1} GB; a start needs {2} GB free; at most {3} instance(s) at once", mem.FreeGB, mem.TotalGB, lim.MinFreeGB, lim.MaxInstances));
+        output.WriteLine(string.Format(CultureInfo.InvariantCulture, "memory: {0} GB free of {1} GB; a start needs {2} GB free (a game grows to about {4} GB); at most {3} instance(s) at once", mem.FreeGB, mem.TotalGB, Math.Round(lim.NeededGB(inst), 1), lim.MaxInstances, lim.GameGB));
     }
 
     [GeneratedRegex("""--run-home\s+(?:"([^"]+)"|(\S+))""")]

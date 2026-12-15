@@ -26,7 +26,10 @@ AutoEject and Health"), in the mod repository's root:
    "@option:" <acceptance folder>` and the options class) and say which ids you ran.
 4. **The run.** MCP `accept` with `options: "AutoEject,UnburyItems"`, or `dotnet oniprobe accept --option AutoEject
    --option UnburyItems` (no option: every spec). It builds, launches as many background games as the scenarios
-   need, one after the other, runs each scenario and its control run, and stops. Minutes to an hour: from a shell,
+   need, one after the other, runs each scenario and its control run (in a random order within a launch; the report
+   gives the seed, `--seed` repeats it), and stops. A full run (no option) adds the toolbox's generic health specs;
+   `--health` runs only them; `--parallel 2` shares the specs out over two games at once (when memory allows two),
+   and the end of the run lists what is now failing or passing since the last run. Minutes to an hour: from a shell,
    run it in the background and wait for it to end. It refuses to start while the player's own game runs, or when
    memory is short: report that rather than working around it. Before starting, `dotnet oniprobe list` (MCP
    `instances`): when another harness game is running, wait for it to end unless the user says otherwise.
@@ -38,6 +41,7 @@ AutoEject and Health"), in the mod repository's root:
    report (`report.md` and `junit.xml` in the instance's `acceptance/<date>/` folder). Do not re-run a failure
    unasked: the run already retried it once. The run also updates `<acceptance>/results/` (the game build and mod
    version each spec last passed on); mention it, and commit it when the repository's habit or the user says so.
+   A scenario listed as having left the colony changed is a spec bug to report (the standard, "Sharing a colony").
 
 ## Set up a mod repository
 
@@ -45,7 +49,8 @@ What a mod repository needs for the harness (ask before adding these files to a 
 
 - `oniprobe.json` at the root: `modId` (the mod's staticID), `project` (the mod's `.csproj`), `testSaves` (the folder
   under the game's `save_files` holding the saves tests may load), `logTag` (the mod's log prefix), `defaultSaves`,
-  optionally `featureRegistry`, `testKit` (C# helper files), `acceptance` (the specs folder).
+  optionally `featureRegistry`, `testKit` (C# helper files), `acceptance` (the specs folder), `saves` (a repository
+  folder of saves copied into every run home) and `acceptanceSave` (the base save acceptance runs load).
 - `.config/dotnet-tools.json` pinning `oniprobe` (step 2 above), and `.mcp.json` registering its MCP server:
   `{"mcpServers":{"oniprobe":{"command":"dotnet","args":["tool","run","oniprobe","mcp"]}}}`.
 - For `@option:` specs, the mod's hooks that read and set its options during a run (a class deriving from
@@ -90,13 +95,16 @@ Without the MCP server, the same from a shell in the mod repository: `dotnet oni
 
 - **Instances.** Name them (`a`, `b`, ...): each has its own run home under `<repo>\.oniprobe\<instance>\` and port.
   Several may run at once (one per agent or task). Always `stop` what you started; check `instances` first.
-- **Memory.** Each game takes 6-7 GB. A start is refused when free memory is under 8 GB or the cap (one per 12 GB of
+- **Memory.** Each game takes 7.5-9 GB (it grows by about 1 GB at its second colony load, then stays flat). A start is
+  refused when free memory is under 9 GB plus what the running games have still to grow, or the cap (one per 12 GB of
   RAM) is reached; do not override the guard to squeeze in another game, finish or stop one instead.
 - **Never the player's game.** A start is refused while the player's own game runs. A game started by another agent's
   older harness shows as "not a harness instance": `--allow-others` starts beside it, leave it running.
-- **No Steam.** Test games run on an offline Steam stand-in (all DLCs owned, no Workshop items), so they never take
-  the player's Steam session on another device (a Steam Deck). `--real-steam` (command line only) signs a test game in;
-  only for something that needs the Workshop or Steam itself, and only when the player is not playing elsewhere.
+- **No Steam.** Test games run on an offline Steam stand-in (all DLCs owned, no Workshop items until a test declares
+  some: the Workshop steps of `harness/ACCEPTANCE.md`), so they never take the player's Steam session on another
+  device (a Steam Deck). `--real-steam` (command line only) signs a test game in; only for something the test
+  Workshop cannot show, and only when the player is not playing elsewhere. Another mod's content (a hairstyle pack, a
+  translation) for a launch: `start --content-mod <folder>`, or the acceptance tag `@with-mod:<name>`.
 - **Batch.** Few launches, many checks per launch; a test takes steps in its argument (`"setup;run;check"`).
 - **What the harness cannot confirm**: looks with real fonts at the player's scale, real mouse and controller feel,
   touch. List those for the player.
@@ -128,11 +136,15 @@ the test changes in `finally`. Never `Debug.LogError` (the game opens its crash 
 A mod's behaviour specs, in Gherkin (`.feature` files in the folder `oniprobe.json` names as `acceptance`), with C#
 step definitions run in the game. They run when asked, above all after a game update; never on their own per change.
 A scenario tagged `@option:<Id>` also runs with that option off and must fail then, which proves it observes the
-feature. Writing specs and steps, tags, verdicts, the common steps: `<toolbox>/harness/ACCEPTANCE.md`.
+feature.
+
+Before writing or planning specs, read [reference/acceptance-standard.md](reference/acceptance-standard.md): how many
+scenarios an option gets (its tier), how to write one, how scenarios share a colony (new Duplicants, labs, cleanups),
+and the mod's acceptance plan. The mechanics (tags, steps, verdicts, the common steps): `<toolbox>/harness/ACCEPTANCE.md`.
 
 ## Machine settings
 
 - `GameManaged`: the game's Managed folder (or the mod's `_refs\managed-<build>`), for building tests.
 - `ONIPROBE_TEST_SAVES`: this machine's test-save folder under `save_files` when it differs from `oniprobe.json` (set it
   as a user environment variable on that machine; a start that finds no save names the folders there).
-- `ONIPROBE_MIN_FREE_GB`, `ONIPROBE_MAX_INSTANCES`: the memory guard, for a machine with less or more RAM.
+- `ONIPROBE_MIN_FREE_GB`, `ONIPROBE_MAX_INSTANCES`, `ONIPROBE_GAME_GB`: the memory guard, for a machine with less or more RAM.

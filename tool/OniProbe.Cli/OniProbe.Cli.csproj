@@ -21,7 +21,7 @@
   <ItemGroup>
     <None Include="..\..\harness\README.md" Pack="true" PackagePath="\" Visible="false" />
     <!-- In the tool's own folder, where HarnessFiles finds them: harness\..., and kit\OniGamePaths.props beside it. -->
-    <HarnessContent Include="..\..\harness\Directory.Build.props;..\..\harness\OniProbe\*.cs;..\..\harness\OniProbe\*.csproj;..\..\harness\OniProbe\*.yaml;..\..\harness\tests\*.cs;..\..\harness\tests\*.csproj;..\..\harness\acceptance\*.cs;..\..\harness\SteamStandIn\gen.cs" />
+    <HarnessContent Include="..\..\harness\Directory.Build.props;..\..\harness\OniProbe\*.cs;..\..\harness\OniProbe\*.csproj;..\..\harness\OniProbe\*.yaml;..\..\harness\tests\*.cs;..\..\harness\tests\*.csproj;..\..\harness\acceptance\*.cs;..\..\harness\acceptance\generic\*.feature;..\..\harness\SteamStandIn\gen.cs" />
     <None Include="@(HarnessContent)" Link="harness\$([MSBuild]::MakeRelative('$(MSBuildThisFileDirectory)..\..\harness\', '%(FullPath)'))" CopyToOutputDirectory="PreserveNewest" Visible="false" />
     <None Include="..\..\kit\OniGamePaths.props" Link="kit\OniGamePaths.props" CopyToOutputDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>

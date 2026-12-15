@@ -51,9 +51,11 @@ public sealed partial class Session
         MemoryInfo mem = platform.Memory();
         MemoryLimits lim = MemoryLimits.For(mem, o.MinFreeGB, o.MaxInstances);
         List<string> why = [];
-        if (mem.FreeGB < lim.MinFreeGB)
+        double needed = lim.NeededGB(inst);
+        if (mem.FreeGB < needed)
         {
-            why.Add($"only {F(mem.FreeGB)} GB of {F(mem.TotalGB)} GB free, {F(lim.MinFreeGB)} GB needed");
+            why.Add($"only {F(mem.FreeGB)} GB of {F(mem.TotalGB)} GB free, {F(needed)} GB needed"
+                + (needed > lim.MinFreeGB ? $" ({F(lim.MinFreeGB)} for this game, the rest for the running ones to grow to {F(lim.GameGB)} GB each)" : ""));
         }
         if (inst.Count >= lim.MaxInstances)
         {
@@ -63,7 +65,7 @@ public sealed partial class Session
         {
             throw new HarnessException($"refusing to start: {string.Join("; ", why)}. Nothing was started or changed.\n"
                 + (inst.Count > 0 ? "harness instances running:\n" + string.Join('\n', inst.Select(i => "  " + i.Describe())) : "harness instances running: none")
-                + "\noverride: --min-free-gb <n> and --max-instances <n> (or ONIPROBE_MIN_FREE_GB / ONIPROBE_MAX_INSTANCES), or stop an instance first.", ExitCode.RefusedMemory);
+                + "\noverride: --min-free-gb <n> and --max-instances <n> (or ONIPROBE_MIN_FREE_GB / ONIPROBE_MAX_INSTANCES / ONIPROBE_GAME_GB), or stop an instance first.", ExitCode.RefusedMemory);
         }
         output.WriteLine($"memory: {F(mem.FreeGB)} GB free of {F(mem.TotalGB)} GB; harness instances running: {inst.Count} (max {lim.MaxInstances})");
     }
@@ -99,6 +101,10 @@ public sealed partial class Session
         {
             CopyTree(OwnerTestDir, TestDir, o.FreshSaves);
         }
+        if (Background && Config.RepoSaves != null && Directory.Exists(Config.RepoSaves))
+        {
+            CopyTree(Config.RepoSaves, TestDir, mirror: false);
+        }
         if (saveName.Length == 0)
         {
             saveName = DefaultSave(TestDir) ?? "";
@@ -117,6 +123,7 @@ public sealed partial class Session
             output.WriteLine($"built and deployed into the run home in {total.Elapsed.TotalSeconds:F0} s");
         }
         DeployExtraMods(o);
+        DeployContentMods(o);
         foreach (string m in new[] { Config.ModId, ModConfig.ProbeId })
         {
             string dll = Path.Combine(DevDir, m, m + ".dll");
@@ -201,6 +208,10 @@ public sealed partial class Session
     /// <summary>The original player through Steam, in the real profile.</summary>
     private void StartForeground(StartOptions o)
     {
+        if (o.ContentMods.Count > 0)
+        {
+            throw new HarnessException("content mods are installed only into a background run home, never into the player's profile", ExitCode.Usage);
+        }
         using StartLock startLock = new(output);
         AssertCanStart(o);
         string save = o.Save ?? (DefaultSave(TestDir) is string dn ? Path.Combine(TestDir, dn) : throw new HarnessException($"no save in {TestDir} (put test saves there or pass --save)", ExitCode.Usage));
@@ -348,6 +359,7 @@ public sealed partial class Session
             ours.Add(Config.ModId);
         }
         ours.AddRange(ExtraMods().Select(x => x.Name));
+        ours.AddRange(ContentModNames(o));
         return ours;
     }
 

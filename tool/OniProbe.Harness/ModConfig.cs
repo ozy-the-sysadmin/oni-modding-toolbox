@@ -31,6 +31,12 @@ public sealed partial class ModConfig
     public required string AcceptanceDir { get; init; }
     /// <summary>The save loaded for @base-game scenarios that name none.</summary>
     public string? AcceptanceBaseGameSave { get; init; }
+    /// <summary>The save an acceptance run's other launches load (a base save: map revealed, nothing pending); null:
+    /// the instance's default save.</summary>
+    public string? AcceptanceSave { get; init; }
+    /// <summary>Absolute path of a folder of the repository whose saves are copied into every run home's test-save
+    /// folder (after the player's test saves, so a repository save wins); null when the file names none.</summary>
+    public string? RepoSaves { get; init; }
 
     /// <summary>Reads the configuration of the repository at <paramref name="repoRoot"/>.</summary>
     public static ModConfig Load(string repoRoot)
@@ -70,6 +76,8 @@ public sealed partial class ModConfig
             TestKit = [.. Strs(root, "testKit").Select(p => Path.GetFullPath(Path.Combine(repoRoot, p)))],
             AcceptanceDir = Path.GetFullPath(Path.Combine(repoRoot, Str(root, "acceptance") ?? "tests/acceptance")),
             AcceptanceBaseGameSave = Str(root, "acceptanceBaseGameSave"),
+            AcceptanceSave = Str(root, "acceptanceSave"),
+            RepoSaves = Str(root, "saves") is string saves ? Path.GetFullPath(Path.Combine(repoRoot, saves)) : null,
         };
     }
 

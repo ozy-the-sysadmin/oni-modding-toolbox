@@ -186,7 +186,7 @@ it off, saved data that survives removal.
   you find.
 - **Testing.** Batch checks, few launches; background under Moono with an isolated run home only; never touch the
   player's real profile, saves or other mods; never launch while the player's own game runs. Several harness
-  instances may run side by side (one per agent or task), within the memory guard: each game takes 6-7 GB. Looks and
+  instances may run side by side (one per agent or task), within the memory guard: each game takes 7.5-9 GB. Looks and
   real-mouse behaviour must be confirmed on the original player. Details: the `oni-testing` skill.
 - **Other mods.** Never depend on another mod, and do not discuss other Workshop mods' numeric ids with the owner.
   Listing a mod's `staticID` in `ConflictingMods` is fine even when that id is numeric (a Workshop mod without its
