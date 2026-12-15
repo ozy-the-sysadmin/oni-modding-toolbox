@@ -103,9 +103,12 @@ public static class GravitasSteps
   with its type and place). A last parameter of type `DataTable` or `DocString` gets the step's table or doc string.
 - `ScenarioContext` holds what steps share: named objects (`Objects["the Duplicant"]`), values, `OnCleanup(...)`
   (runs after the scenario, pass or fail), `Note(...)` (a line in the output).
-- The mod's hooks: one class deriving from `AcceptanceMod` (`OptionIds`, `GetOption`, `SetOption`, and
-  `NeedsRestart`: a control run cannot turn off an option that needs a restart, and reports `n/a`), used by `@option:`
-  tags and by `Given every option is on`.
+- The mod's hooks: one class deriving from `AcceptanceMod`, used by `@option:` tags and by `Given every option is on`:
+  `OptionIds`, `GetOption`, `SetOption` (at run time), and for options that need a restart:
+  - `NeedsRestartToTurnOn` with `SetOptionsAtLoad` (write the options to the mod's settings for the next start): a
+    scenario tagged with such an option runs in a launch started with it on (the run turns it on at the main menu,
+    restarts, and puts the settings back after);
+  - `NeedsRestart`: turning it off needs a restart too, so a control run cannot test it and reports `n/a`.
 - Failure messages say what is wrong, with what was seen ("the Refrigerator does not accept Meal Lice; it accepts
   Pikeapple (HardSkinBerry)"), never the expectation again.
 - `{item}` and `{element}` take the name the game shows or the id; a name several items share (every food has a
@@ -150,6 +153,5 @@ In order of value (see the research notes):
 2. **Clicks a player could make.** A UI click step checks that the element is the topmost under the pointer; the probe's
    `ui/click` does not.
 3. **A baseline without the mod** for log signatures, so load-time errors count too.
-4. **Options at load.** A launch with every option on from the start, for options that need a restart.
 5. **Known issues file:** narrow, reviewed failures that read as `known` instead of `fail`, removed with the fix.
 6. **A list of the test saves** with their hash, game build, DLC and the specs that use them.

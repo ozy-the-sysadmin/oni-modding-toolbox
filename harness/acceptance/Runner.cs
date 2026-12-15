@@ -28,8 +28,17 @@ namespace OniTests.Acceptance
         /// <summary>The current value of an on/off option.</summary>
         public abstract bool GetOption(string id);
 
-        /// <summary>True when turning the option on or off takes effect only after a restart: a control run cannot test it.</summary>
+        /// <summary>True when turning the option off takes effect only after a restart: a control run cannot test it.</summary>
         public virtual bool NeedsRestart(string id) => false;
+
+        /// <summary>True when turning the option on takes effect only after a restart: a scenario that needs it on runs in a
+        /// launch started with it on (<see cref="SetOptionsAtLoad"/>).</summary>
+        public virtual bool NeedsRestartToTurnOn(string id) => NeedsRestart(id);
+
+        /// <summary>Writes these on/off options to the mod's settings file, as its options screen's OK does, for the next
+        /// start only (the running game may ignore them). Needed for options that need a restart.</summary>
+        public virtual void SetOptionsAtLoad(IDictionary<string, bool> values) =>
+            throw new NotSupportedException("the mod's AcceptanceMod does not implement SetOptionsAtLoad");
     }
 
     /// <summary>The running scenario: what its steps share. Reset before each scenario.</summary>
@@ -90,9 +99,14 @@ namespace OniTests.Acceptance
                 List(arg.Substring(5), output);
                 yield break;
             }
+            if (arg.StartsWith("restart:") || arg.StartsWith("atload:"))
+            {
+                AtLoad(arg, output);
+                yield break;
+            }
             if (!arg.StartsWith("run:"))
             {
-                output.Append("ERR use list:<feature> or run:<feature>#<index>[:control]\n");
+                output.Append("ERR use list:<feature>, run:<feature>#<index>[:control], restart:<ids> or atload:<id>=0|1,...\n");
                 yield break;
             }
             string spec = arg.Substring(4);
@@ -221,6 +235,40 @@ namespace OniTests.Acceptance
             }
             output.Append("VERDICT ").Append(verdict).Append(reason.Length > 0 ? " " + reason.Replace('\n', ' ') : "").Append('\n');
             output.Append(verdict == "pass" ? "RESULT PASS 1/1\n" : "RESULT FAIL 1/1 failed\n");
+        }
+
+        // restart:<a,b>: prints RESTART <id> for each that needs a restart to turn on. atload:<a>=1,<b>=0: writes them for the next
+        // start and prints WAS <id>=<0|1>, the values they had.
+        private static void AtLoad(string arg, StringBuilder output)
+        {
+            AcceptanceMod mod = FindMod();
+            string[] items = arg.Substring(arg.IndexOf(':') + 1).Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+            if (mod == null)
+            {
+                output.Append(arg.StartsWith("restart:") ? "" : "ERR the mod has no AcceptanceMod class\n");
+                return;
+            }
+            try
+            {
+                if (arg.StartsWith("restart:"))
+                {
+                    foreach (string id in items.Where(mod.NeedsRestartToTurnOn)) output.Append("RESTART ").Append(id).Append('\n');
+                    return;
+                }
+                var values = new Dictionary<string, bool>();
+                foreach (string item in items)
+                {
+                    string[] kv = item.Split('=');
+                    output.Append("WAS ").Append(kv[0]).Append('=').Append(mod.GetOption(kv[0]) ? "1" : "0").Append('\n');
+                    values[kv[0]] = kv[1] == "1";
+                }
+                mod.SetOptionsAtLoad(values);
+                output.Append("ok\n");
+            }
+            catch (Exception e)
+            {
+                output.Append("ERR ").Append(e.Message).Append('\n');
+            }
         }
 
         private static AcceptanceMod FindMod()

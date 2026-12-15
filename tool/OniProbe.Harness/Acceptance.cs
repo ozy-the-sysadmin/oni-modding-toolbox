@@ -16,7 +16,7 @@ public sealed class ScenarioRun
     public required string Name { get; init; }
     public required IReadOnlyList<string> Tags { get; init; }
     /// <summary>The launch it needs: "default", or its sorted launch tags (base-game, without-mod, save:...).</summary>
-    public required string Launch { get; init; }
+    public required string Launch { get; set; }
     public required IReadOnlyList<string> Options { get; init; }
     public required int TimeoutSeconds { get; init; }
     /// <summary>pass, fail, flaky, blocked or skipped; empty until run.</summary>
@@ -142,6 +142,21 @@ public sealed partial class Acceptance(Session session, TextWriter output)
         {
             scenarios.RemoveAll(s => !s.Options.Any(o => options.Contains(o["option:".Length..], StringComparer.OrdinalIgnoreCase)));
         }
+        // An option that needs a restart cannot be turned on in a running colony: its scenarios run in a launch that
+        // starts with it on.
+        string[] optionIds = [.. scenarios.SelectMany(s => s.Options).Select(o => o["option:".Length..]).Distinct(StringComparer.Ordinal)];
+        if (optionIds.Length > 0)
+        {
+            HashSet<string> restart = [.. Regex.Matches(Runner("restart:" + string.Join(',', optionIds), 60) ?? "", @"(?m)^RESTART (\S+)").Select(m => m.Groups[1].Value)];
+            foreach (ScenarioRun s in scenarios)
+            {
+                string[] atLoad = [.. s.Options.Select(o => o["option:".Length..]).Where(restart.Contains).Order(StringComparer.Ordinal)];
+                if (atLoad.Length > 0)
+                {
+                    s.Launch = s.Launch == "default" ? "options:" + string.Join(',', atLoad) : s.Launch + " options:" + string.Join(',', atLoad);
+                }
+            }
+        }
         foreach (ScenarioRun s in scenarios.Where(s => s.Tags.Contains("original-player") || s.Tags.Contains("skip")))
         {
             s.Verdict = "skipped";
@@ -194,6 +209,7 @@ public sealed partial class Acceptance(Session session, TextWriter output)
                 output.WriteLine($"   {s.Verdict}{(s.Control.Length > 0 ? ", control " + s.Control : "")}{(s.Reason.Length > 0 ? " -- " + s.Reason : "")}");
             }
         }
+        RestoreOptions();
         if (startedHere)
         {
             session.Stop();
@@ -254,7 +270,13 @@ public sealed partial class Acceptance(Session session, TextWriter output)
 
     private void StartLaunch(string key)
     {
+        RestoreOptions();
         string[] parts = key.Split(' ');
+        string? atLoad = parts.FirstOrDefault(t => t.StartsWith("options:", StringComparison.Ordinal))?[8..];
+        if (atLoad != null)
+        {
+            WriteOptionsAtLoad(atLoad.Split(',').ToDictionary(id => id, _ => true));
+        }
         string? save = parts.FirstOrDefault(t => t.StartsWith("save:", StringComparison.Ordinal))?[5..];
         bool baseGame = parts.Contains("base-game");
         StartOptions o = new()
@@ -270,6 +292,43 @@ public sealed partial class Acceptance(Session session, TextWriter output)
         }
         output.WriteLine($"== launch: {key}");
         session.Start(o);
+    }
+
+    // The options a launch turned on, with the values they had: written back before the next launch and at the end, so
+    // the run home keeps its settings.
+    private Dictionary<string, bool> optionsToRestore = [];
+
+    private void WriteOptionsAtLoad(Dictionary<string, bool> values)
+    {
+        if (!session.IsRunning)
+        {
+            session.Start(new StartOptions { NoBuild = true, MainMenu = true });
+        }
+        string spec = string.Join(',', values.Select(kv => kv.Key + "=" + (kv.Value ? "1" : "0")));
+        string reply = Runner("atload:" + spec, 60) ?? "";
+        if (!reply.Contains("ok", StringComparison.Ordinal))
+        {
+            throw new HarnessException($"could not set the options {spec} for the next start: {reply.Trim()}", ExitCode.Failed);
+        }
+        foreach (Match m in Regex.Matches(reply, @"(?m)^WAS (\S+)=([01])"))
+        {
+            optionsToRestore.TryAdd(m.Groups[1].Value, m.Groups[2].Value == "1");
+        }
+        session.Stop();
+    }
+
+    private void RestoreOptions()
+    {
+        if (optionsToRestore.Count == 0 || !session.IsRunning)
+        {
+            return;
+        }
+        string spec = string.Join(',', optionsToRestore.Select(kv => kv.Key + "=" + (kv.Value ? "1" : "0")));
+        if (!(Runner("atload:" + spec, 60) ?? "").Contains("ok", StringComparison.Ordinal))
+        {
+            output.WriteLine($"could not put the options back ({spec}): set them in the run home's settings");
+        }
+        optionsToRestore = [];
     }
 
     private string? Runner(string arg, int timeoutSeconds) =>
