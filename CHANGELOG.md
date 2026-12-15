@@ -3,6 +3,13 @@
 Each released version is a git tag `v<version>`; mods name the version they use (see
 `plugin/skills/oni-modding/reference/toolbox-versions.md`).
 
+## Unreleased
+
+- New skill `oni-duplicants`: adding Duplicants to a mod (personality rules, a new hairstyle in the game's hair layer
+  plus a second layer for long hair, PSD mannequins, the catalog face), with its program `oni-duplicants`
+  (`plugin/skills/oni-duplicants/tool/`): hair sheets, cutting, repairs, PSD mannequins and read-back, front split,
+  face sheets and catalog icons, one confirmed Gemini call.
+
 ## 0.10.1 (2026-12-14)
 
 - `oniprobe accept --option <Id>` (repeatable; MCP `accept` `options`): only the specs of those mod options, chosen
