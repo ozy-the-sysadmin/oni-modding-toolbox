@@ -53,6 +53,9 @@ current one that holds `oniprobe.json`.
 | `featureRegistry` | no | Full name of a mod type with a static `All` (property or field) listing objects that have `Id`, `Active`, `Wanted`, `Broken`, `ConflictWith`; used by the `features` command, which otherwise answers `ERR no featureRegistry configured` |
 | `defaultSaves` | no | Save file names tried in order when `start` gets no `--save`; then the newest save in the folder |
 | `acceptance` | no | The mod's acceptance folder (Gherkin `.feature` files and step `.cs` files) for `accept`; default `tests/acceptance` |
+| `saves` | no | A repository folder of saves copied into every background run home's test-save folder at each start, after the owner's test saves (a repository save of the same name wins). Saves kept with the mod, for every machine, without touching the player's profile |
+| `acceptanceSave` | no | The save an acceptance run's launches load (a base save: map revealed, nothing pending; the `oni-testing` standard); default: `defaultSaves` |
+| `acceptanceBaseGameSave` | no | The save `@base-game` launches load |
 | `testKit` | no | Repository-relative `.cs` files compiled into every test DLL beside `TestKit.cs` and `TestLab.cs`: the mod's own additions to the `partial` classes `OniTests.Kit` and `OniTests.TestLab` |
 
 What the mod's project must do: `dotnet build <project> -c Release -p:Deploy=true -p:OniUserDir=<Klei folder>` builds and

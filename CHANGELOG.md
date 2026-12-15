@@ -8,6 +8,8 @@ Each released version is a git tag `v<version>`; mods name the version they use 
 - `accept --parallel <n>` shares an acceptance run out over several instances at once (built once, starts staggered
   and waiting for memory), and every acceptance run ends with the scenarios now failing and now passing since the
   last run: after a game update, what it broke.
+- `oniprobe.json` gains `saves`, a repository folder of saves copied into every run home (saves kept with the mod,
+  for any machine, never in the player's profile), and `acceptanceSave`, the base save acceptance launches load.
 
 ## 0.11.0 (2026-12-15)
 

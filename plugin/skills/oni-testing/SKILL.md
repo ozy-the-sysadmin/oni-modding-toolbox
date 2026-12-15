@@ -49,7 +49,8 @@ What a mod repository needs for the harness (ask before adding these files to a 
 
 - `oniprobe.json` at the root: `modId` (the mod's staticID), `project` (the mod's `.csproj`), `testSaves` (the folder
   under the game's `save_files` holding the saves tests may load), `logTag` (the mod's log prefix), `defaultSaves`,
-  optionally `featureRegistry`, `testKit` (C# helper files), `acceptance` (the specs folder).
+  optionally `featureRegistry`, `testKit` (C# helper files), `acceptance` (the specs folder), `saves` (a repository
+  folder of saves copied into every run home) and `acceptanceSave` (the base save acceptance runs load).
 - `.config/dotnet-tools.json` pinning `oniprobe` (step 2 above), and `.mcp.json` registering its MCP server:
   `{"mcpServers":{"oniprobe":{"command":"dotnet","args":["tool","run","oniprobe","mcp"]}}}`.
 - For `@option:` specs, the mod's hooks that read and set its options during a run (a class deriving from
