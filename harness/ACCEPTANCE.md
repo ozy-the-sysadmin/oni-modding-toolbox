@@ -30,8 +30,9 @@ covers, and stops when none has one.
   option off and without the mod. They cover every option, spec or not.
 - Compiles the runner (`harness\acceptance\`), the mod's step files and the test kit into one assembly, asks the game
   for the scenarios, then runs them one per call, grouped by launch: the default save first, then each other launch
-  (`@base-game`, `@every-option-on`, `@every-option-off`, `@without-mod`), then the launches that load a save
-  (`@save:<file>`, which an earlier launch may have written), stopping and starting the instance between them.
+  (`@base-game`, `@every-option-on`, `@every-option-off`, `@without-mod`, `@with-mod:<name>`), then the launches that
+  load a save (`@save:<file>`, which an earlier launch may have written), stopping and starting the instance between
+  them.
 - `--parallel <n>` shares the features out over n instances (named after `-i`: a, a2, a3...), heaviest first, each
   to the least loaded: a feature weighs two runs per scenario plus a launch when it needs its own. The mod is built
   once and deployed into each run home; each instance then runs its share as an ordinary run in its own oniprobe
@@ -107,7 +108,9 @@ Feature: Auto eject
   buildings and earlier labs; `Given a finished <building> in the lab` places buildings left to right on its floor.
 - **Tags:** `@option:<Id>` (on for the run, off for the control run; on the feature or the scenario), `@base-game`,
   `@save:<file>`, `@without-mod`, `@every-option-on`, `@every-option-off` (the launch starts with every option on, or
-  off, at load), `@fresh` (the launch's save loaded again first), `@no-control` (no control run: the rule holds with the option
+  off, at load), `@with-mod:<name>` (the launch also has the acceptance folder's content mod `mods/<name>/` installed
+  and enabled, as `start --content-mod` does; its `make.cs` writes files a repository must not hold, such as anims),
+  `@fresh` (the launch's save loaded again first), `@no-control` (no control run: the rule holds with the option
   off by design, such as "a built one keeps working when the option is turned off"), `@timeout:<seconds>` (default 600),
   `@original-player`, `@skip`, `@allow-log-errors`.
 - How many scenarios, how to word them, how they share a colony: the `oni-testing` skill's

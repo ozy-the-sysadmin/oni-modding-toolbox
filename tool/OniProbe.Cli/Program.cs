@@ -55,6 +55,7 @@ Option<bool> noBuild = new("--no-build") { Description = "Do not build and deplo
 Option<bool> mainMenu = new("--main-menu") { Description = "Stop at the main menu instead of loading a save" };
 Option<bool> withoutMod = new("--without-mod") { Description = "Start with the mod under test disabled" };
 Option<string[]> extraMod = new("--extra-mod") { Description = "Another mod's .csproj to build, deploy and enable beside the mod (repeatable)", AllowMultipleArgumentsPerToken = true };
+Option<string[]> contentMod = new("--content-mod") { Description = "A folder holding a mod without code (and maybe a make.cs writing its files) to install and enable in the run home (repeatable)", AllowMultipleArgumentsPerToken = true };
 Option<bool> baseGame = new("--base-game") { Description = "The base game instead of Spaced Out" };
 Option<bool> freshSaves = new("--fresh-saves") { Description = "Copy the test saves again, dropping saves a test wrote" };
 Option<string> size = new("--size") { Description = "The game's window size, WIDTHxHEIGHT", DefaultValueFactory = _ => "2560x1440" };
@@ -79,7 +80,7 @@ priority.AcceptOnlyFromAmong("Idle", "BelowNormal", "Normal");
 
 Command start = new("start", "Build and deploy the mod and the probe, launch the game in the background and load a test save")
 {
-    save, noBuild, mainMenu, withoutMod, extraMod, baseGame, freshSaves, size, maxFps, keepDialogs, allowOthers, minFreeGB, maxInstances,
+    save, noBuild, mainMenu, withoutMod, extraMod, contentMod, baseGame, freshSaves, size, maxFps, keepDialogs, allowOthers, minFreeGB, maxInstances,
     moono, moonoArg, realSteam, headless, keepOnTop, noMinimize, lockInput, gameTweak, vsyncOff, windowMode, priority, timeout,
 };
 start.SetAction(r => Guard(() =>
@@ -96,6 +97,7 @@ start.SetAction(r => Guard(() =>
         MainMenu = r.GetValue(mainMenu),
         WithoutMod = r.GetValue(withoutMod),
         ExtraMods = r.GetValue(extraMod) ?? [],
+        ContentMods = r.GetValue(contentMod) ?? [],
         BaseGame = r.GetValue(baseGame),
         FreshSaves = r.GetValue(freshSaves),
         Width = w,

@@ -123,6 +123,7 @@ public sealed partial class Session
             output.WriteLine($"built and deployed into the run home in {total.Elapsed.TotalSeconds:F0} s");
         }
         DeployExtraMods(o);
+        DeployContentMods(o);
         foreach (string m in new[] { Config.ModId, ModConfig.ProbeId })
         {
             string dll = Path.Combine(DevDir, m, m + ".dll");
@@ -207,6 +208,10 @@ public sealed partial class Session
     /// <summary>The original player through Steam, in the real profile.</summary>
     private void StartForeground(StartOptions o)
     {
+        if (o.ContentMods.Count > 0)
+        {
+            throw new HarnessException("content mods are installed only into a background run home, never into the player's profile", ExitCode.Usage);
+        }
         using StartLock startLock = new(output);
         AssertCanStart(o);
         string save = o.Save ?? (DefaultSave(TestDir) is string dn ? Path.Combine(TestDir, dn) : throw new HarnessException($"no save in {TestDir} (put test saves there or pass --save)", ExitCode.Usage));
@@ -354,6 +359,7 @@ public sealed partial class Session
             ours.Add(Config.ModId);
         }
         ours.AddRange(ExtraMods().Select(x => x.Name));
+        ours.AddRange(ContentModNames(o));
         return ours;
     }
 

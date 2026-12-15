@@ -113,7 +113,7 @@ public sealed partial class Acceptance(Session session, TextWriter output)
         IReadOnlyList<string> options = request.Options;
         List<string> features = Features(request);
         List<string> stepFiles = [.. Directory.EnumerateFiles(cfg.AcceptanceDir, "*.cs", SearchOption.AllDirectories)
-            .Where(f => !Regex.IsMatch(f, @"[\\/](obj|bin|results)[\\/]"))];
+            .Where(f => !Regex.IsMatch(f, @"[\\/](obj|bin|results)[\\/]") && !IsContentModFile(cfg, f))];
         if (request.CompileOnly)
         {
             session.BuildAndDeploy();
@@ -363,10 +363,22 @@ public sealed partial class Acceptance(Session session, TextWriter output)
 
     internal static string LaunchKey(IEnumerable<string> tags)
     {
-        List<string> k = [.. tags.Where(t => t is "base-game" or "without-mod" or "every-option-on" or "every-option-off" || t.StartsWith("save:", StringComparison.Ordinal))
+        List<string> k = [.. tags.Where(t => t is "base-game" or "without-mod" or "every-option-on" or "every-option-off"
+            || t.StartsWith("save:", StringComparison.Ordinal) || t.StartsWith(WithModTag, StringComparison.Ordinal))
             .Distinct().Order(StringComparer.Ordinal)];
         return k.Count == 0 ? "default" : string.Join(' ', k);
     }
+
+    /// <summary>A launch tag: <c>@with-mod:&lt;name&gt;</c> installs and enables the content mod in the acceptance folder's
+    /// <c>mods/&lt;name&gt;/</c> for that launch.</summary>
+    private const string WithModTag = "with-mod:";
+
+    /// <summary>The folder of the acceptance folder holding the content mods of <c>@with-mod:</c> launches.</summary>
+    private static string ContentModsDir(ModConfig cfg) => Path.Combine(cfg.AcceptanceDir, "mods");
+
+    /// <summary>A file of a content mod (its make.cs is no step file).</summary>
+    private static bool IsContentModFile(ModConfig cfg, string file) =>
+        file.StartsWith(ContentModsDir(cfg) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>A game over this restarts before its next scenario: the per-game budget and a margin.</summary>
     private readonly double restartAboveGB = MemoryLimits.For(new Platform.MemoryInfo(0, 0)).GameGB + 1.5;
@@ -415,6 +427,7 @@ public sealed partial class Acceptance(Session session, TextWriter output)
             NoBuild = true,
             BaseGame = baseGame,
             WithoutMod = parts.Contains("without-mod"),
+            ContentMods = [.. parts.Where(t => t.StartsWith(WithModTag, StringComparison.Ordinal)).Select(t => Path.Combine(ContentModsDir(session.Config), t[WithModTag.Length..]))],
             Save = save ?? (baseGame ? session.Config.AcceptanceBaseGameSave : session.Config.AcceptanceSave),
         };
         if (session.IsRunning)

@@ -90,6 +90,81 @@ public sealed partial class Session
         File.WriteAllLines(Path.Combine(StateDir, "extramods.txt"), lines);
     }
 
+    /// <summary>
+    /// Installs the content mods of this start into the run home's mods\Dev, each a copy of its folder; a make.cs in
+    /// the folder is not copied but run (dotnet run --file make.cs -- &lt;installed copy&gt; &lt;game folder&gt;) to write
+    /// files into the copy, such as files made from the game's own install, which a repository must not hold. Content mods
+    /// of an earlier start are removed.
+    /// </summary>
+    private void DeployContentMods(StartOptions o)
+    {
+        string state = Path.Combine(StateDir, "contentmods.txt");
+        List<string> names = ContentModNames(o);
+        foreach (string name in names.Where(n => n is ModConfig.ProbeId || n == Config.ModId || ExtraMods().Any(x => x.Name == n)))
+        {
+            throw new HarnessException($"content mod {name}: the name of a mod the harness deploys itself", ExitCode.Usage);
+        }
+        foreach (string old in File.Exists(state) ? File.ReadAllLines(state) : [])
+        {
+            string dir = Path.Combine(DevDir, old);
+            if (old.Length > 0 && !names.Contains(old) && Directory.Exists(dir))
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+        string? gameDir = null;
+        foreach (string folder in o.ContentMods.Select(Path.GetFullPath))
+        {
+            if (!Directory.Exists(folder))
+            {
+                throw new HarnessException($"content mod folder not found: {folder}", ExitCode.Usage);
+            }
+            string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(folder));
+            string dest = Path.Combine(DevDir, name);
+            if (Directory.Exists(dest))
+            {
+                Directory.Delete(dest, true);
+            }
+            CopyTree(folder, dest, mirror: true);
+            string make = Path.Combine(dest, "make.cs");
+            if (File.Exists(make))
+            {
+                // Run from the toolbox cache, outside any repository: a file-based program picks up the Directory.Build.props
+                // of the folders above it, and a mod's would compile the game and the mod's kit into it.
+                string text = File.ReadAllText(make);
+                string runDir = Path.Combine(HarnessFiles.CacheRoot, "content-mods", Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)))[..12]);
+                Directory.CreateDirectory(runDir);
+                File.WriteAllText(Path.Combine(runDir, "make.cs"), text);
+                File.Delete(make);
+                gameDir ??= platform.FindGameDir();
+                RunMake(Path.Combine(runDir, "make.cs"), dest, gameDir);
+            }
+            output.WriteLine($"content mod {name}: installed{(File.Exists(Path.Combine(folder, "make.cs")) ? " (files written by its make.cs)" : "")}");
+        }
+        File.WriteAllLines(state, names);
+    }
+
+    /// <summary>The staticIDs of this start's content mods: their folder names.</summary>
+    private static List<string> ContentModNames(StartOptions o) => [.. o.ContentMods.Select(f => Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(f))))];
+
+    private void RunMake(string make, string dest, string gameDir)
+    {
+        ProcessStartInfo psi = new("dotnet") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = Path.GetDirectoryName(make)! };
+        foreach (string a in new[] { "run", "--file", make, "--", dest, gameDir })
+        {
+            psi.ArgumentList.Add(a);
+        }
+        using Process p = Process.Start(psi) ?? throw new HarnessException("cannot start dotnet");
+        Task<string> err = p.StandardError.ReadToEndAsync();
+        string text = p.StandardOutput.ReadToEnd() + err.GetAwaiter().GetResult();
+        p.WaitForExit();
+        if (p.ExitCode != 0)
+        {
+            text.Split('\n').Select(l => l.TrimEnd()).Where(l => l.Length > 0).TakeLast(30).ToList().ForEach(output.WriteLine);
+            throw new HarnessException($"content mod {Path.GetFileName(dest)}: its make.cs failed ({p.ExitCode})");
+        }
+    }
+
     /// <summary>Extra mods of this session (start --extra-mod): staticID and DLL, remembered for later test builds.</summary>
     private List<(string Name, string Dll)> ExtraMods()
     {

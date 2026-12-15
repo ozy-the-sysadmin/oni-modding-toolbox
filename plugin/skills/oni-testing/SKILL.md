@@ -103,6 +103,8 @@ Without the MCP server, the same from a shell in the mod repository: `dotnet oni
 - **No Steam.** Test games run on an offline Steam stand-in (all DLCs owned, no Workshop items), so they never take
   the player's Steam session on another device (a Steam Deck). `--real-steam` (command line only) signs a test game in;
   only for something that needs the Workshop or Steam itself, and only when the player is not playing elsewhere.
+  Another mod's content (a hairstyle pack, a translation) for a launch: `start --content-mod <folder>`, or the
+  acceptance tag `@with-mod:<name>`.
 - **Batch.** Few launches, many checks per launch; a test takes steps in its argument (`"setup;run;check"`).
 - **What the harness cannot confirm**: looks with real fonts at the player's scale, real mouse and controller feel,
   touch. List those for the player.

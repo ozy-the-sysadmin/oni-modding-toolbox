@@ -7,6 +7,10 @@ Each released version is a git tag `v<version>`; mods name the version they use 
 
 - Acceptance: the colony state after a scenario is taken a frame after its cleanups, so objects they deleted are no
   longer reported as left behind.
+- Content mods for a launch: `start --content-mod <folder>` installs and enables a mod without code in the run home,
+  and the acceptance launch tag `@with-mod:<name>` does it with the acceptance folder's `mods/<name>/`. A `make.cs` in
+  the folder writes files into the installed copy when the launch starts (files made from the game's install, or
+  generated), so a repository never holds them.
 
 ## 0.13.0 (2026-12-15)
 

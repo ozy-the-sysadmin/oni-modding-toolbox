@@ -13,6 +13,9 @@ public sealed record StartOptions
     public bool WithoutMod { get; init; }
     /// <summary>Other mods to build, deploy and enable beside the mod under test (their .csproj; its file name is the staticID).</summary>
     public IReadOnlyList<string> ExtraMods { get; init; } = [];
+    /// <summary>Mods without code to install as Dev mods and enable (their folders; the folder name is the staticID). A folder
+    /// may hold make.cs, a file-based C# program run to write files into the installed copy (harness/README.md).</summary>
+    public IReadOnlyList<string> ContentMods { get; init; } = [];
     public int TimeoutSeconds { get; init; }
     /// <summary>Start even while a game that is not a harness instance runs.</summary>
     public bool AllowOthers { get; init; }
