@@ -62,7 +62,7 @@
 
   <ItemGroup>
     <Reference Include="OniProbe" HintPath="$(OniProbeDll)" Private="false" />
-    <!-- Other mods deployed for the session (oniprobe start --extra-mod): their DLL paths and assembly names. -->
+    <!-- Other mods deployed for the session (the extra mods of oniprobe start): their DLL paths and assembly names. -->
     <Reference Include="$(ExtraRefs)" Private="false" Condition="'$(ExtraRefs)' != ''" />
     <Reference Include="Assembly-CSharp" HintPath="$(GameManaged)/Assembly-CSharp.dll" Private="false" />
     <Reference Include="Assembly-CSharp-firstpass" HintPath="$(GameManaged)/Assembly-CSharp-firstpass.dll" Private="false" />
