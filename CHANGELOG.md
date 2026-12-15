@@ -3,7 +3,7 @@
 Each released version is a git tag `v<version>`; mods name the version they use (see
 `plugin/skills/oni-modding/reference/toolbox-versions.md`).
 
-## Unreleased
+## 0.14.0 (2026-12-15)
 
 - Acceptance: the colony state after a scenario is taken a frame after its cleanups, so objects they deleted are no
   longer reported as left behind.
