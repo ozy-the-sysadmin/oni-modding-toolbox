@@ -3,7 +3,7 @@
 Each released version is a git tag `v<version>`; mods name the version they use (see
 `plugin/skills/oni-modding/reference/toolbox-versions.md`).
 
-## Unreleased
+## 0.15.0 (2026-12-15)
 
 - The Workshop publisher sends a mod's gallery: the pictures in `gallery/` beside `description.bbcode` (PNG, JPEG or
   GIF, under 1 MB each, in file-name order) replace the page's pictures at each release; `--dry-run` lists and checks
