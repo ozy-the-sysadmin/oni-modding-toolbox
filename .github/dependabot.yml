@@ -1,7 +1,10 @@
 version: 2
 updates:
   - package-ecosystem: nuget
-    directory: /tool
+    directories:
+      - /tool/*
+      - /plugin/skills/oni-art/tool
+      - /plugin/skills/oni-publishing/publisher
     schedule:
       interval: weekly
     groups:
