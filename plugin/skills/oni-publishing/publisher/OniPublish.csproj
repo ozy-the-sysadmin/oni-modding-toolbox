@@ -1,0 +1,60 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Releases a mod to the Oxygen Not Included Workshop: versions, change notes, CHANGELOG.md, the build, the zip and the
+    upload through Steam's single-file Workshop API, as Klei's uploader does. Run through dotnet run with this folder
+    as the project (the oni-publishing skill shows how). Compiled against the game's own Steamworks.NET, with the
+    game's native Steam library copied beside it; it talks to the Steam client running on this machine.
+  -->
+
+  <!-- The game install, never a reference copy named by a GameManaged environment variable: the native Steam library
+       sits only in the install. -p:GameManaged=<install>/OxygenNotIncluded_Data/Managed still chooses one. -->
+  <PropertyGroup>
+    <GameManaged />
+  </PropertyGroup>
+  <Import Project="..\..\..\..\kit\OniGamePaths.props" />
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>OniPublish</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <!-- Needed for the unused-using check (IDE0005). -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildThisFileDirectory)=/_/</PathMap>
+    <RollForward>Major</RollForward>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <!-- Unity players keep native plugins in <Game>_Data/Plugins/x86_64 (Windows, older Linux players) or directly in
+       <Game>_Data/Plugins (newer Linux players). -->
+  <PropertyGroup>
+    <SteamNativeName Condition="$([MSBuild]::IsOSPlatform('Windows'))">steam_api64.dll</SteamNativeName>
+    <SteamNativeName Condition="'$(SteamNativeName)' == ''">libsteam_api.so</SteamNativeName>
+    <SteamNativeLibrary Condition="Exists('$(GameManaged)/../Plugins/x86_64/$(SteamNativeName)')">$(GameManaged)/../Plugins/x86_64/$(SteamNativeName)</SteamNativeLibrary>
+    <SteamNativeLibrary Condition="'$(SteamNativeLibrary)' == '' and Exists('$(GameManaged)/../Plugins/$(SteamNativeName)')">$(GameManaged)/../Plugins/$(SteamNativeName)</SteamNativeLibrary>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.CommandLine" Version="3.0.1" />
+    <Reference Include="com.rlabrecque.steamworks.net">
+      <HintPath>$(GameManaged)/com.rlabrecque.steamworks.net.dll</HintPath>
+    </Reference>
+    <None Include="$(SteamNativeLibrary)" Condition="'$(SteamNativeLibrary)' != ''" Link="$(SteamNativeName)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
+  <Target Name="CheckGameInstall" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(GameManaged)/com.rlabrecque.steamworks.net.dll')" Text="The game's Steamworks.NET is not in '$(GameManaged)': install the game, or give -p:GameManaged=&lt;the game's OxygenNotIncluded_Data/Managed folder&gt;." />
+    <Error Condition="'$(SteamNativeLibrary)' == ''" Text="The game's $(SteamNativeName) is not in '$(GameManaged)/../Plugins' (nor its x86_64 folder)." />
+  </Target>
+
+  <!-- Steam needs the game's app id when the program is not started by Steam. -->
+  <Target Name="WriteSteamAppId" AfterTargets="Build">
+    <WriteLinesToFile File="$(OutDir)steam_appid.txt" Lines="457140" Overwrite="true" />
+  </Target>
+</Project>

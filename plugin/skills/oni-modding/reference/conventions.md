@@ -206,10 +206,10 @@ it off, saved data that survives removal.
   player's log names the exact commit.
 - **Every push to main carries its change notes.** A player-visible change adds a file in `changes/` (step 10 above):
   separate files, so parallel work never conflicts. Internal changes (tests, docs, refactors) add none.
-- **Every Workshop upload is a release:** the `oni-publishing` script picks the next version (minor when a note is
+- **Every Workshop upload is a release:** the `oni-publishing` publisher picks the next version (minor when a note is
   `new`, patch otherwise), writes `CHANGELOG.md` from the notes, tags `v<version>`, uploads and pushes. Never upload
   any other way, never move or delete a release tag.
-- **What is new since the last release:** `<toolbox>\plugin\skills\oni-publishing\scripts\whats-new.ps1` (commits,
+- **What is new since the last release:** `dotnet run --project <toolbox>/plugin/skills/oni-publishing/publisher -- whats-new` (commits,
   waiting notes, commits without a note, the next version).
 
 ## Before you say done
