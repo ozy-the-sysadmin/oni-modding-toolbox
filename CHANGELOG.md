@@ -3,6 +3,12 @@
 Each released version is a git tag `v<version>`; mods name the version they use (see
 `plugin/skills/oni-modding/reference/toolbox-versions.md`).
 
+## Unreleased
+
+- The Workshop publisher sends a mod's gallery: the pictures in `gallery/` beside `description.bbcode` (PNG, JPEG or
+  GIF, under 1 MB each, in file-name order) replace the page's pictures at each release; `--dry-run` lists and checks
+  them, `check` counts them. Without the folder the page's pictures are left alone.
+
 ## 0.14.0 (2026-12-15)
 
 - Acceptance: the colony state after a scenario is taken a frame after its cleanups, so objects they deleted are no
@@ -39,9 +45,6 @@ Each released version is a git tag `v<version>`; mods name the version they use 
 
 ## 0.11.0 (2026-12-15)
 
-- The Workshop publisher sends a mod's gallery: the pictures in `gallery/` beside `description.bbcode` (PNG, JPEG or
-  GIF, under 1 MB each, in file-name order) replace the page's pictures at each release; `--dry-run` lists and checks
-  them, `check` counts them. Without the folder the page's pictures are left alone.
 - New skill `oni-duplicants`: adding Duplicants to a mod (personality rules, a new hairstyle in the game's hair layer
   plus a second layer for long hair, PSD mannequins, the catalog face), with its program `oni-duplicants`
   (`plugin/skills/oni-duplicants/tool/`): hair sheets, cutting, repairs, PSD mannequins and read-back, front split,
