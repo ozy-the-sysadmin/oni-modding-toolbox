@@ -67,6 +67,18 @@ jobs:
           python3 -c "import zlib,struct;w=h=16;raw=b''.join(b'\0'+bytes([0,255,0])*w for _ in range(h));c=lambda t,d:struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d));open('green.png','wb').write(b'\x89PNG\r\n\x1a\n'+c(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+c(b'IDAT',zlib.compress(raw))+c(b'IEND',b''))"
           art key --image green.png --out keyed.png
           test -s keyed.png
+      - name: Run the Duplicants program
+        run: |
+          dup() { dotnet run --project plugin/skills/oni-duplicants/tool -c Release --no-build -- "$@"; }
+          dup --help > /dev/null
+          python3 -c "import zlib,struct;w=h=16;raw=b''.join(b'\0'+bytes([200,150,90])*w for _ in range(h));c=lambda t,d:struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d));open('part.png','wb').write(b'\x89PNG\r\n\x1a\n'+c(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+c(b'IDAT',zlib.compress(raw))+c(b'IEND',b''))"
+          dup outline part.png | tee outline.txt
+          grep -q "part.png: [1-9]" outline.txt
+          # No Gemini call without the owner's approval: refused, exit code 1, nothing written.
+          echo prompt > prompt.txt
+          code=0; dup generate --prompt prompt.txt --image part.png --out answer.png || code=$?
+          test "$code" -eq 1
+          test ! -e answer.png
       - uses: actions/upload-artifact@v7
         if: matrix.os == 'ubuntu-latest'
         with:
