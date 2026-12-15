@@ -11,6 +11,10 @@ Each released version is a git tag `v<version>`; mods name the version they use 
   and the acceptance launch tag `@with-mod:<name>` does it with the acceptance folder's `mods/<name>/`. A `make.cs` in
   the folder writes files into the installed copy when the launch starts (files made from the game's install, or
   generated), so a repository never holds them.
+- A test Workshop on the offline Steam stand-in: tests declare subscribed items with their install folders and the
+  Steam announcements the game gets about them (subscribed, unsubscribed, updated); the game installs them as Workshop
+  mods. Acceptance steps for it ("Given the player is subscribed to the Workshop mod ...", "Then the Mods screen lists
+  ..."), listed in `harness/ACCEPTANCE.md`. The stand-in is rebuilt once, as its generator changed.
 
 ## 0.13.0 (2026-12-15)
 

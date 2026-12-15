@@ -181,6 +181,24 @@ public static class GravitasSteps
 | `Then every Duplicant is alive` | |
 | `Then the log has no errors` | No error signature since the game started |
 
+### Workshop steps
+
+The offline Steam stand-in's test Workshop ([README.md](README.md), "Steam"): items the player is subscribed to and
+Steam's announcements about them. The game takes those only at the main menu, so these scenarios leave the colony (the
+runner loads the launch's save after them). Each item gets a new id, its files live in the run home, and it is
+forgotten after the scenario (`OniTests.Acceptance.Workshop` in C#). A game started with `--real-steam` has no test
+Workshop: the steps fail then.
+
+| Step | What |
+|---|---|
+| `Given the player is subscribed to the Workshop mod "<title>"` | Steam lists the item, installed, and announces it; the game adds it to its mod list (a mod with only `mod.yaml` and `mod_info.yaml`) |
+| `Given the Workshop mod "<title>" is still installed though the player is no longer subscribed to it` | An entry in the game's mod list with its files in `mods\Steam\<id>`, which Steam does not list |
+| `When the player unsubscribes from the Workshop mod "<title>"` | Steam stops listing it and announces the unsubscribe |
+| `When Steam briefly reports the Workshop mod "<title>" as unsubscribed` | The announcement only: Steam still lists it (as when Steam drops an item for a moment) |
+| `When Steam reports an update to the Workshop mod "<title>"` | |
+| `Then the Mods screen lists "<title>"`, `... does not list "<title>"` | The Mods screen opened as its main menu button does; opening it makes the game drop entries Steam did not announce this session |
+| `Then the game no longer has the Workshop mod "<title>" or its files` | Its mod list and `mods\Steam\<id>`, without opening the Mods screen |
+
 ## After a game update
 
 1. Refresh the decompiled game (the `oni-modding` skill).
