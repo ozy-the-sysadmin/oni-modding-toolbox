@@ -109,8 +109,13 @@ public sealed partial class Acceptance(Session session, TextWriter output)
                         string[] tags = c[3].Split(',', StringSplitOptions.RemoveEmptyEntries);
                         scenarios.Add(new ScenarioRun
                         {
-                            File = f, Index = int.Parse(c[1], CultureInfo.InvariantCulture), Line = int.Parse(c[2], CultureInfo.InvariantCulture), Name = c[4], Tags = tags,
-                            Launch = LaunchKey(tags), Options = [.. tags.Where(t => t.StartsWith("option:", StringComparison.Ordinal))],
+                            File = f,
+                            Index = int.Parse(c[1], CultureInfo.InvariantCulture),
+                            Line = int.Parse(c[2], CultureInfo.InvariantCulture),
+                            Name = c[4],
+                            Tags = tags,
+                            Launch = LaunchKey(tags),
+                            Options = [.. tags.Where(t => t.StartsWith("option:", StringComparison.Ordinal))],
                             TimeoutSeconds = tags.Where(t => t.StartsWith("timeout:", StringComparison.Ordinal)).Select(t => int.Parse(t[8..], CultureInfo.InvariantCulture)).DefaultIfEmpty(600).Last(),
                         });
                         break;

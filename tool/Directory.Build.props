@@ -1,6 +1,6 @@
 <Project>
-  <!-- The host side of the harness: the oniprobe tool, its library and tests. Plain .NET, no game assembly: these build
-       and test anywhere, CI included. The parts that run inside the game (harness/OniProbe, harness/acceptance) are
+  <!-- The host side of the harness: the oniprobe tool and its library. Plain .NET, no game assembly: they build
+       anywhere, CI included. The parts that run inside the game (harness/OniProbe, harness/acceptance) are
        compiled on the user's machine against their own copy of the game, by the tool. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -9,6 +9,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <!-- Needed for the unused-using check (IDE0005). -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <InvariantGlobalization>true</InvariantGlobalization>
     <Deterministic>true</Deterministic>
     <PathMap>$(MSBuildThisFileDirectory)=/_/</PathMap>

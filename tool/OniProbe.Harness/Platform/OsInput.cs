@@ -26,73 +26,73 @@ public static partial class OsInput
             case "focus":
                 return $"focused={Focus(h)}";
             case "wheel":
-            {
-                bool f = Focus(h);
-                MoveTo(h, x, y);
-                Thread.Sleep(150);
-                for (int i = 0; i < Math.Abs(notches); i++)
                 {
-                    mouse_event(0x0800, 0, 0, notches < 0 ? -120 : 120, UIntPtr.Zero);
-                    Thread.Sleep(60);
+                    bool f = Focus(h);
+                    MoveTo(h, x, y);
+                    Thread.Sleep(150);
+                    for (int i = 0; i < Math.Abs(notches); i++)
+                    {
+                        mouse_event(0x0800, 0, 0, notches < 0 ? -120 : 120, UIntPtr.Zero);
+                        Thread.Sleep(60);
+                    }
+                    return $"ok wheel {notches} at client {x},{y} focused={f}";
                 }
-                return $"ok wheel {notches} at client {x},{y} focused={f}";
-            }
             case "click":
             case "move":
-            {
-                bool f = Focus(h);
-                Point p = MoveTo(h, x, y);
-                Thread.Sleep(120);
-                if (action == "click")
                 {
-                    Hold(mods, true);
-                    Thread.Sleep(80);
-                    mouse_event(down, 0, 0, 0, UIntPtr.Zero);
-                    Thread.Sleep(80);
-                    mouse_event(up, 0, 0, 0, UIntPtr.Zero);
-                    Thread.Sleep(80);
-                    Hold(mods, false);
+                    bool f = Focus(h);
+                    Point p = MoveTo(h, x, y);
+                    Thread.Sleep(120);
+                    if (action == "click")
+                    {
+                        Hold(mods, true);
+                        Thread.Sleep(80);
+                        mouse_event(down, 0, 0, 0, UIntPtr.Zero);
+                        Thread.Sleep(80);
+                        mouse_event(up, 0, 0, 0, UIntPtr.Zero);
+                        Thread.Sleep(80);
+                        Hold(mods, false);
+                    }
+                    return $"ok {action} at client {x},{y} (screen {p.X},{p.Y}) focused={f}";
                 }
-                return $"ok {action} at client {x},{y} (screen {p.X},{p.Y}) focused={f}";
-            }
             case "drag":
-            {
-                string[] xy = (to ?? "").Split(',');
-                if (xy.Length != 2)
                 {
-                    throw new HarnessException("os drag X Y --to \"X2,Y2\"", ExitCode.Usage);
+                    string[] xy = (to ?? "").Split(',');
+                    if (xy.Length != 2)
+                    {
+                        throw new HarnessException("os drag X Y --to \"X2,Y2\"", ExitCode.Usage);
+                    }
+                    bool f = Focus(h);
+                    Point a = ToScreen(h, x, y), b = ToScreen(h, int.Parse(xy[0], System.Globalization.CultureInfo.InvariantCulture), int.Parse(xy[1], System.Globalization.CultureInfo.InvariantCulture));
+                    _ = SetCursorPos(a.X, a.Y);
+                    Thread.Sleep(150);
+                    Hold(mods, true);
+                    Thread.Sleep(120);
+                    mouse_event(down, 0, 0, 0, UIntPtr.Zero);
+                    Thread.Sleep(120);
+                    for (int i = 1; i <= 12; i++)
+                    {
+                        _ = SetCursorPos(a.X + ((b.X - a.X) * i / 12), a.Y + ((b.Y - a.Y) * i / 12));
+                        Thread.Sleep(40);
+                    }
+                    Thread.Sleep(120);
+                    mouse_event(up, 0, 0, 0, UIntPtr.Zero);
+                    Thread.Sleep(100);
+                    Hold(mods, false);
+                    return $"ok drag client {x},{y} -> {to} mods={modifiers} focused={f}";
                 }
-                bool f = Focus(h);
-                Point a = ToScreen(h, x, y), b = ToScreen(h, int.Parse(xy[0], System.Globalization.CultureInfo.InvariantCulture), int.Parse(xy[1], System.Globalization.CultureInfo.InvariantCulture));
-                _ = SetCursorPos(a.X, a.Y);
-                Thread.Sleep(150);
-                Hold(mods, true);
-                Thread.Sleep(120);
-                mouse_event(down, 0, 0, 0, UIntPtr.Zero);
-                Thread.Sleep(120);
-                for (int i = 1; i <= 12; i++)
-                {
-                    _ = SetCursorPos(a.X + ((b.X - a.X) * i / 12), a.Y + ((b.Y - a.Y) * i / 12));
-                    Thread.Sleep(40);
-                }
-                Thread.Sleep(120);
-                mouse_event(up, 0, 0, 0, UIntPtr.Zero);
-                Thread.Sleep(100);
-                Hold(mods, false);
-                return $"ok drag client {x},{y} -> {to} mods={modifiers} focused={f}";
-            }
             case "key":
-            {
-                byte vk = VirtualKey(key ?? "");
-                bool f = Focus(h);
-                Hold(mods, true);
-                Thread.Sleep(50);
-                Key(vk, true);
-                Thread.Sleep(80);
-                Key(vk, false);
-                Hold(mods, false);
-                return $"ok key {key} (vk {vk}) mods={modifiers} focused={f}";
-            }
+                {
+                    byte vk = VirtualKey(key ?? "");
+                    bool f = Focus(h);
+                    Hold(mods, true);
+                    Thread.Sleep(50);
+                    Key(vk, true);
+                    Thread.Sleep(80);
+                    Key(vk, false);
+                    Hold(mods, false);
+                    return $"ok key {key} (vk {vk}) mods={modifiers} focused={f}";
+                }
             default:
                 throw new HarnessException("usage: oniprobe os focus | click X Y [--mods shift] [--button right] | move X Y | wheel X Y [--notches -3] | drag X Y --to \"X2,Y2\" [--mods alt] | key K [--mods ctrl]", ExitCode.Usage);
         }

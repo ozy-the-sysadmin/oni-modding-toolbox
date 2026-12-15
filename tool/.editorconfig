@@ -1,0 +1,9 @@
+# Code style the tool's build enforces (EnforceCodeStyleInBuild; warnings are errors).
+
+[*.cs]
+csharp_style_namespace_declarations = file_scoped:warning
+dotnet_diagnostic.IDE0161.severity = warning
+# Unused using directives.
+dotnet_diagnostic.IDE0005.severity = warning
+# A doc comment is written where it tells more than the name, not on every public member.
+dotnet_diagnostic.CS1591.severity = none
