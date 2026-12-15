@@ -76,4 +76,4 @@ locally (see `plugin/skills/oni-modding/reference/decompiling.md`). No personal 
 
 ## License
 
-MIT with an attribution condition; see `LICENSE`.
+MIT; see `LICENSE`.

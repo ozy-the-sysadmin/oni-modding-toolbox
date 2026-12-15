@@ -1,7 +1,6 @@
-MIT License, with an attribution condition
+MIT License
 
 Copyright (c) 2026 ozy-the-sysadmin and ONI Modding Toolbox contributors
-https://github.com/ozy-the-sysadmin/oni-modding-toolbox
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -12,15 +11,6 @@ furnished to do so, subject to the following conditions:
 
 The above copyright notice and this permission notice shall be included in all
 copies or substantial portions of the Software.
-
-Any mod, program or other work distributed by anyone that includes, or is
-derived from, substantial portions of the Software must credit the Software in
-a place its users can readily see, such as its Steam Workshop description, its
-credits screen or its documentation, with the following text or an equivalent
-that keeps the name and the address:
-
-    Uses code from ONI Modding Toolbox by ozy-the-sysadmin
-    https://github.com/ozy-the-sysadmin/oni-modding-toolbox
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
