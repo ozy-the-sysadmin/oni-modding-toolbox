@@ -3,7 +3,7 @@
 Each released version is a git tag `v<version>`; mods name the version they use (see
 `plugin/skills/oni-modding/reference/toolbox-versions.md`).
 
-## Unreleased
+## 0.12.0 (2026-12-15)
 
 - `accept <name>` takes a feature's name (`AutoEject` for the acceptance folder's `AutoEject.feature`) as well as a
   path, and stops with an error for one that names no spec instead of running nothing and passing.
