@@ -191,6 +191,8 @@ namespace OniTests.Acceptance
         public static IEnumerator ABionicDuplicantInTheLab()
         {
             if (!DlcManager.IsContentSubscribed(DlcManager.DLC3_ID)) throw new Exception("Bionic Duplicants need the Bionic Booster Pack");
+            if (ScheduleManager.Instance != null && ScheduleManager.Instance.GetDefaultBionicSchedule() == null)
+                ScenarioContext.ReloadAfter("the first Bionic Duplicant added the game's Default Bionic Schedule");
             return LabDupes.New("the Duplicant", Lab.W - 2, GameTags.Minions.Models.Bionic);
         }
 

@@ -42,10 +42,14 @@ covers, and stops when none has one.
 - Within a launch, the scenarios run in a random order, so a scenario that only passes after another shows up. The
   output and the report give the seed; `--seed <n>` repeats that order, `--seed 0` keeps the files' order.
 - Before and after each scenario, the runner compares the colony outside the labs: Duplicants, buildings, research,
-  schedules, sandbox, the options that are on, and what the mod's `AcceptanceMod.State()` adds. A difference is
+  schedules, sandbox, the options that are on, a modal screen still open, the pauses held, and what the mod's
+  `AcceptanceMod.State()` adds. A difference is
   listed in the report ("left the colony changed") and the launch's save is loaded again in the running game (seconds,
   no restart) before the next scenario. A scenario tagged `@fresh` always gets the save reloaded first; one that finds
   no room for its lab gets it too, then runs again.
+- A step that makes a change no cleanup can undo (the game adds a Default Bionic Schedule for the first Bionic
+  Duplicant) calls `ScenarioContext.ReloadAfter(why)`: the launch's save is loaded again after the scenario, and the
+  change is not reported.
 - A scenario may leave the colony: quit to the main menu, open the game's New Game screens, start or load another
   colony. After its cleanups the runner loads the launch's save again (`Runner.LaunchSavePath` names it), so the next
   scenario finds its colony. Cleanups run first, wherever the scenario ended: one that needs the colony must check that
