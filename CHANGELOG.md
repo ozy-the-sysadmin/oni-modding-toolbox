@@ -3,7 +3,7 @@
 Each released version is a git tag `v<version>`; mods name the version they use (see
 `plugin/skills/oni-modding/reference/toolbox-versions.md`).
 
-## Unreleased
+## 0.10.0 (2026-12-14)
 
 - `oniprobe`, a .NET tool (`dotnet tool install -g oniprobe`), replaces `harness/oniprobe.ps1`: the same commands
   (`list`, `start`, `stop`, `send`, `test`, `accept`, `log`, `restore`, `os`) as `--options`, background by default,
