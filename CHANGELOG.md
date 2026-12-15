@@ -3,6 +3,12 @@
 Each released version is a git tag `v<version>`; mods name the version they use (see
 `plugin/skills/oni-modding/reference/toolbox-versions.md`).
 
+## Unreleased
+
+- `accept --parallel <n>` shares an acceptance run out over several instances at once (built once, starts staggered
+  and waiting for memory), and every acceptance run ends with the scenarios now failing and now passing since the
+  last run: after a game update, what it broke.
+
 ## 0.11.0 (2026-12-15)
 
 - New skill `oni-duplicants`: adding Duplicants to a mod (personality rules, a new hairstyle in the game's hair layer

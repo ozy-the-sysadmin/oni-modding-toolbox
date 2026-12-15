@@ -133,12 +133,13 @@ internal static class Tools
         return new CallToolResult { IsError = !passed, Content = [new TextContentBlock { Text = result.Output }] };
     }
 
-    [McpServerTool(Name = "accept"), Description("Acceptance run (harness ACCEPTANCE.md): the mod's Gherkin specs (its oniprobe.json acceptance folder) run in the game, each scenario in its launch, a failure run again once, a scenario tagged @option: run again with the option off (it must fail then); random order within a launch (the report gives the seed); a full run adds the toolbox's generic health specs. Starts the instance when it is not running and stops it after. Long: minutes to an hour. Returns the report (junit.xml beside it); for after a game update or by hand, never per change.")]
+    [McpServerTool(Name = "accept"), Description("Acceptance run (harness ACCEPTANCE.md): the mod's Gherkin specs (its oniprobe.json acceptance folder) run in the game, each scenario in its launch, a failure run again once, a scenario tagged @option: run again with the option off (it must fail then); random order within a launch (the report gives the seed); a full run adds the toolbox's generic health specs; parallel shares it out over several games; the end lists what is now failing or passing since the last run. Starts the instance when it is not running and stops it after. Long: minutes to an hour. Returns the report (junit.xml beside it); for after a game update or by hand, never per change.")]
     public static async Task<CallToolResult> Accept(
         [Description("Feature files or folders, relative to the mod repository, comma-separated (default: every .feature of the acceptance folder).")] string? features = null,
         [Description("Only the specs of these mod options, by id (their @option: tags), comma-separated, e.g. \"AutoEject,UnburyItems\". The run says which options have no spec.")] string? options = null,
         [Description("Repeat a run's random order: the seed its report gives; 0: the files' order.")] int? seed = null,
         [Description("Only the toolbox's generic health specs (every option on, off and on again, saved and loaded, without the mod).")] bool health = false,
+        [Description("Share the specs out over this many instances at once (named after instance: a, a2...), each started when memory allows.")] int parallel = 1,
         [Description("Instance name (default a).")] string? instance = null,
         [Description("Mod repository (default: the current project).")] string? repo = null,
         CancellationToken cancel = default)
@@ -153,6 +154,11 @@ internal static class Tools
         if (health)
         {
             args.Add("--health");
+        }
+        if (parallel > 1)
+        {
+            args.Add("--parallel");
+            args.Add(parallel.ToString(CultureInfo.InvariantCulture));
         }
         if (!string.IsNullOrWhiteSpace(features))
         {

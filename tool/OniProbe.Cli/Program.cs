@@ -165,11 +165,21 @@ Option<string[]> acceptOptions = new("--option") { Description = "Only the specs
 Option<int?> acceptSeed = new("--seed") { Description = "Repeat a run's random order (its report gives the seed); 0: the files' order" };
 Option<bool> acceptHealth = new("--health") { Description = "Only the toolbox's generic health specs (every option on, off and on again, saved and loaded, without the mod)" };
 Option<bool> acceptCompile = new("--compile-only") { Description = "Build the mod and compile the step files, without launching the game" };
-Command accept = new("accept", "Run the Gherkin acceptance specs, each scenario in the launch it needs, with control runs; writes report.md and junit.xml") { features, acceptOptions, acceptSeed, acceptHealth, acceptCompile };
+Option<int> acceptParallel = new("--parallel") { Description = "Share the features out over this many instances at once (named after --instance: a, a2, a3...), each started when memory allows", DefaultValueFactory = _ => 1 };
+Option<bool> acceptNoBuild = new("--no-build") { Description = "The mod and the probe are already built into the run home (a parallel run's workers)", Hidden = true };
+Command accept = new("accept", "Run the Gherkin acceptance specs, each scenario in the launch it needs, with control runs; writes report.md and junit.xml") { features, acceptOptions, acceptSeed, acceptHealth, acceptCompile, acceptParallel, acceptNoBuild };
 accept.SetAction(r => Guard(() =>
 {
-    Session s = Open(r);
-    AcceptanceResult result = new Acceptance(s, output).Run(new AcceptRequest(r.GetValue(features) ?? [], r.GetValue(acceptOptions) ?? [], r.GetValue(acceptSeed), r.GetValue(acceptHealth), r.GetValue(acceptCompile)));
+    AcceptRequest request = new(r.GetValue(features) ?? [], r.GetValue(acceptOptions) ?? [], r.GetValue(acceptSeed), r.GetValue(acceptHealth), r.GetValue(acceptCompile), r.GetValue(acceptNoBuild));
+    int n = r.GetValue(acceptParallel);
+    if (n > 1 && !request.CompileOnly)
+    {
+        string baseName = r.GetValue(instance)!;
+        List<string> names = [.. Enumerable.Range(1, n).Select(i => i == 1 ? baseName : baseName + i.ToString(System.Globalization.CultureInfo.InvariantCulture))];
+        ModConfig cfg = ModConfig.Load(ModConfig.FindRepo(r.GetValue(repo), Environment.CurrentDirectory));
+        return new ParallelAcceptance(name => new Session(cfg, name, true, output), output).Run(request, names) ? ExitCode.Ok : ExitCode.Failed;
+    }
+    AcceptanceResult result = new Acceptance(Open(r), output).Run(request);
     return result.Passed ? ExitCode.Ok : ExitCode.Failed;
 }));
 root.Subcommands.Add(accept);
