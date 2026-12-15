@@ -9,7 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Windows only at run time (process command lines, launching through WMI); guarded by OperatingSystem checks. -->
-    <PackageReference Include="System.Management" Version="10.0.16" />
+    <PackageReference Include="System.Management" Version="11.0.1" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="OniProbe.Harness.Tests" />

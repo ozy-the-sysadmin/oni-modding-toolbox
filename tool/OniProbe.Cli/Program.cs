@@ -1,4 +1,5 @@
 using System.CommandLine;
+using System.Reflection;
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -195,10 +196,14 @@ mcp.SetAction(async (_, cancel) =>
     HostApplicationBuilder builder = Host.CreateApplicationBuilder([]);
     builder.Logging.AddConsole(o => o.LogToStandardErrorThreshold = LogLevel.Trace);
     builder.Logging.SetMinimumLevel(LogLevel.Warning);
-    builder.Services.AddMcpServer().WithStdioServerTransport().WithToolsFromAssembly();
+    builder.Services.AddMcpServer(o => o.ServerInfo = new() { Name = "oniprobe", Version = ToolVersion() })
+        .WithStdioServerTransport().WithToolsFromAssembly();
     await builder.Build().RunAsync(cancel).ConfigureAwait(false);
     return ExitCode.Ok;
 });
 root.Subcommands.Add(mcp);
 
 return await root.Parse(args).InvokeAsync().ConfigureAwait(false);
+
+static string ToolVersion() =>
+    typeof(Session).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";

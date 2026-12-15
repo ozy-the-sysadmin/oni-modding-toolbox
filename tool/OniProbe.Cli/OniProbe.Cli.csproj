@@ -13,9 +13,9 @@
     <RollForward>Major</RollForward>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="System.CommandLine" Version="2.0.16" />
-    <PackageReference Include="ModelContextProtocol" Version="2.4.0" />
-    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.15" />
+    <PackageReference Include="System.CommandLine" Version="3.0.1" />
+    <PackageReference Include="ModelContextProtocol" Version="2.4.1" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
     <ProjectReference Include="..\OniProbe.Harness\OniProbe.Harness.csproj" />
   </ItemGroup>
   <ItemGroup>
