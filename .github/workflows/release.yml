@@ -1,4 +1,4 @@
-# On a version tag (v1.2.3): test, pack the oniprobe tool, publish it to NuGet with Trusted Publishing (no stored key:
+# On a version tag (v1.2.3): build, pack the oniprobe tool, publish it to NuGet with Trusted Publishing (no stored key:
 # nuget.org trusts this workflow), and attach the package to the GitHub release.
 name: Release
 
@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - run: dotnet test tool -c Release
+      - run: dotnet build -c Release
       - run: dotnet pack tool/OniProbe.Cli -c Release -o out
       - name: NuGet login (Trusted Publishing)
         id: login

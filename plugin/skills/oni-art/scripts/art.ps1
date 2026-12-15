@@ -1,7 +1,7 @@
 ﻿<#
 .SYNOPSIS
   Art jobs for an image model (Gemini): template sheets, cutting the returned image into game parts, rendering frames,
-  the animated preview. The process: the oni-modding skill, reference/art-with-gemini.md.
+  the animated preview. The process: the oni-art skill, reference/art-with-gemini.md.
 
 .EXAMPLE
   art.ps1 template -Job _previews\art\zombie-walk\hands.job.json

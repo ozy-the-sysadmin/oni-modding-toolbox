@@ -8,7 +8,7 @@ description: New art for an Oxygen Not Included mod - icons, sprites, building o
 The owner draws nothing and we draw nothing: the owner runs Gemini's image model with prompts and reference images we
 prepare, saves the result in Downloads, and we do everything after that. Full process, tools and the game facts it
 relies on (how skin tones, gloves and faces are assembled): [reference/art-with-gemini.md](reference/art-with-gemini.md).
-Tools: `<toolbox>\tools\art\` (`art.ps1`, `ArtTools.cs`, `ArtContext.cs`, `ArtExport.cs`, `preview.html`); `<toolbox>`
+Tools: `<toolbox>\plugin\skills\oni-art\scripts\` (`art.ps1`, `ArtTools.cs`, `ArtContext.cs`, `ArtExport.cs`, `preview.html`); `<toolbox>`
 is defined in the `oni-modding` skill.
 
 ## Rules, every time

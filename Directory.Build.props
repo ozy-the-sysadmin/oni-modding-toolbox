@@ -1,4 +1,4 @@
 <Project>
-  <!-- Stops MSBuild from walking further up: when the toolbox sits inside another repository, that repository's
-       Directory.Build.props must not reach the toolbox's projects (kit/check/). harness/ and tool/ have their own. -->
+  <!-- Stops MSBuild from walking further up: when the toolbox sits inside a mod repository, that repository's
+       Directory.Build.props must not reach the toolbox's projects. harness/ and tool/ have their own. -->
 </Project>

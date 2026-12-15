@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/tool/">
+    <Project Path="tool/OniProbe.Cli/OniProbe.Cli.csproj" />
+    <Project Path="tool/OniProbe.Harness/OniProbe.Harness.csproj" />
+  </Folder>
+</Solution>

@@ -1,6 +1,7 @@
-# Builds and tests everything that runs without the game, on Windows and Linux, for every push and pull request.
-# The parts compiled against the game (the probe mod, the kit, test files) are built on each user's machine instead:
-# the game's assemblies cannot be redistributed.
+# Builds the oniprobe tool on Windows and Linux for every push and pull request, packs it, installs the package and
+# runs it: what works without the game (the instance list, a refusal and its exit code, the MCP handshake). The parts
+# compiled against the game (the probe mod, the kit, test files) build on each user's machine instead: the game's
+# assemblies cannot be redistributed.
 name: CI
 
 on:
@@ -12,12 +13,15 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  tool:
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,10 +29,26 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - name: Test
-        run: dotnet test tool -c Release
+      - name: Build
+        run: dotnet build -c Release
       - name: Pack
         run: dotnet pack tool/OniProbe.Cli -c Release -o out
+      - name: Install the package
+        run: dotnet tool install oniprobe --tool-path bin --add-source out --prerelease
+      - name: Run it
+        run: |
+          bin/oniprobe --version
+          bin/oniprobe list | tee list.txt
+          grep -q "harness instances on this machine: 0" list.txt
+          # This repository has no oniprobe.json: a usage error (exit code 64), not a crash.
+          code=0; bin/oniprobe send status || code=$?
+          test "$code" -eq 64
+          (printf '%s\n' \
+            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' \
+            '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+            '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'; sleep 15) | timeout 60 bin/oniprobe mcp > mcp.txt || true
+          grep -q '"serverInfo":{"name":"oniprobe"' mcp.txt
+          grep -q '"name":"start"' mcp.txt
       - uses: actions/upload-artifact@v4
         if: matrix.os == 'ubuntu-latest'
         with:

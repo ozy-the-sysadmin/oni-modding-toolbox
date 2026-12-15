@@ -23,11 +23,15 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download), git and the g
 runs use **Moono**: subscribe to it on the Oxygen Not Included Steam Workshop and start it once. On Linux, install
 `xvfb` to keep test games off your screen.
 
+Install the tool in your mod's repository, pinned to a version like any other dependency:
+
 ```sh
-dotnet tool install -g oniprobe
+dotnet new tool-manifest      # once: creates .config/dotnet-tools.json, commit it
+dotnet tool install oniprobe
 ```
 
-Until the first NuGet release, from a clone of this repository: `dotnet run --project tool/OniProbe.Cli -- <command>`.
+After a clone, `dotnet tool restore` installs it again; run it as `dotnet oniprobe <command>`, or install it globally
+(`dotnet tool install -g oniprobe`) to type `oniprobe <command>` as below.
 
 In your mod's repository, add an `oniprobe.json`:
 
@@ -69,11 +73,12 @@ allows; each game needs 6 to 7 GB.
 
 | Path | What |
 |---|---|
-| `tool/` | The `oniprobe` tool (C#, .NET 10): its library, the command line, the MCP server, unit tests |
-| `harness/` | What runs inside the game, compiled on your machine against your copy of it: the probe mod, the test kit, the acceptance runner |
+| `tool/OniProbe.Cli/` | The `oniprobe` command line and its `mcp` server: wiring only |
+| `tool/OniProbe.Harness/` | What the tool does: instances, the memory guard, builds, launching, the probe client, acceptance runs; `Platform/` holds what differs between Windows and Linux |
+| `harness/` | What runs inside the game, compiled on your machine against your copy of it: the probe mod (`OniProbe/`), the test kit (`tests/`), the acceptance runner (`acceptance/`), the offline Steam stand-in's generator (`SteamStandIn/`). Shipped inside the tool's package |
 | `kit/` | Shared C# compiled into each mod: the build against the game, core helpers, the UI kit, PLib |
-| `plugin/` | The Claude Code plugin: skills (game knowledge, testing, publishing, playing, art), hooks |
-| `tools/art/` | New art with an image model: game export, reference sheets, cutting, animated preview |
+| `plugin/` | The Claude Code plugin: skills (game knowledge, testing, publishing, playing, art) with their scripts, hooks |
+| `oni-modding-toolbox.slnx` | The solution: `dotnet build` at the root builds the tool |
 
 ## With an AI coding assistant
 
@@ -81,7 +86,7 @@ allows; each game needs 6 to 7 GB.
 assistant that speaks it. Register it in the mod repository's `.mcp.json`:
 
 ```json
-{ "mcpServers": { "oniprobe": { "command": "oniprobe", "args": ["mcp"] } } }
+{ "mcpServers": { "oniprobe": { "command": "dotnet", "args": ["tool", "run", "oniprobe", "mcp"] } } }
 ```
 
 For Claude Code, this repository is also a plugin marketplace with one plugin, `oni-modding` (game knowledge,

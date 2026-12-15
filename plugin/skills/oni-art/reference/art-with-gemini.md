@@ -2,7 +2,7 @@
 
 How we get new Oxygen Not Included art (sprites, animation parts) from Gemini's image model: what to extract from the
 game, the sheet the owner gives Gemini, the prompts, cutting the returned image into game parts, the animated preview
-the owner approves, redoing single parts, and getting the parts into a mod. Tools: `<toolbox>\tools\art\`
+the owner approves, redoing single parts, and getting the parts into a mod. Tools: `<toolbox>\plugin\skills\oni-art\scripts\`
 (`art.ps1`, `ArtTools.cs`, `ArtContext.cs`, `ArtExport.cs`, `preview.html`).
 
 ## Principles
@@ -49,7 +49,7 @@ symbols each frame draws, which of those must change, how many frames each new s
 them with the harness (background instance with a save loaded; `oni-testing` skill):
 
 ```
-oniprobe test <toolbox>\tools\art\ArtExport.cs OniTests.ArtExport.Run "out=<mod>\_previews\art\<job>\game;dupe=0;accessories;anim=anim_loco_new_kanim/floor_floor_1_0_pre/floor_floor_1_0_loop/floor_floor_1_0_pst;part=hand_paint/0-47;face=Neutral,Tired,Sick,Zombie" -Background -Instance a
+oniprobe test <toolbox>\plugin\skills\oni-art\scripts\ArtExport.cs OniTests.ArtExport.Run "out=<mod>\_previews\art\<job>\game;dupe=0;accessories;anim=anim_loco_new_kanim/floor_floor_1_0_pre/floor_floor_1_0_loop/floor_floor_1_0_pst;part=hand_paint/0-47;face=Neutral,Tired,Sick,Zombie" -Background -Instance a
 ```
 
 (the method name is required before the argument). Steps: `out`, `dupe`, `accessories` (which build each part comes

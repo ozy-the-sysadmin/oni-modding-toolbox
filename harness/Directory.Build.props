@@ -13,7 +13,7 @@
 
     <!-- Game assemblies to compile against. Override with -p:GameManaged=<path> or a GameManaged environment variable.
          Otherwise the newest _refs\managed-* folder (a local, git-ignored reference copy of the game's Managed folder)
-         of the mod repository running the build: -p:ModRepo=<repo> (oniprobe.ps1 passes it), else the folder two levels
+         of the mod repository running the build: -p:ModRepo=<repo> (oniprobe passes it), else the folder two levels
          up (a toolbox placed inside a mod repository), else the toolbox itself. Last, the game's own install, found
          wherever it is (kit/OniGamePaths.props). -->
     <OniRefsRoot Condition="'$(OniRefsRoot)' == '' and '$(ModRepo)' != '' and Exists('$(ModRepo)\_refs')">$(ModRepo)\_refs</OniRefsRoot>

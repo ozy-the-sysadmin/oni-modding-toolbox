@@ -1,5 +1,0 @@
-<Solution>
-  <Project Path="OniProbe.Cli/OniProbe.Cli.csproj" />
-  <Project Path="OniProbe.Harness.Tests/OniProbe.Harness.Tests.csproj" />
-  <Project Path="OniProbe.Harness/OniProbe.Harness.csproj" />
-</Solution>

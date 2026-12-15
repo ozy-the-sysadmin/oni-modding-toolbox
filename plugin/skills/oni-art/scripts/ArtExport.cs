@@ -1,6 +1,6 @@
-// Exports game art and animation data for an art job (process: the oni-modding skill, reference/art-with-gemini.md).
+// Exports game art and animation data for an art job (process: the oni-art skill, reference/art-with-gemini.md).
 // Run it with the harness in a background instance with a save loaded:
-//   test <toolbox>\tools\art\ArtExport.cs "out=<folder>;dupe=0;anim=anim_loco_new_kanim/floor_floor_1_0_loop;face=Zombie"
+//   test <toolbox>\plugin\skills\oni-art\scripts\ArtExport.cs "out=<folder>;dupe=0;anim=anim_loco_new_kanim/floor_floor_1_0_loop;face=Zombie"
 // Steps, ';'-separated, in order:
 //   out=<folder>                 where files go (created); default <run home>\art-export
 //   dupe=<i>                     the Duplicant whose resolved parts are exported (Kit.Dupes() order; default 0)

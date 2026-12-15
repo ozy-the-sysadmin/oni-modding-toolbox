@@ -1,6 +1,6 @@
 // Template sheets for image-model art jobs, cutting the returned image into game parts, and rendering game frames.
 // Compiled by art.ps1 with Add-Type (Windows PowerShell 5.1: C# 5, System.Drawing, System.Web.Extensions).
-// The process: the oni-modding skill, reference/art-with-gemini.md.
+// The process: the oni-art skill, reference/art-with-gemini.md.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

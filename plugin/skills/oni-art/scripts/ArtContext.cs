@@ -3,7 +3,7 @@
 //   art.ps1 context      the posed character rendered from the game's parts (poses from preview.html #pose), on green,
 //                        with target pictures: <name>.png and <name>.context.json
 //   art.ps1 cut-context  registers the returned image to our render and cuts each part (format of "art.ps1 cut")
-// Compiled with ArtTools.cs (C# 5). Process: the oni-modding skill, reference/art-with-gemini.md.
+// Compiled with ArtTools.cs (C# 5). Process: the oni-art skill, reference/art-with-gemini.md.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

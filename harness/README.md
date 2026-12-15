@@ -8,7 +8,6 @@ folder (`mods\Dev\OniProbe`). A mod never references it.
 | Path | What |
 |---|---|
 | `../tool/` | The `oniprobe` tool that drives all this: `list`, `start`, `send`, `test`, `accept`, `log`, `stop`, `restore`, `os`, `mcp` |
-| `oniprobe.ps1` | The former driver script (Windows PowerShell), kept until every mod has moved to `oniprobe`; same commands |
 | `OniProbe\` | The harness mod (staticID `OniProbe`, title "ONI Probe"), HTTP server on `127.0.0.1:8770` (background: 8771 and up) |
 | `tests\TestKit.cs` | Shared helpers compiled into every test (`Report`, `Kit`), namespace `OniTests` |
 | `tests\TestLab.cs` | Lab helpers compiled into every test (carve, run, spawn, build, load a save) |
