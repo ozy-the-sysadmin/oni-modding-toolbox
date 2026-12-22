@@ -3,6 +3,12 @@
 Each released version is a git tag `v<version>`; mods name the version they use (see
 `plugin/skills/oni-modding/reference/toolbox-versions.md`).
 
+## Unreleased
+
+- `accept --parallel` works when oniprobe runs as a dotnet tool: its workers were started as `dotnet accept`, which does
+  not exist, and the run then reported the verdicts of earlier runs. A feature whose worker wrote no result now fails
+  the run and is named, and only results written by this run are counted.
+
 ## 0.15.0 (2026-12-15)
 
 - The Workshop publisher sends a mod's gallery: the pictures in `gallery/` beside `description.bbcode` (PNG, JPEG or

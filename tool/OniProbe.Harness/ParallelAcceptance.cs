@@ -121,6 +121,7 @@ public sealed class ParallelAcceptance(Func<string, Session> open, TextWriter ou
         Dictionary<string, Dictionary<string, string>> before = ResultRecords.Read(resultsDir);
         string logDir = Path.Combine(first.InstDir, "acceptance", "parallel-" + DateTime.Now.ToString("yyyy-MM-dd_HHmmss", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(logDir);
+        DateTime started = DateTime.UtcNow;
         List<Task<int>> workers = [];
         for (int i = 0; i < instances.Count; i++)
         {
@@ -140,12 +141,16 @@ public sealed class ParallelAcceptance(Func<string, Session> open, TextWriter ou
         output.WriteLine($"logs: {logDir}");
         ResultRecords.WriteChanges(before, ResultRecords.Read(resultsDir), output);
         Dictionary<string, Dictionary<string, string>> now = ResultRecords.Read(resultsDir);
-        List<string> ran = [.. features.Select(f => Path.GetFileNameWithoutExtension(f) + ".json")];
+        // A record a worker did not write is an earlier run's: it says nothing about this one.
+        List<string> records = [.. features.Select(f => Path.GetFileNameWithoutExtension(f) + ".json")];
+        List<string> ran = [.. records.Where(r => File.GetLastWriteTimeUtc(Path.Combine(resultsDir, r)) >= started)];
+        List<string> missing = [.. records.Except(ran)];
         List<string> verdicts = [.. ran.Where(now.ContainsKey).SelectMany(r => now[r].Values)];
         int Count(string v) => verdicts.Count(x => x == v);
-        bool passed = Count("fail") == 0 && codes.All(c => c is ExitCode.Ok or ExitCode.Failed);
+        bool passed = missing.Count == 0 && Count("fail") == 0 && codes.All(c => c is ExitCode.Ok or ExitCode.Failed);
         output.WriteLine($"RESULT {(passed ? "PASS" : "FAIL")}: {Count("pass")} pass, {Count("fail")} fail, {Count("flaky")} flaky, {Count("blocked")} blocked, {Count("skipped")} skipped"
-            + (codes.Any(c => c is not (ExitCode.Ok or ExitCode.Failed)) ? $"; a worker ended with exit code {string.Join(", ", codes)}" : ""));
+            + (codes.Any(c => c is not (ExitCode.Ok or ExitCode.Failed)) ? $"; a worker ended with exit code {string.Join(", ", codes)}" : "")
+            + (missing.Count > 0 ? $"; {missing.Count} feature(s) did not run, see the logs: {string.Join(", ", missing.Select(Path.GetFileNameWithoutExtension))}" : ""));
         return passed;
     }
 
@@ -156,6 +161,11 @@ public sealed class ParallelAcceptance(Func<string, Session> open, TextWriter ou
         for (int attempt = 1; ; attempt++)
         {
             ProcessStartInfo psi = new(Environment.ProcessPath ?? "oniprobe") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+            // Run as a dotnet tool, this process is dotnet itself and the tool is its first argument.
+            if (Path.GetFileNameWithoutExtension(psi.FileName).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
+            {
+                psi.ArgumentList.Add(Environment.GetCommandLineArgs()[0]);
+            }
             args.ForEach(psi.ArgumentList.Add);
             using Process p = Process.Start(psi) ?? throw new HarnessException("could not start a worker process");
             using StreamWriter file = new(log, append: attempt > 1);
