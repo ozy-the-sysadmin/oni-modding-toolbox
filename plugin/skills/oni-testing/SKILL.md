@@ -64,7 +64,7 @@ mode, so they cannot touch the player's real profile:
 | Tool | What |
 |---|---|
 | `instances` | Every harness game on the machine (any repository), ports, memory; free memory and the limits |
-| `start` | Build, deploy into the instance's own run home, launch under Moono, load a test save (`save`, `mainMenu`, `size` such as `1280x800`, `withoutMod`, `noBuild`; `allowOthers` only when the user says so) |
+| `start` | Build, deploy into the instance's own run home, launch under Moono, load a test save (`save`, `mainMenu`, `size` such as `1280x800`, `withoutMod`, `noBuild`; `allowOthers` beside the player's own game, when they allow it: Rules) |
 | `stop` | Quit the instance cleanly; reports leftovers, focus grabs and the player's-profile check |
 | `test` | Compile a test file (`tools/tests/<Name>.cs`) and run it in the game; passes when it ends `RESULT PASS n/n` |
 | `accept` | Acceptance run: the mod's Gherkin specs, each scenario in its launch, with retries and control runs; returns the report (below) |
@@ -98,8 +98,9 @@ Without the MCP server, the same from a shell in the mod repository: `dotnet oni
 - **Memory.** Each game takes 7.5-9 GB (it grows by about 1 GB at its second colony load, then stays flat). A start is
   refused when free memory is under 9 GB plus what the running games have still to grow, or the cap (one per 12 GB of
   RAM) is reached; do not override the guard to squeeze in another game, finish or stop one instead.
-- **Never the player's game.** A start is refused while the player's own game runs. A game started by another agent's
-  older harness shows as "not a harness instance": `--allow-others` starts beside it, leave it running.
+- **Never touch the player's game.** A start is refused while it runs. When the player allows test games beside it, for
+  this once or as a standing permission (the project's instructions, your memory), start with `--allow-others` (MCP
+  `allowOthers`) without asking again; the memory guard still applies. A game started by another agent's older harness shows as "not a harness instance": `--allow-others` starts beside it, leave it running.
 - **No Steam.** Test games run on an offline Steam stand-in (all DLCs owned, no Workshop items until a test declares
   some: the Workshop steps of `harness/ACCEPTANCE.md`), so they never take the player's Steam session on another
   device (a Steam Deck). `--real-steam` (command line only) signs a test game in; only for something the test

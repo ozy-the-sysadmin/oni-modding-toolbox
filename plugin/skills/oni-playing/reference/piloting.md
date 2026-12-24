@@ -16,8 +16,8 @@ the harness come from the toolbox's `harness/README.md`.
 ## Safety rules (from oni-testing)
 
 - Use the MCP tools (always background mode). Check `instances` first; name your instance; `stop` what you start.
-- `start` is refused while the player's own game runs: do not work around it (`allowOthers` only when the player says
-  so).
+- `start` is refused while the player's own game runs: `allowOthers` only when the player allows it, for this once or
+  as a standing permission.
 - Saves: load a test save from the mod's test-save folder. Never point the harness at the player's own save files;
   copy a save into the test-save folder only when the player asks for it. The harness turns autosave off and never
   writes the save, so what you do in a session is thrown away.

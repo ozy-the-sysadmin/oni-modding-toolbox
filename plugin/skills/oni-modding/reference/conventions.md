@@ -185,7 +185,8 @@ it off, saved data that survives removal.
   [ui-guidelines.md](ui-guidelines.md). Before showing UI work, review it as a new player and as a veteran and fix what
   you find.
 - **Testing.** Batch checks, few launches; background under Moono with an isolated run home only; never touch the
-  player's real profile, saves or other mods; never launch while the player's own game runs. Several harness
+  player's real profile, saves or other mods; never launch while the player's own game runs, unless they
+  allow it (once, or as a standing permission). Several harness
   instances may run side by side (one per agent or task), within the memory guard: each game takes 7.5-9 GB. Looks and
   real-mouse behaviour must be confirmed on the original player. Details: the `oni-testing` skill.
 - **Other mods.** Never depend on another mod, and do not discuss other Workshop mods' numeric ids with the owner.
