@@ -101,7 +101,7 @@ internal sealed partial class WindowsPlatform : IPlatform
         Dictionary<string, string> env = [];
         if (!spec.RealSteam)
         {
-            string standIn = SteamStandIn.Build(spec.GameDir, output);
+            string standIn = SteamStandIn.Build(spec.GameDir, output, windowsGame: true);
             args.AddRange(["--native-override", $"steam_api64={standIn}"]);
             env["ONI_HOST_NO_DIALOG"] = "1";
             output.WriteLine($"Steam: offline stand-in ({standIn}); --real-steam signs the test game into Steam");

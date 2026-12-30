@@ -122,7 +122,7 @@ than through the `versioned\OniMoono.exe` launcher so one process is tracked; el
 its own profile, takes no focus, and never writes the owner's profile. On Linux the game itself runs with
 `XDG_CONFIG_HOME` pointing into the run home (Unity keeps saves, mods, settings and Player.log under it), on a virtual
 display through `xvfb-run` when installed, from a copy of the install folder made of links in the run home's `game/`
-(see Steam below). Linux support is new: everything but the game itself has run on Linux, a whole session not yet.
+(see Steam below). The game's Windows version runs on Linux too: "The Windows version on Linux (Proton)" below.
 
 ```sh
 oniprobe start                        # [-i b] [--save Cycle1.sav] [--main-menu] [--no-build] [--fresh-saves] [--without-mod]
@@ -224,6 +224,31 @@ Limits:
 - A launch with under about 1 GB of free RAM failed at start-up with an out-of-memory error; the memory guard keeps far
   above that.
 
+### The Windows version on Linux (Proton)
+
+When the install folder holds `OxygenNotIncluded.exe` and no Linux executable, `start` runs it under Proton, without Steam
+and without Steam's container runtime; `ONIPROBE_PLATFORM=proton` or `linux` overrides the choice. Commands and options
+are the same. It is the original Unity player, so UI and visual results count, but rendered with Vulkan (below).
+
+Needs, besides `xvfb`: `python3`, a Vulkan driver, mingw-w64's C compiler (`x86_64-w64-mingw32-gcc`) for the Steam stand-in,
+and a community build of Proton (GE-Proton, Proton CachyOS): `ONIPROBE_PROTON=<its folder>`, else the newest one in
+Steam's `compatibilitytools.d`. Valve's own builds are untested.
+
+- Each run home is a Proton prefix (`home/pfx`, about 360 MB). The game's folders lie in its
+  `drive_c/users/steamuser`: `Documents/Klei/OxygenNotIncluded` and `AppData/LocalLow/Klei/Oxygen Not Included`.
+- The owner's profile is the prefix Steam made for the game (`steamapps/compatdata/457140`), in the library that holds
+  the game, else in Steam's own folder. Test saves are copied from there; nothing is written to it.
+- The game sees this machine's files on drive `Z:`; the tool translates the paths it hands over (`path=` and `dll=` of
+  `send`, too).
+- `stop` also ends the prefix's `wineserver` and with it everything Wine still runs there.
+
+Limits:
+- Rendered with **Vulkan** (`-force-vulkan`), not Direct3D 11. Under Direct3D 11 on Xvfb, Unity's `Time.unscaledTime` jumps to
+  6.5e10 seconds in the first frames and stays there: what the game's `UIScheduler` plans never happens, and a new colony stays black.
+  Seen with an NVIDIA card and with lavapipe; the cause is not known. `--moono-arg=-force-d3d11` selects it anyway.
+- Without a GPU: Unity does not accept lavapipe for Vulkan and falls back to Direct3D 11, with that fault.
+- `--real-steam` is refused; `--foreground` and `os` are untested.
+
 ### Steam
 
 Steam lets one device play at a time: a test game signed in as the player takes their session, and a game they play
@@ -252,9 +277,11 @@ Windows, `libsteam_api.so` on Linux), and Steam shows nothing running.
 - The tool compiles it once per game build (and generator) into the toolbox cache's `steam-stand-in/<hash>/`
   (`%LOCALAPPDATA%\oni-modding-toolbox` on Windows, `~/.local/share/oni-modding-toolbox` on Linux, or `ONIPROBE_CACHE`).
   Windows: with llvm-mingw (a pinned release, checked against its SHA-256, downloaded once into the cache's `tools`,
-  about 190 MB). Linux: with the system's C compiler (`cc`: install gcc or clang).
+  about 190 MB). Linux: with the system's C compiler (`cc`: install gcc or clang), for the Windows version with
+  mingw-w64's (`x86_64-w64-mingw32-gcc`).
 - Linux: the game runs from `<run home>/game`, a copy of its install folder made of symbolic links, where the
-  executable is a real copy (Unity finds its data folder from it) and `libsteam_api.so` is the stand-in. The install
+  executable is a real copy (Unity finds its data folder from it) and `libsteam_api.so` (under Proton
+  `steam_api64.dll`) is the stand-in. The install
   itself is never changed; the copy is rebuilt at each start.
 - Windows: `start` passes it to Moono as `--native-override steam_api64=<dll>` with `ONI_HOST_NO_DIALOG=1` in the game's
   environment: Moono takes an override only in a test run, which that variable marks (it also keeps Moono's dialogs and

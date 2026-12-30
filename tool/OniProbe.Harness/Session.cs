@@ -84,6 +84,8 @@ public sealed partial class Session
     public string OwnerTestDir { get; }
     public int Port { get; private set; }
     public ProbeClient Probe => new(Port);
+    /// <summary>A file of this machine as the game has to name it.</summary>
+    public string GamePath(string path) => platform.GamePath(path);
     private ModsJson Mods => new(Path.Combine(UserDir, "mods", "mods.json"));
     private string LogPosFile => Path.Combine(StateDir, "log.pos");
 
@@ -152,6 +154,16 @@ public sealed partial class Session
 
     /// <summary>Asks the game to quit; closes, then kills it (only when its command line names this run home).</summary>
     public string StopGame()
+    {
+        string how = QuitGame();
+        if (Background)
+        {
+            platform.EndRun(RunHome);
+        }
+        return how;
+    }
+
+    private string QuitGame()
     {
         Process? p = Game();
         if (p == null)
@@ -297,6 +309,10 @@ public sealed partial class Session
             string shot = Path.Combine(OutDir, $"shot-{DateTime.Now:HHmmss-fff}.png");
             command += (command.Contains('?', StringComparison.Ordinal) ? "&" : "?") + "path=" + shot;
         }
+        if (Regex.IsMatch(command, "^(screenshot|run)\\b"))
+        {
+            command = Regex.Replace(command, "(?<=[?&](path|dll)=)[^&]+", m => platform.GamePath(m.Value));
+        }
         int timeout = timeoutSeconds > 0 ? timeoutSeconds : Regex.IsMatch(command, "^(run|input|click|key|hover)") ? 330 : 60;
         string? reply = Probe.Send(command, timeout);
         if (reply is null)
@@ -333,7 +349,7 @@ public sealed partial class Session
         string dll = BuildTestDll(stem, [file], acceptance: false);
         int timeout = Math.Min(timeoutSeconds > 0 ? timeoutSeconds : 120, 320);
         AssertRunning();
-        string reply = Probe.Send($"run?dll={dll}&type={type}&method={method}&arg={arg}&timeout={timeout}", timeout + 15)
+        string reply = Probe.Send($"run?dll={GamePath(dll)}&type={type}&method={method}&arg={arg}&timeout={timeout}", timeout + 15)
             ?? throw new HarnessException($"no reply from {Probe.Base} (game not running or main thread blocked)", ExitCode.NotRunning);
         output.WriteLine(reply);
         if (reply.Contains("RESULT PASS", StringComparison.Ordinal) && !reply.Contains("RESULT FAIL", StringComparison.Ordinal))

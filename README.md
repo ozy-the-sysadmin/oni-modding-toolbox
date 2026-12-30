@@ -15,15 +15,15 @@ Test your Oxygen Not Included mod inside the real game, automatically.
 - **A shared kit** for mods (build against the game, helpers, a UI kit) and an optional **Claude Code plugin**.
 
 Windows and Linux, natively: everything is a .NET 10 program, run from PowerShell or any shell, with no PowerShell,
-Git Bash or WSL required. Linux builds everything and runs every command, but a whole game session has not yet been
-tried there: reports welcome. Base game and Spaced
-Out, update U60 and later.
+Git Bash or WSL required. On Linux, whole test sessions have run with the game's Linux version and with its Windows
+version under Proton. Base game and Spaced Out, update U60 and later.
 
 ## Quick start
 
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download), git and the game from Steam. On Windows, background
 runs use **Moono**: subscribe to it on the Oxygen Not Included Steam Workshop and start it once. On Linux, install
-`xvfb` to keep test games off your screen.
+`xvfb` to keep test games off your screen; if you play the Windows version through Proton, see
+[harness/README.md](harness/README.md#the-windows-version-on-linux-proton).
 
 Install the tool in your mod's repository, pinned to a version like any other dependency:
 

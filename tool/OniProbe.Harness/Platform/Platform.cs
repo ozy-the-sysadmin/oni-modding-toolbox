@@ -49,6 +49,9 @@ public interface IPlatform
     /// <summary>Player.log inside a run home.</summary>
     string LogFileIn(string runHome);
 
+    /// <summary>A file or folder of this machine as the game has to name it.</summary>
+    string GamePath(string path) => path;
+
     IReadOnlyList<GameProcess> GameProcesses();
 
     MemoryInfo Memory();
@@ -58,6 +61,11 @@ public interface IPlatform
 
     /// <summary>Starts a background game for <paramref name="spec"/>; its process names the run home on its command line.</summary>
     void LaunchBackground(LaunchSpec spec, TextWriter output);
+
+    /// <summary>Ends what a background game leaves running once it has exited (Wine's own processes).</summary>
+    void EndRun(string runHome)
+    {
+    }
 
     /// <summary>The pid owning the desktop's foreground window, or 0 where there is no such notion.</summary>
     int ForegroundPid();
@@ -74,10 +82,13 @@ public interface IPlatform
     /// <summary>Sets the process priority by name (Idle, BelowNormal, Normal); ignored where not allowed.</summary>
     void SetPriority(Process game, string priority);
 
-    public static IPlatform Current { get; } =
+    // Lazy, as a static initializer would hide what is wrong with ONIPROBE_PLATFORM in a TypeInitializationException.
+    private static readonly Lazy<IPlatform> Chosen = new(() =>
         OperatingSystem.IsWindows() ? new WindowsPlatform()
-        : OperatingSystem.IsLinux() ? new LinuxPlatform()
-        : throw new PlatformNotSupportedException("oniprobe runs on Windows and Linux");
+        : OperatingSystem.IsLinux() ? ProtonPlatform.IsChosen() ? new ProtonPlatform() : new LinuxPlatform()
+        : throw new PlatformNotSupportedException("oniprobe runs on Windows and Linux"));
+
+    public static IPlatform Current => Chosen.Value;
 }
 
 internal static class CommandLine

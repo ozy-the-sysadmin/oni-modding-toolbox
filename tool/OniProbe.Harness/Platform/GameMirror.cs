@@ -9,13 +9,12 @@ namespace OniProbe.Harness.Platform;
 [System.Runtime.Versioning.SupportedOSPlatform("linux")]
 internal static class GameMirror
 {
-    private const string SteamLibrary = "libsteam_api.so";
-
-    /// <summary>Builds the mirror of <paramref name="gameDir"/> in <paramref name="mirrorDir"/> afresh and returns it.</summary>
-    public static string Make(string gameDir, string mirrorDir, string executable, string library)
+    /// <summary>Builds the mirror of <paramref name="gameDir"/> in <paramref name="mirrorDir"/> afresh, with
+    /// <paramref name="library"/> in place of the file named <paramref name="steamLibrary"/>, and returns it.</summary>
+    public static string Make(string gameDir, string mirrorDir, string executable, string steamLibrary, string library)
     {
-        string target = Directory.EnumerateFiles(gameDir, SteamLibrary, SearchOption.AllDirectories).FirstOrDefault()
-            ?? throw new HarnessException($"Steam stand-in: no {SteamLibrary} in {gameDir}");
+        string target = Directory.EnumerateFiles(gameDir, steamLibrary, SearchOption.AllDirectories).FirstOrDefault()
+            ?? throw new HarnessException($"Steam stand-in: no {steamLibrary} in {gameDir}");
         if (Directory.Exists(mirrorDir))
         {
             RemoveWithoutFollowingLinks(mirrorDir);

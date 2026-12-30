@@ -54,11 +54,12 @@ public sealed partial class Session
         StringBuilder t = new();
         if (stateDir != null)
         {
-            t.Append("state=").Append(stateDir).Append('\n');
+            t.Append("state=").Append(platform.GamePath(stateDir)).Append('\n');
         }
         t.Append($"port={Port}\nlogTag={Config.LogTag}\nfeatureRegistry={Config.FeatureRegistry}\ntestSaves={Config.TestSaves}\n");
-        // Background: the probe's focus guard hands the desktop focus back whenever the game takes it.
-        t.Append($"focusGuard={(o.KeepOnTop ? 0 : 1)}\nminimise={(o.NoMinimize ? 0 : 1)}\n");
+        // Background: the probe's focus guard hands the desktop focus back whenever the game takes it. Not under Proton,
+        // where the game believes to be on Windows but has a display of its own.
+        t.Append($"focusGuard={(o.KeepOnTop || !OperatingSystem.IsWindows() ? 0 : 1)}\nminimise={(o.NoMinimize ? 0 : 1)}\n");
         string text = t.ToString();
         if (!File.Exists(file) || File.ReadAllText(file) != text)
         {
@@ -113,7 +114,7 @@ public sealed partial class Session
         else
         {
             Directory.CreateDirectory(ProbeDir);
-            File.WriteAllText(f, save.Replace('\\', '/'));
+            File.WriteAllText(f, platform.GamePath(save).Replace('\\', '/'));
         }
     }
 }

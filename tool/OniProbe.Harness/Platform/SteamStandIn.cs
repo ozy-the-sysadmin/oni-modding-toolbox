@@ -10,15 +10,17 @@ namespace OniProbe.Harness.Platform;
 /// Steamworks.NET (harness/SteamStandIn/gen.cs): Steam up, signed in, the game and its DLCs owned, the Workshop items a
 /// test declares (none at start), nothing sent to Steam. Test games use it so they never take the player's Steam
 /// session (Steam lets one device play at a time). The compiler: on Windows llvm-mingw, a pinned release checked against
-/// its SHA-256, kept in the toolbox cache; on Linux the system's C compiler.
+/// its SHA-256, kept in the toolbox cache; on Linux the system's C compiler, for the Windows game under Proton its mingw-w64.
 /// </summary>
 internal static class SteamStandIn
 {
+    private const string MinGw = "x86_64-w64-mingw32-gcc";
     private const string LlvmTag = "20261202";
     private const string LlvmName = "llvm-mingw-" + LlvmTag + "-ucrt-x86_64";
     private const string LlvmSha256 = "89853ceeae5863c9e69b13576d0da910b586aff5b250a3a4c2951cd71b497158";
 
-    public static string Build(string gameDir, TextWriter output)
+    /// <summary>The stand-in for the game in <paramref name="gameDir"/>: for its Windows version (on Linux: under Proton) or its Linux one.</summary>
+    public static string Build(string gameDir, TextWriter output, bool windowsGame)
     {
         string managed = Path.Combine(gameDir, "OxygenNotIncluded_Data", "Managed");
         string steamworks = Path.Combine(managed, "com.rlabrecque.steamworks.net.dll");
@@ -29,7 +31,7 @@ internal static class SteamStandIn
         string gen = HarnessFiles.StandInGenerator;
         string key = (Hash12(steamworks) + "-" + Hash12(gen)).ToLowerInvariant();
         string outDir = Path.Combine(HarnessFiles.CacheRoot, "steam-stand-in", key);
-        string lib = Path.Combine(outDir, OperatingSystem.IsWindows() ? "steam_api64.dll" : "libsteam_api.so");
+        string lib = Path.Combine(outDir, windowsGame ? "steam_api64.dll" : "libsteam_api.so");
         if (File.Exists(lib))
         {
             return lib;
@@ -37,9 +39,9 @@ internal static class SteamStandIn
         Directory.CreateDirectory(outDir);
         string src = Path.Combine(outDir, "steam_api.c");
         Run(output, "dotnet", "run", "--file", gen, "--", managed, src);
-        if (OperatingSystem.IsWindows())
+        if (windowsGame)
         {
-            Run(output, WindowsCompiler(output), "-O1", "-shared", "-nostdlib", "-Wl,--no-insert-timestamp", "-o", lib, src);
+            Run(output, OperatingSystem.IsWindows() ? WindowsCompiler(output) : MinGw, "-O1", "-shared", "-nostdlib", "-Wl,--no-insert-timestamp", "-o", lib, src);
         }
         else
         {
@@ -106,7 +108,9 @@ internal static class SteamStandIn
         }
         catch (System.ComponentModel.Win32Exception)
         {
-            throw new HarnessException($"Steam stand-in: {exe} not found (on Linux, install a C compiler: gcc or clang); --real-steam runs without the stand-in", ExitCode.Usage);
+            throw new HarnessException(exe == MinGw
+                ? $"Steam stand-in: {exe} not found; the Windows game under Proton needs mingw-w64's C compiler (the package gcc-mingw-w64-x86-64, mingw64-gcc or mingw-w64-gcc)"
+                : $"Steam stand-in: {exe} not found (on Linux, install a C compiler: gcc or clang); --real-steam runs without the stand-in", ExitCode.Usage);
         }
         using Process p = started ?? throw new HarnessException($"cannot start {exe}");
         Task<string> err = p.StandardError.ReadToEndAsync();

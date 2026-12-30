@@ -149,7 +149,7 @@ public sealed partial class Acceptance(Session session, TextWriter output)
         Dictionary<string, string> featureNames = [];
         foreach (string f in features)
         {
-            string reply = Runner($"list:{f}", 60) ?? throw new HarnessException($"no reply listing {f}", ExitCode.NotRunning);
+            string reply = Runner($"list:{session.GamePath(f)}", 60) ?? throw new HarnessException($"no reply listing {f}", ExitCode.NotRunning);
             foreach (string line in reply.Split('\n').Select(l => l.TrimEnd('\r')))
             {
                 string[] c = line.Split('\t');
@@ -478,7 +478,7 @@ public sealed partial class Acceptance(Session session, TextWriter output)
     /// <summary>A runner call; null without a reply, at once when the game stopped meanwhile (a crash).</summary>
     private string? Runner(string arg, int timeoutSeconds)
     {
-        Task<string?> call = session.Probe.SendAsync($"run?dll={dll}&type={RunnerType}&method=Run&arg={arg}&timeout={timeoutSeconds}", TimeSpan.FromSeconds(timeoutSeconds + 30));
+        Task<string?> call = session.Probe.SendAsync($"run?dll={session.GamePath(dll)}&type={RunnerType}&method=Run&arg={arg}&timeout={timeoutSeconds}", TimeSpan.FromSeconds(timeoutSeconds + 30));
         while (!call.Wait(TimeSpan.FromSeconds(5)))
         {
             if (!session.IsRunning)
@@ -491,7 +491,7 @@ public sealed partial class Acceptance(Session session, TextWriter output)
 
     private (string Verdict, string Reason, IReadOnlyList<string> LogErrors) RunScenario(ScenarioRun s, string runDir, bool control)
     {
-        string? reply = Runner($"run:{s.File}#{s.Index}{(control ? ":control" : "")}{(s.Isolate ? ";isolate" : "")}", s.TimeoutSeconds);
+        string? reply = Runner($"run:{session.GamePath(s.File)}#{s.Index}{(control ? ":control" : "")}{(s.Isolate ? ";isolate" : "")}", s.TimeoutSeconds);
         if (!control)
         {
             s.Runs++;

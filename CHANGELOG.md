@@ -3,6 +3,13 @@
 Each released version is a git tag `v<version>`; mods name the version they use (see
 `plugin/skills/oni-modding/reference/toolbox-versions.md`).
 
+## Unreleased
+
+- On Linux, `oniprobe` runs the game's Windows version under Proton, off screen and without Steam: chosen when the
+  install holds `OxygenNotIncluded.exe` (`ONIPROBE_PLATFORM` overrides). It needs a community build of Proton
+  (`ONIPROBE_PROTON`, else the newest among Steam's compatibility tools) and mingw-w64's C compiler. The Linux version
+  starts as before.
+
 ## 0.16.0 (2026-12-27)
 
 - The Workshop publisher: a change note may name the options it is about, `<Option>[+<Option>].<topic>.<kind>.md`.
