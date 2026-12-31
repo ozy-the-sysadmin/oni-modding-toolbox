@@ -130,6 +130,10 @@ public sealed class ParallelAcceptance(Func<string, Session> open, TextWriter ou
                 continue;
             }
             List<string> args = ["accept", .. shares[i], "--seed", seed.ToString(CultureInfo.InvariantCulture), "--no-build", "-i", instances[i]];
+            if (request.AllowOthers)
+            {
+                args.Add("--allow-others");
+            }
             string inst = instances[i], log = Path.Combine(logDir, inst + ".log");
             // Staggered: each start needs the free memory its game will grow into, so the next waits for the last.
             TimeSpan delay = TimeSpan.FromSeconds(90 * workers.Count);

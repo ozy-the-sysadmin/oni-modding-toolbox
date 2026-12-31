@@ -17,9 +17,10 @@ oniprobe accept --option AutoEject --option UnburyItems -i a  # the specs tagged
 oniprobe accept --health -i a                                 # only the toolbox's generic specs (acceptance/generic)
 oniprobe accept --seed 4711 -i a                              # the same random order as the run whose report gave 4711
 oniprobe accept --parallel 2 -i a                             # every spec, shared out over instances a and a2 at once
+oniprobe accept --allow-others -i a                           # also while the player's own game runs (with their permission)
 ```
 
-Or the MCP tool `accept` (`features`, `options`, `seed`, `health`, `instance`), which returns the report. `--option` picks the scenarios
+Or the MCP tool `accept` (`features`, `options`, `seed`, `health`, `parallel`, `allowOthers`, `instance`), which returns the report. `--option` picks the scenarios
 tagged with one of those options (on the scenario or its feature), before any launch; it names the options no spec
 covers, and stops when none has one.
 

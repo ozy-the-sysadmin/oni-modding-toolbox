@@ -3,6 +3,11 @@
 Each released version is a git tag `v<version>`; mods name the version they use (see
 `plugin/skills/oni-modding/reference/toolbox-versions.md`).
 
+## Unreleased
+
+- `accept --allow-others` (MCP `allowOthers`): an acceptance run launches its games beside one the harness did not start,
+  as `start` could already. The memory guard still applies.
+
 ## 0.16.0 (2026-12-27)
 
 - The Workshop publisher: a change note may name the options it is about, `<Option>[+<Option>].<topic>.<kind>.md`.

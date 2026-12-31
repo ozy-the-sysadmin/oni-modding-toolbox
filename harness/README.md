@@ -314,7 +314,7 @@ runs), 4 refused (memory), 64 wrong usage or configuration.
 | `mcp` | Serves the commands as Model Context Protocol tools over stdio, for AI coding assistants (`.mcp.json`: `{ "command": "oniprobe", "args": ["mcp"] }`). Each call runs the tool in a child process. |
 
 Options of every command: `--repo <path>` (the mod repository), `--instance <name>` (`-i`), `--port <n>`, `--foreground`.
-Of `start`: `--allow-others`, `--min-free-gb <n>`, `--max-instances <n>` and the rest above.
+Of `start` (`--allow-others` also of `accept`): `--allow-others`, `--min-free-gb <n>`, `--max-instances <n>` and the rest above.
 
 ## HTTP commands
 

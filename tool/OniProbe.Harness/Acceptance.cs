@@ -42,7 +42,8 @@ public sealed class ScenarioRun
 /// <param name="HealthOnly">Only the toolbox's generic health specs.</param>
 /// <param name="CompileOnly">Build the mod and compile the step files, without the game (no instance slot taken).</param>
 /// <param name="NoBuild">The mod and the probe are already built into the instance's run home (a parallel run's worker).</param>
-public sealed record AcceptRequest(IReadOnlyList<string> Paths, IReadOnlyList<string> Options, int? Seed = null, bool HealthOnly = false, bool CompileOnly = false, bool NoBuild = false);
+/// <param name="AllowOthers">Launch even while a game that is not a harness instance runs (the player's own); the memory guard still holds.</param>
+public sealed record AcceptRequest(IReadOnlyList<string> Paths, IReadOnlyList<string> Options, int? Seed = null, bool HealthOnly = false, bool CompileOnly = false, bool NoBuild = false, bool AllowOthers = false);
 
 public sealed record AcceptanceResult(IReadOnlyList<ScenarioRun> Scenarios, string ReportPath, string JUnitPath)
 {
@@ -105,6 +106,7 @@ public sealed partial class Acceptance(Session session, TextWriter output)
 
     public AcceptanceResult Run(AcceptRequest request)
     {
+        allowOthers = request.AllowOthers;
         if (!session.Background)
         {
             throw new HarnessException("acceptance runs are background only", ExitCode.Usage);
@@ -130,7 +132,7 @@ public sealed partial class Acceptance(Session session, TextWriter output)
         if (!session.IsRunning)
         {
             output.WriteLine(request.NoBuild ? "== launch: default" : "== launch: default (build, deploy)");
-            session.Start(new StartOptions { NoBuild = request.NoBuild, Save = cfg.AcceptanceSave });
+            session.Start(new StartOptions { NoBuild = request.NoBuild, Save = cfg.AcceptanceSave, AllowOthers = allowOthers });
             startedHere = true;
         }
         else
@@ -412,6 +414,8 @@ public sealed partial class Acceptance(Session session, TextWriter output)
         StartLaunch(launch);
     }
 
+    private bool allowOthers;
+
     private void StartLaunch(string key)
     {
         RestoreOptions();
@@ -425,6 +429,7 @@ public sealed partial class Acceptance(Session session, TextWriter output)
         StartOptions o = new()
         {
             NoBuild = true,
+            AllowOthers = allowOthers,
             BaseGame = baseGame,
             WithoutMod = parts.Contains("without-mod"),
             ContentMods = [.. parts.Where(t => t.StartsWith(WithModTag, StringComparison.Ordinal)).Select(t => Path.Combine(ContentModsDir(session.Config), t[WithModTag.Length..]))],
@@ -447,7 +452,7 @@ public sealed partial class Acceptance(Session session, TextWriter output)
     {
         if (!session.IsRunning)
         {
-            session.Start(new StartOptions { NoBuild = true, MainMenu = true });
+            session.Start(new StartOptions { NoBuild = true, MainMenu = true, AllowOthers = allowOthers });
         }
         string reply = Runner("atload:" + spec, 60) ?? "";
         if (!reply.Contains("ok", StringComparison.Ordinal))

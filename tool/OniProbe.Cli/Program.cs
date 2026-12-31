@@ -169,10 +169,10 @@ Option<bool> acceptHealth = new("--health") { Description = "Only the toolbox's 
 Option<bool> acceptCompile = new("--compile-only") { Description = "Build the mod and compile the step files, without launching the game" };
 Option<int> acceptParallel = new("--parallel") { Description = "Share the features out over this many instances at once (named after --instance: a, a2, a3...), each started when memory allows", DefaultValueFactory = _ => 1 };
 Option<bool> acceptNoBuild = new("--no-build") { Description = "The mod and the probe are already built into the run home (a parallel run's workers)", Hidden = true };
-Command accept = new("accept", "Run the Gherkin acceptance specs, each scenario in the launch it needs, with control runs; writes report.md and junit.xml") { features, acceptOptions, acceptSeed, acceptHealth, acceptCompile, acceptParallel, acceptNoBuild };
+Command accept = new("accept", "Run the Gherkin acceptance specs, each scenario in the launch it needs, with control runs; writes report.md and junit.xml") { features, acceptOptions, acceptSeed, acceptHealth, acceptCompile, acceptParallel, acceptNoBuild, allowOthers };
 accept.SetAction(r => Guard(() =>
 {
-    AcceptRequest request = new(r.GetValue(features) ?? [], r.GetValue(acceptOptions) ?? [], r.GetValue(acceptSeed), r.GetValue(acceptHealth), r.GetValue(acceptCompile), r.GetValue(acceptNoBuild));
+    AcceptRequest request = new(r.GetValue(features) ?? [], r.GetValue(acceptOptions) ?? [], r.GetValue(acceptSeed), r.GetValue(acceptHealth), r.GetValue(acceptCompile), r.GetValue(acceptNoBuild), r.GetValue(allowOthers));
     int n = r.GetValue(acceptParallel);
     if (n > 1 && !request.CompileOnly)
     {

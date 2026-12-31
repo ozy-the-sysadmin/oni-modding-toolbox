@@ -140,6 +140,7 @@ internal static class Tools
         [Description("Repeat a run's random order: the seed its report gives; 0: the files' order.")] int? seed = null,
         [Description("Only the toolbox's generic health specs (every option on, off and on again, saved and loaded, without the mod).")] bool health = false,
         [Description("Share the specs out over this many instances at once (named after instance: a, a2...), each started when memory allows.")] int parallel = 1,
+        [Description("Launch even though a game the harness did not start is running (the player's own). Only when the user said so; the memory guard still applies.")] bool allowOthers = false,
         [Description("Instance name (default a).")] string? instance = null,
         [Description("Mod repository (default: the current project).")] string? repo = null,
         CancellationToken cancel = default)
@@ -154,6 +155,10 @@ internal static class Tools
         if (health)
         {
             args.Add("--health");
+        }
+        if (allowOthers)
+        {
+            args.Add("--allow-others");
         }
         if (parallel > 1)
         {
