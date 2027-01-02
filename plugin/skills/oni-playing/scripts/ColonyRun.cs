@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text;
 using UnityEngine;
@@ -12,7 +13,8 @@ namespace OniTests
     /// Lets the colony run, pauses, and reports what happened meanwhile: each Duplicant over the whole stretch, orders nobody can
     /// carry out, buildings that do not work and why, ground that moved by itself. Argument: "game seconds [speed]" (a cycle is
     /// 600; 150 is a good stretch; speed 3 unless given, 10 is the game's own fast test speed). Stops early only for what cannot
-    /// wait: low breath, starving, badly hurt, a death or arrival, no research, a Printing Pod offer.
+    /// wait: low breath, starving, badly hurt, a death or arrival, no research, a Printing Pod offer. While somebody is short of breath
+    /// it runs 20 seconds at a time, whatever was asked: look at that Duplicant, not at the next project.
     /// </summary>
     public static class ColonyRun
     {
@@ -23,7 +25,7 @@ namespace OniTests
         }
 
         /// <summary>Warnings that say nothing is wrong.</summary>
-        private static readonly HashSet<string> s_normal = new HashSet<string> { "Unrefrigerated", "GeneratorOffline", "Unassigned", "PressureOk", "PendingWork" };
+        private static readonly HashSet<string> s_normal = new HashSet<string> { "Unrefrigerated", "GeneratorOffline", "Unassigned", "PressureOk", "PendingWork", "NoResearchSelected", "NoApplicableResearchSelected", "WarpConduitPartnerDisabled" };
 
         private static readonly int[] s_orderLayers = { (int)ObjectLayer.DigPlacer, (int)ObjectLayer.Building, (int)ObjectLayer.FoundationTile, (int)ObjectLayer.ReplacementTile, (int)ObjectLayer.Wire, (int)ObjectLayer.LiquidConduit, (int)ObjectLayer.GasConduit };
 
@@ -33,7 +35,10 @@ namespace OniTests
             float seconds = float.Parse(w[0], CultureInfo.InvariantCulture), speed = w.Length > 1 ? float.Parse(w[1], CultureInfo.InvariantCulture) : 3f;
             float start = GameClock.Instance.GetTime(), last = start;
             HashSet<string> before = new HashSet<string>(Events());
-            bool warned = before.Any(e => e.StartsWith("danger"));
+            List<string> dangers = before.Where(e => e.StartsWith("danger")).ToList();
+            bool breathless = dangers.Any(d => d.EndsWith("breath"));
+            if (breathless)
+                seconds = Mathf.Min(seconds, 20f);
             Dictionary<MinionIdentity, Track> tracks = new Dictionary<MinionIdentity, Track>();
             WorldContainer world = ClusterManager.Instance.activeWorld;
             Dictionary<int, SimHashes> ground = Ground(world);
@@ -73,10 +78,15 @@ namespace OniTests
             }
             foreach (string what in now)
                 output.Append("STOPPED: " + what + "\n");
+            foreach (string danger in dangers)
+                output.Append($"{(Events().Contains(danger) ? "STILL IN " : "over: ")}{danger}\n");
             float ran = Mathf.Max(1f, GameClock.Instance.GetTime() - start);
-            output.Append($"cycle {GameClock.Instance.GetCycle() + 1}, {GameClock.Instance.GetCurrentCycleAsPercentage() * 100f:0} % gone, after {ran:0} s{(warned ? "; the danger from before was not watched" : "")}\n");
+            output.Append($"cycle {GameClock.Instance.GetCycle() + 1}, {GameClock.Instance.GetCurrentCycleAsPercentage() * 100f:0} % gone, after {ran:0} s{(breathless ? ": stretches stay short while somebody has no air" : "")}\n");
             foreach (KeyValuePair<MinionIdentity, Track> one in tracks.Where(t => t.Key != null))
                 output.Append(Line(one.Key, one.Value, ran)).Append('\n');
+            List<Track> all = tracks.Where(t => t.Key != null).Select(t => t.Value).ToList();
+            float Share(string what) => all.Count == 0 ? 0f : all.Sum(t => t.Did.TryGetValue(what, out float s) ? s : 0f) / (ran * all.Count) * 100f;
+            output.Append($"Everybody: idle {Share(Plain(Db.Get().ChoreTypes.Idle.Name)):0} %, walking {Share("walking"):0} %\n");
             output.Append($"Food in stock: {Food(world):0} kcal ({Food(world) - food:+0;-0;0})\n");
             Section(output, "Out of reach", Stuck(world));
             Section(output, "Not working", Broken(world));
@@ -120,9 +130,12 @@ namespace OniTests
             List<string> bad = new List<string>();
             List<string> cut = CannotReach(dupe);
             if (cut.Count > 0) bad.Add("CANNOT REACH " + string.Join(", ", cut));
-            if (track.Floor > 5f) bad.Add($"slept on the floor {track.Floor:0} s");
+            if (track.Floor > 30f) bad.Add($"slept on the floor {track.Floor:0} s");
             if (track.BadAir > 0.1f * ran) bad.Add($"in bad air {track.BadAir / ran * 100f:0} %");
             if (track.LowestBreath < 75f) bad.Add($"breath down to {track.LowestBreath:0} %");
+            string[] stressors = Db.Get().Amounts.Stress.Lookup(dupe.gameObject) is Klei.AI.AmountInstance amount
+                ? Enumerable.Range(0, amount.deltaAttribute.Modifiers.Count).Select(i => amount.deltaAttribute.Modifiers[i]).Where(m => !m.IsMultiplier && m.Value > 0f).Select(m => Plain(m.GetDescription())).Distinct().ToArray() : new string[0];
+            if (stressors.Length > 0) bad.Add("stressed by " + string.Join(", ", stressors));
             if (calories < 1500f && calories > 0f) bad.Add("HUNGRY");
             MinionResume resume = dupe.GetComponent<MinionResume>();
             if (resume != null && resume.AvailableSkillpoints > 0) bad.Add(resume.AvailableSkillpoints + " skill points to spend");
@@ -173,7 +186,20 @@ namespace OniTests
                 if (building.GetComponent<Toilet>() is Toilet toilet && toilet.maxFlushes - toilet.FlushesUsed is int left && left > 0 && left <= 4)
                     found.Add(($"{name}: only {left} visits left", where));
             }
-            return found.Distinct().GroupBy(f => f.what).Select(g => $"{g.Key} at {string.Join(" ", g.Take(4).Select(f => f.where))}{(g.Count() > 4 ? $" and {g.Count() - 4} more" : "")}").ToList();
+            Dictionary<string, int> since = Since(found.Select(f => f.what).Distinct().ToList(), world);
+            int today = GameClock.Instance.GetCycle() + 1;
+            return found.Distinct().GroupBy(f => f.what).OrderBy(g => since[g.Key]).Select(g => $"{g.Key}{(since[g.Key] < today ? $" (SINCE CYCLE {since[g.Key]})" : "")} at {string.Join(" ", g.Take(4).Select(f => f.where))}{(g.Count() > 4 ? $" and {g.Count() - 4} more" : "")}").ToList();
+        }
+
+        /// <summary>The cycle each warning was first reported in, kept in a file between runs: a warning that stays is the one that gets overlooked.</summary>
+        private static Dictionary<string, int> Since(List<string> warnings, WorldContainer world)
+        {
+            string file = Path.Combine(Application.temporaryCachePath, $"warnings-{world.id}-{string.Join("_", SaveGame.Instance.BaseName.Split(Path.GetInvalidFileNameChars()))}.txt");
+            int today = GameClock.Instance.GetCycle() + 1;
+            Dictionary<string, int> old = File.Exists(file) ? File.ReadAllLines(file).Select(l => l.Split(new[] { '\t' }, 2)).Where(l => l.Length == 2).ToDictionary(l => l[1], l => int.Parse(l[0])) : new Dictionary<string, int>();
+            Dictionary<string, int> since = warnings.ToDictionary(w => w, w => old.TryGetValue(w, out int cycle) ? Mathf.Min(cycle, today) : today);
+            File.WriteAllLines(file, since.Select(s => $"{s.Value}\t{s.Key}"));
+            return since;
         }
 
         /// <summary>Solid cells seen, without those already ordered to be dug or built in: what changes among them, nobody asked for.</summary>
@@ -181,7 +207,7 @@ namespace OniTests
         {
             Dictionary<int, SimHashes> ground = new Dictionary<int, SimHashes>();
             for (int cell = 0; cell < Grid.CellCount; cell++)
-                if (Grid.WorldIdx[cell] == world.id && Grid.IsVisible(cell) && !s_orderLayers.Any(l => Grid.Objects[cell, l] is GameObject there && (l == (int)ObjectLayer.DigPlacer || there.GetComponent<Constructable>() != null)))
+                if (Grid.WorldIdx[cell] == world.id && Grid.IsVisible(cell) && !s_orderLayers.Any(l => Grid.Objects[cell, l] is GameObject there && there != null && (l == (int)ObjectLayer.DigPlacer || there.GetComponent<Constructable>() != null)))
                     ground[cell] = Grid.Solid[cell] && !Grid.Foundation[cell] ? Grid.Element[cell].id : SimHashes.Vacuum;
             return ground;
         }

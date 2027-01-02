@@ -44,6 +44,14 @@ Three rules the table does not show:
 - **Order by dependency.** Before starting, list what the answer itself needs (power, a metal, a skill, a research). If
   a part is missing, that part is the next project, or the answer is the wrong one for now.
 
+Three checks once a cycle, because nothing else brings them up before it is too late:
+
+- **The oldest warning.** The run report says since which cycle each has been up. One that stays (a sieve whose output is
+  blocked) is a failure on its way to somewhere else: explain it or fix it, never skip it.
+- **The books.** Compare what each stock lost with what you expected it to lose. A difference is a user you forgot: research
+  eats tons of dirt and water, food rots, a pipe leaks. Stopping one of those is cheaper than any new source.
+- **Idle hands and unspent skill points.** Both are progress not taken: start the slowest fix on the list with them.
+
 If nothing has short slack, work on what will: the slowest fix (heat, usually), renewable replacements, exploring, and
 only then comfort and growth. A new Duplicant shortens every slack at once: accept one only when what is *made* each
 cycle, air and food, covers one more; a full store only delays the shortage.
@@ -185,6 +193,17 @@ The "expected" part is what makes the next survey useful.
   morale from the third cycle on. A pitcher pump's hole joins the room to the pool below it.
 - Building a machine nobody has the skill for. `MapRecord def` names the skill.
 - Putting a loud sleeper in the common bedroom: the neighbours' stress looks like a morale problem.
+- Running on past a warning about breath. It means seconds: call that Duplicant back, or give them air, before anything else.
+  Before sending anyone out of the air, count the cells without oxygen on the way *back* (gas moves meanwhile), and pipe air
+  along or dig in short turns.
+- Joining a new pipe to a loop past the bridge that keeps it one-way. The stronger pump fills the loop, and the building in it
+  can no longer empty itself; it shows days later, somewhere else. A loop gets its overflow when it is built.
+- Changing a pipe, wire or wall without looking at what it cuts: a pipe through a natural wall opens the room or drains
+  the pool. Look at [rooms] again after any piping.
+- Growing the harvest and not the kitchen: after a jump, look at the store, the refrigerator and the cook.
+- Leaving water on a floor people walk on: wet feet are stress for everybody, every day. Mop, then find the leak.
+- Digging above a stable or a path and leaving what fell. Burrowing critters move into it; ladders under it still look whole.
+- Taking in a Duplicant because food grows, without asking what air, toilets and beds allow.
 - Planning with a geyser, a metal or a research it does not have yet, without saying so.
 
 ## Sources

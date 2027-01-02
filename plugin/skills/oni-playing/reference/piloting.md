@@ -64,7 +64,7 @@ player can: nothing is spawned, hidden cells stay `?`.
 | [ColonySurvey](../scripts/ColonySurvey.cs) | none | warnings, air and where the gases lie, food, crops, power, reserves, rooms, work; orders out of reach; morale and skills |
 | [MapRecord](../scripts/MapRecord.cs) | `overview`; `area x,y,w,h [ground temp gas pressure liquid gaspipe wire signal rail]`; `list x,y,w,h`; `def Id ...`; `find text` | the map as rows of characters and what changed since the last look; buildings with their state and ports; what a building needs |
 | [ColonyPlan](../scripts/ColonyPlan.cs) | `check <file>`, `do <file>` | a whole plan as normal orders (commands at the top of the script). `check` first: it names missing floors, falling roofs and what they bury, sites in undug ground, water let loose, missing material |
-| [ColonyRun](../scripts/ColonyRun.cs) | `seconds [speed]` | runs, pauses and reports the whole stretch: a line per Duplicant (what they did, food, stress, what they cannot reach), orders out of reach, buildings that do not work and why, ground that fell. Stops early only for danger, no research, an offer |
+| [ColonyRun](../scripts/ColonyRun.cs) | `seconds [speed]` | runs, pauses and reports the whole stretch: a line per Duplicant (what they did, food, stress, what they cannot reach), orders out of reach, buildings that do not work, why and since which cycle, what stresses each one, ground that fell. Stops early only for danger, no research, an offer |
 | [ColonyOffer](../scripts/ColonyOffer.cs) | none, `take N`, `reject` | the Printing Pod |
 
 The rhythm that worked: survey, one plan file, `check`, `do`, a quarter of a cycle (150 game seconds), and act on that

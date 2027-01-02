@@ -23,7 +23,13 @@ namespace OniTests
     ///   press x,y                                      the button of the thing there (examine a ruin, open a box); never takes an order back
     ///   bed Name x,y                                   gives the bed there to this Duplicant
     ///   raise x,y                                      gives what stands or is ordered there the current priority
-    ///   slider x,y value                               the slider of the building there (a generator's refill level, a valve)
+    ///   slider x,y value                               the slider of the building there (a generator's refill level)
+    ///   valve x,y grams                                grams a second a valve lets through
+    ///   element x,y Id                                 what the filter or element sensor there looks for
+    ///   threshold x,y value above|below                a sensor; temperature in °C, gas pressure in g, liquid in kg
+    ///   battery x,y low high                           a smart battery: calls for power under low %, stops over high %
+    ///   cut liquid|gas|wire|signal x,y [x,y ...]       takes out pipe, wire or automation wire there
+    ///   wrangle x,y,w,h | redalert on|off
     ///   plant x,y SeedId                               in the farm tile or planter there
     ///   store x,y Tag[,Tag ...]                        what the storage there accepts
     ///   recipe x,y RecipeText count                    count -1: for ever
@@ -297,7 +303,49 @@ namespace OniTests
                 case "slider":
                     ISliderControl slider = At(CellAt(w[1]), ObjectLayer.Building)?.GetComponent<ISliderControl>();
                     if (slider == null) Problem("nothing with a slider at " + w[1]);
-                    else Act("slider", () => slider.SetSliderValue(float.Parse(w[2], System.Globalization.CultureInfo.InvariantCulture), 0));
+                    else Act("slider", () => slider.SetSliderValue(Number(w[2]), 0));
+                    return;
+                case "valve":
+                    Valve valve = At(CellAt(w[1]), ObjectLayer.Building)?.GetComponent<Valve>();
+                    if (valve == null) Problem("no valve at " + w[1]);
+                    else if (Number(w[2]) / 1000f > valve.MaxFlow) Problem($"the valve at {w[1]} lets at most {valve.MaxFlow * 1000f:0} g/s through");
+                    else Act("valve set (a Duplicant turns it)", () => { valve.ChangeFlow(Number(w[2]) / 1000f); SetPriority(valve.gameObject); });
+                    return;
+                case "element":
+                    Filterable sieve = At(CellAt(w[1]), ObjectLayer.Building, ObjectLayer.LogicGate)?.GetComponent<Filterable>();
+                    if (sieve == null) Problem("no filter or element sensor at " + w[1]);
+                    else if (ElementLoader.GetElement(w[2]) == null) Problem("no such element: " + w[2]);
+                    else Act("element chosen", () => sieve.SelectedTag = w[2]);
+                    return;
+                case "threshold":
+                    IThresholdSwitch sensor = At(CellAt(w[1]), ObjectLayer.Building, ObjectLayer.LogicGate)?.GetComponent<IThresholdSwitch>();
+                    if (sensor == null) Problem("no sensor with a threshold at " + w[1]);
+                    else if (w[3] != "above" && w[3] != "below") Problem("above or below, not " + w[3]);
+                    else Act("sensor set", () => { sensor.Threshold = sensor.ProcessedInputValue(Number(w[2])); sensor.ActivateAboveThreshold = w[3] == "above"; });
+                    return;
+                case "battery":
+                    BatterySmart battery = At(CellAt(w[1]), ObjectLayer.Building)?.GetComponent<BatterySmart>();
+                    if (battery == null) Problem("no smart battery at " + w[1]);
+                    else if (Number(w[2]) >= Number(w[3])) Problem("low must be under high");
+                    // The game's names are the other way round: DeactivateValue is the level that calls for power.
+                    else Act("battery set", () => { battery.ActivateValue = Number(w[3]); battery.DeactivateValue = Number(w[2]); });
+                    return;
+                case "cut":
+                    ObjectLayer[] layers = w[1] == "liquid" ? new[] { ObjectLayer.LiquidConduit } : w[1] == "gas" ? new[] { ObjectLayer.GasConduit } : w[1] == "wire" ? new[] { ObjectLayer.Wire } : w[1] == "signal" ? new[] { ObjectLayer.LogicWire } : null;
+                    if (layers == null) { Problem("cut what? liquid, gas, wire or signal"); return; }
+                    foreach (string point in w.Skip(2))
+                        if (At(CellAt(point), layers)?.GetComponent<Deconstructable>() is Deconstructable piece) Act("to take out", () => { piece.QueueDeconstruction(true); SetPriority(piece.gameObject); });
+                        else Problem($"no {w[1]} at {point}");
+                    return;
+                case "wrangle":
+                    HashSet<int> pen = new HashSet<int>(Cells(w[1]));
+                    List<Capturable> animals = Components.Capturables.Items.Where(c => c != null && pen.Contains(Grid.PosToCell(c.gameObject)) && c.IsCapturable()).ToList();
+                    if (animals.Count == 0) Problem("no critter to wrangle in " + w[1]);
+                    foreach (Capturable animal in animals) Act("to wrangle", () => animal.MarkForCapture(true, new PrioritySetting(PriorityScreen.PriorityClass.basic, _priority), true));
+                    return;
+                case "redalert":
+                    AlertStateManager.Instance alert = ClusterManager.Instance.activeWorld.AlertManager;
+                    if (alert.IsRedAlertToggledOn() != (w[1] == "on")) Act("red alert " + w[1], () => alert.ToggleRedAlert(w[1] == "on"));
                     return;
                 case "press":
                     GameObject thing = At(CellAt(w[1]), ObjectLayer.Building);
@@ -338,7 +386,12 @@ namespace OniTests
                     else if (plot.Occupant != null) Problem("already planted: " + w[1]);
                     else if (Assets.TryGetPrefab(w[2]) == null) Problem("no such seed: " + w[2]);
                     else if (ClusterManager.Instance.activeWorld.worldInventory.GetAmount(w[2], false) < 1f) Problem("no seed in stock: " + w[2]);
-                    else Act("to plant", () => plot.CreateOrder(w[2], Tag.Invalid));
+                    else Act("to plant", () =>
+                    {
+                        if (plot.GetActiveRequest != null) plot.CancelActiveRequest();
+                        plot.CreateOrder(w[2], Tag.Invalid);
+                        if (plot.GetActiveRequest == null) Problem($"the plot at {w[1]} takes no {w[2]}: something is in the way above it");
+                    });
                     return;
                 case "store":
                     TreeFilterable filter = At(CellAt(w[1]), ObjectLayer.Building)?.GetComponent<TreeFilterable>();
@@ -383,6 +436,8 @@ namespace OniTests
             if (!_check)
                 order();
         }
+
+        private static float Number(string text) => float.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
 
         private static MinionIdentity Dupe(string name)
         {

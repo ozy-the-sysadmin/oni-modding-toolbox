@@ -1,7 +1,7 @@
 # Oxygen from water
 
-**Status:** rates read in the game; the two layouts are the common ones, seen running in real colonies; not yet built and
-run by an agent.
+**Status:** rates read in the game; the two layouts are the common ones, seen running in real colonies. The pumped
+room was built and run by an agent for 20 cycles (5 x 7 cells, two oxygen pumps, one hydrogen pump, generator on the roof).
 
 **Answers:** oxygen for about 8 Duplicants per Electrolyzer (888 g/s from 1 kg/s of water) and 112 g/s of hydrogen.
 **Choose it when** the water lasts: 600 kg a cycle per Electrolyzer running all the time. With a small pool and plenty of
@@ -29,6 +29,18 @@ algae or rust, those come first and this is the next step.
 | Cooling | oxygen leaves at 70 °C | depends on the map: none on a frozen asteroid, where the warm gas is a gift; a cold biome, geyser water or an aquatuner loop on a warm one |
 | Water | any clean source; over-hot water is fine here, and this is a good use for it | free: sieve or desalinate first when the map has no clean water |
 | Walls | keep gas in and heat away from crops | free: insulate on warm maps |
+
+## What went wrong the first time
+
+- The room was full of carbon dioxide from the digging. It lies on the floor, the oxygen sensor never sees oxygen, the pumps
+  stand still and the pressure stops the machine. Clear it before closing the room.
+- One oxygen pump always on and one on the sensor, or both on sensors once it runs: an unwatched pump eats the border between
+  the gases.
+- A hydrogen pump takes some oxygen as soon as the border moves, and the wrong gas damages the generator. Put a Gas Filter
+  (120 W) before it, its other output back into the room or to a vent. Moving the sensor did not cure it.
+- A generator that stops because its battery is full lets hydrogen pile up and push the border down to the oxygen pumps.
+- Cooling by nature: the oxygen pipe along the bottom of a cool pool took the heat out (60 t of water warm by about 1 °C in
+  10 cycles). Watch the pool: crops watered from it have their own limit.
 
 ## Start and failure
 
