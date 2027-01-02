@@ -196,6 +196,13 @@ namespace OniTests
                 .Select(p => $"{p.Key.name} {Mass(p.Value)} at {C(heat[p.Key] / p.Value):0} °C")));
             Line("  loose or stored, reachable: " + string.Join(", ", world.worldInventory.GetAccessibleAmounts().Where(p => p.Value >= 1f && ElementLoader.GetElement(p.Key) != null)
                 .OrderByDescending(p => p.Value).Select(p => $"{ElementLoader.GetElement(p.Key).name} {Mass(p.Value)}")));
+            Line("  seeds, food and items: " + string.Join(", ", Components.Pickupables.Items.Where(p => p != null && p.GetMyWorldId() == world.id && ElementLoader.GetElement(p.PrefabID()) == null
+                                                                    && p.GetComponent<Brain>() == null && p.GetComponent<MinionIdentity>() == null && Grid.IsVisible(Grid.PosToCell(p)))
+                .GroupBy(p => p.PrefabID().Name).Select(g =>
+                {
+                    float all = g.Sum(p => p.TotalAmount), near = g.Where(p => MinionGroupProber.Get().IsReachable(Grid.PosToCell(p))).Sum(p => p.TotalAmount);
+                    return $"{g.Key} {near:0.#}" + (all - near > 0.05f ? $" (and {all - near:0.#} out of reach)" : "");
+                })));
             List<string> wild = Components.Uprootables.Items.Where(u => u != null && u.GetMyWorldId() == world.id && Grid.IsVisible(Grid.PosToCell(u)) && u.GetComponent<Crop>() == null)
                 .GroupBy(u => u.GetProperName()).Select(g => $"{g.Key} {g.Count()}").ToList();
             Line("  other plants seen: " + string.Join(", ", wild));
@@ -216,17 +223,34 @@ namespace OniTests
 
         private static void Work(WorldContainer world, List<MinionIdentity> dupes)
         {
-            int Count<T>(IEnumerable<T> items) where T : KMonoBehaviour => items.Count(i => i != null && i.GetMyWorldId() == world.id);
-            Line($"  digs waiting {Count(Components.Diggables.Items)}, buildings waiting {UnityEngine.Object.FindObjectsByType<Constructable>(FindObjectsSortMode.None).Count(i => i.GetMyWorldId() == world.id)}");
+            string Waiting<T>(string what, IEnumerable<T> items) where T : Workable
+            {
+                List<Workable> here = items.Where(i => i != null && i.GetMyWorldId() == world.id).ToList<Workable>();
+                List<Workable> far = here.Where(i => !MinionGroupProber.Get().IsReachable(i)).ToList();
+                return $"{what} waiting {here.Count}" + (far.Count == 0 ? "" : $" ({far.Count} OUT OF REACH: " + string.Join(" ", far.Take(6).Select(i =>
+                {
+                    Grid.CellToXY(Grid.PosToCell(i), out int x, out int y);
+                    return $"{x},{y}";
+                })) + (far.Count > 6 ? " ..." : "") + ")");
+            }
+            Line("  " + string.Join("; ", Waiting("digs", Components.Diggables.Items),
+                Waiting("buildings", UnityEngine.Object.FindObjectsByType<Constructable>(FindObjectsSortMode.None)),
+                Waiting("harvests", UnityEngine.Object.FindObjectsByType<Harvestable>(FindObjectsSortMode.None).Where(h => h.HasChore())),
+                Waiting("uproots", Components.Uprootables.Items.Where(u => u.IsMarkedForUproot))));
             foreach (MinionIdentity dupe in dupes)
             {
+                if (dupe.GetComponent<MinionIdentity>().GetSoleOwner()?.GetAssignable(Db.Get().AssignableSlots.Bed) is Assignable bed
+                    && dupe.GetComponent<Navigator>().GetNavigationCost(Grid.PosToCell(bed)) < 0)
+                    Line($"  {dupe.GetProperName()} CANNOT REACH THEIR BED: cut off from the base");
                 ChoreDriver driver = dupe.GetComponent<ChoreDriver>();
                 Chore chore = driver == null ? null : driver.GetCurrentChore();
                 AmountInstance stress = Db.Get().Amounts.Stress.Lookup(dupe.gameObject);
                 MinionResume resume = dupe.GetComponent<MinionResume>();
                 Grid.CellToXY(Grid.PosToCell(dupe), out int x, out int y);
                 Line($"  {dupe.GetProperName()} at {x},{y}: {(chore == null ? "nothing" : chore.choreType.Name)}; stress {(stress == null ? 0f : stress.value):0} %"
-                     + (resume != null && resume.AvailableSkillpoints > 0 ? $"; {resume.AvailableSkillpoints} skill points to spend" : ""));
+                     + (resume != null && resume.AvailableSkillpoints > 0 ? $"; {resume.AvailableSkillpoints} skill points to spend" : "")
+                     + (resume == null ? "" : "; likes " + string.Join(" ", resume.AptitudeBySkillGroup.Where(a => a.Value > 0f).Select(a => Db.Get().SkillGroups.Get(a.Key).Id)))
+                     + "; best at " + string.Join(" ", dupe.GetAttributes().AttributeTable.Where(a => a.Attribute.ShowInUI == Klei.AI.Attribute.Display.Skill).OrderByDescending(a => a.GetTotalValue()).Take(3).Select(a => $"{a.Attribute.Id} {a.GetTotalValue():0}")));
             }
         }
     }

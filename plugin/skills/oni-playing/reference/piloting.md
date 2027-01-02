@@ -49,10 +49,26 @@ the harness come from the toolbox's `harness/README.md`.
 | A building's state and side screens | `select`, then `screenshot` with `crop` on the panel |
 | Any value | `inspect` (for example `GameClock.Instance.GetCycle` with `call`) |
 | Many numbers at once (air, food, crops, power, reserves, geysers, each Duplicant) | `test` with [../scripts/ColonySurvey.cs](../scripts/ColonySurvey.cs) |
-| The ground cell by cell, to fit a build | `test` with [../scripts/AreaMap.cs](../scripts/AreaMap.cs), argument `x,y,w,h` |
+| The ground, gas, temperature, pipes cell by cell | `test` with [../scripts/MapRecord.cs](../scripts/MapRecord.cs) (below) |
 | Mod or game errors | `log` |
 
 Look at every screenshot you rely on. A player reads the screen; so do you.
+
+## Playing by text
+
+Five scripts for the harness's `test` (each: the file, method `OniTests.<Name>.Run`, one argument). They give and read what a
+player can: nothing is spawned, hidden cells stay `?`.
+
+| Script | Argument | Gives |
+|---|---|---|
+| [ColonySurvey](../scripts/ColonySurvey.cs) | none | warnings, air, food, crops, power, reserves, work; orders out of reach; who cannot reach their bed |
+| [MapRecord](../scripts/MapRecord.cs) | `overview`; `area x,y,w,h [ground temp gas pressure liquid gaspipe wire signal rail]`; `list x,y,w,h`; `def Id ...`; `find text` | the map as rows of characters and what changed since the last look; buildings with their state and ports; what a building needs |
+| [ColonyPlan](../scripts/ColonyPlan.cs) | `check <file>`, `do <file>` | a whole plan as normal orders (commands at the top of the script). `check` first: it names missing floors, falling roofs, missing material |
+| [ColonyRun](../scripts/ColonyRun.cs) | game seconds | runs at speed 3, then pauses; stops at once for danger, no research, an offer |
+| [ColonyOffer](../scripts/ColonyOffer.cs) | none, `take N`, `reject` | the Printing Pod |
+
+The rhythm that worked: survey, one plan file, `check`, `do`, 150-300 game seconds, survey. Half a cycle a turn. Once a
+cycle take a screenshot of the whole base: it shows at a glance what nobody thought to ask in numbers.
 
 ## Decide
 

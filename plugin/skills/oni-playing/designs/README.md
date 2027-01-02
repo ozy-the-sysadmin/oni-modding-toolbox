@@ -8,11 +8,12 @@ fits, or something simpler would do, invent one ([../reference/designing.md](../
 | Design | Answers | Suits a map with |
 |---|---|---|
 | [metal-volcano.md](metal-volcano.md) | refined metal for ever, some power | a metal volcano, steel, room around it |
+| [cold-oxygen-garden.md](cold-oxygen-garden.md) | oxygen without power or water; clears carbon dioxide | cold, ice, wood, Alveo Vera |
 | [electrolyzer-oxygen.md](electrolyzer-oxygen.md) | oxygen for ever, and hydrogen | lasting water |
 
 ## Refitting one
 
-1. `test scripts/AreaMap.cs "x,y,w,h"` prints the site cell by cell: rock, liquids, buildings, temperatures. Compare with the
+1. `test scripts/MapRecord.cs "area x,y,w,h ground temp gas"` prints the site cell by cell: rock, liquids, buildings, temperatures. Compare with the
    design's footprint and mark what is in the way.
 2. Go down the parts table. **Fixed** parts keep their function and place relative to each other. For each **free** part take
    the best material in the survey's reserves that passes its limit.

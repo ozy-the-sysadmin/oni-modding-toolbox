@@ -1,0 +1,486 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using UnityEngine;
+
+namespace OniTests
+{
+    /// <summary>
+    /// A whole plan, written as text, turned into the orders a player would give: the Duplicants still do the work, with
+    /// the colony's own materials and research. Argument: "check file" (reports what fails, leaves nothing behind) or
+    /// "do file". Pause first. One command per line, '#' starts a comment; cells are x,y; a material is an element id, or
+    /// nothing for the most plentiful that fits:
+    ///   priority 1-9                                   for the orders that follow
+    ///   dig x,y,w,h                                    natural ground in the rectangle
+    ///   build Id x,y [material[+material]] [R90|R180|R270|FlipH|FlipV]
+    ///   fill Id x,y,w,h [material]                     tiles or ladders
+    ///   line Id x,y x,y [x,y ...] [material]           pipe, wire or rail along straight runs, joined
+    ///   grid x,y ... end                               rows of characters, the last row at y; "key c dig" or "key c Id [material]" first
+    ///   uproot x,y | harvest x,y | deconstruct x,y | cancel x,y,w,h | sweep x,y,w,h | mop x,y,w,h
+    ///   press x,y                                      the button of the thing there (examine a ruin, open a box)
+    ///   raise x,y                                      gives what stands or is ordered there the current priority
+    ///   slider x,y value                               the slider of the building there (a generator's refill level, a valve)
+    ///   plant x,y SeedId                               in the farm tile or planter there
+    ///   store x,y Tag[,Tag ...]                        what the storage there accepts
+    ///   recipe x,y RecipeText count                    count -1: for ever
+    ///   research TechId                                adds it and what it needs to the queue
+    ///   skill Name SkillId | job Name ChoreGroupId 0-5
+    /// </summary>
+    public static class ColonyPlan
+    {
+        private static readonly List<GameObject> Made = new List<GameObject>();
+        private static readonly List<string> Problems = new List<string>();
+        private static readonly Dictionary<Tag, float> Needed = new Dictionary<Tag, float>();
+        private static readonly Dictionary<KAnimGraphTileVisualizer, UtilityConnections> Joined = new Dictionary<KAnimGraphTileVisualizer, UtilityConnections>();
+        private static readonly Dictionary<string, int> Counts = new Dictionary<string, int>();
+        private static bool _check;
+        private static int _priority;
+        private static int _line;
+
+        public static IEnumerator Run(string arg, StringBuilder output)
+        {
+            string[] parts = (arg ?? "").Split(new[] { ' ' }, 2);
+            if (parts.Length < 2 || (parts[0] != "check" && parts[0] != "do"))
+            {
+                output.Append("argument: check <file> or do <file>");
+                yield break;
+            }
+            Made.Clear(); Problems.Clear(); Needed.Clear(); Joined.Clear(); Counts.Clear();
+            _check = parts[0] == "check";
+            _priority = 5;
+            bool paused = Kit.Paused;
+            Kit.Pause();
+            string[] lines = File.ReadAllLines(parts[1]);
+            Dictionary<char, string> keys = new Dictionary<char, string>();
+            for (_line = 0; _line < lines.Length; _line++)
+            {
+                string line = lines[_line].Split('#')[0].Trim();
+                if (lines[_line].StartsWith("key ") || lines[_line].StartsWith("grid "))
+                    line = lines[_line].TrimEnd();
+                if (line.Length == 0)
+                    continue;
+                try
+                {
+                    string[] w = line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                    if (w[0] == "key")
+                        keys[line[4]] = line.Substring(6).Trim();
+                    else if (w[0] == "grid")
+                        Rows(lines, Point(w[1]), keys);
+                    else
+                        Command(w);
+                }
+                catch (Exception e) { Problem($"{e.GetType().Name}: {e.Message}"); }
+            }
+            yield return Kit.Frames(2);
+            foreach (KeyValuePair<Tag, float> need in Needed)
+            {
+                float have = ClusterManager.Instance.activeWorld.worldInventory.GetAmount(need.Key, false);
+                if (have < need.Value)
+                    Problems.Add($"material: {need.Key} needs {need.Value:0} kg, {have:0} kg loose or stored (digging may give more)");
+            }
+            CheckFloors();
+            CheckDugFloors();
+            CheckFallingRoofs();
+            output.Append(_check ? "CHECK, nothing ordered\n" : "ORDERED\n");
+            output.Append(string.Join(", ", Counts.Select(c => $"{c.Value} {c.Key}"))).Append('\n');
+            output.Append("materials: " + string.Join(", ", Needed.Select(n => $"{n.Key} {n.Value:0} kg"))).Append('\n');
+            foreach (IGrouping<string, string> problem in Problems.GroupBy(p => p))
+                output.Append($"PROBLEM {problem.Key}\n");
+            if (_check)
+            {
+                foreach (KeyValuePair<KAnimGraphTileVisualizer, UtilityConnections> joined in Joined)
+                    if (joined.Key != null && !Made.Contains(joined.Key.gameObject))
+                        SetJoins(joined.Key, joined.Value);
+                foreach (GameObject made in Made.Where(m => m != null))
+                    made.Trigger((int)GameHashes.Cancel);
+                for (int i = 0; i < 60 && Made.Any(m => m != null); i++)
+                    yield return Kit.Frames(1);
+                int left = Made.Count(m => m != null);
+                if (left > 0)
+                    output.Append($"PROBLEM {left} trial orders could not be taken back\n");
+            }
+            if (!paused)
+                Kit.Unpause();
+        }
+
+        /// <summary>The game takes an order for a building without a floor and then waits for ever; this says so at once.</summary>
+        private static void CheckFloors()
+        {
+            foreach (Building site in Made.Where(m => m != null).Select(m => m.GetComponent<Building>()).Where(b => b != null && b.Def.BuildLocationRule == BuildLocationRule.OnFloor))
+                foreach (CellOffset offset in site.Def.PlacementOffsets.Where(o => o.y == 0))
+                {
+                    int floor = Grid.CellBelow(Grid.OffsetCell(Grid.PosToCell(site), offset));
+                    string what = Plain(site.Def.Name) + " at " + Where(Grid.PosToCell(site));
+                    if (Grid.Objects[floor, (int)ObjectLayer.FoundationTile] != null)
+                        continue;
+                    if (!Grid.Solid[floor])
+                        Problems.Add($"{what}: no floor at {Where(floor)}");
+                    else if (Grid.Objects[floor, (int)ObjectLayer.DigPlacer] != null)
+                        Problems.Add($"{what}: its floor at {Where(floor)} is being dug");
+                    else if (Grid.Element[floor].sublimateId != 0)
+                        Problems.Add($"{what}: its floor at {Where(floor)} is {Plain(Grid.Element[floor].name)}, which evaporates");
+                }
+        }
+
+        /// <summary>Anything built inside natural ground digs it out first: a wire through a floor takes the floor away.</summary>
+        private static void CheckDugFloors()
+        {
+            foreach (Building site in Made.Where(m => m != null).Select(m => m.GetComponent<Building>()).Where(b => b != null && b.Def.ObjectLayer != ObjectLayer.FoundationTile))
+                foreach (int cell in site.PlacementCells.Where(c => Grid.Solid[c] && Grid.Objects[c, (int)ObjectLayer.FoundationTile] == null))
+                {
+                    GameObject above = Grid.Objects[Grid.CellAbove(cell), (int)ObjectLayer.Building];
+                    if (above != null && !Made.Contains(above) && above.GetComponent<Building>()?.Def.BuildLocationRule == BuildLocationRule.OnFloor)
+                        Problems.Add($"{Plain(site.Def.Name)} at {Where(cell)} digs out the floor of {Plain(above.GetProperName())}: put a tile there first");
+                }
+        }
+
+        /// <summary>Snow, sand and regolith fall once the cell below is dug, and take with them the floor of what stands on them.</summary>
+        private static void CheckFallingRoofs()
+        {
+            foreach (int cell in Made.Where(m => m != null && m.GetComponent<Building>() == null).Select(m => Grid.PosToCell(m)).Where(c => Grid.Solid[c]))
+            {
+                int roof = Grid.CellAbove(cell);
+                if (Grid.IsValidCell(roof) && Grid.Solid[roof] && Grid.Element[roof].IsUnstable && Grid.Objects[roof, (int)ObjectLayer.FoundationTile] == null
+                    && Grid.Objects[roof, (int)ObjectLayer.DigPlacer] == null)
+                    Problems.Add($"dig at {Where(cell)}: the {Plain(Grid.Element[roof].name)} above it will fall");
+            }
+        }
+
+        private static string Plain(string text) => STRINGS.UI.StripLinkFormatting(text);
+
+        private static void Problem(string text) => Problems.Add($"line {_line + 1}: {text}");
+
+        private static void Count(string what) => Counts[what] = (Counts.TryGetValue(what, out int n) ? n : 0) + 1;
+
+        private static Vector2I Point(string text)
+        {
+            int[] n = text.Split(',').Select(int.Parse).ToArray();
+            return new Vector2I(n[0], n[1]);
+        }
+
+        private static bool IsPoint(string text) => text.Length > 2 && char.IsDigit(text[0]) && text.Contains(",");
+
+        private static IEnumerable<int> Cells(string rect)
+        {
+            int[] n = rect.Split(',').Select(int.Parse).ToArray();
+            for (int y = n[1]; y < n[1] + n[3]; y++)
+                for (int x = n[0]; x < n[0] + n[2]; x++)
+                    yield return Grid.XYToCell(x, y);
+        }
+
+        private static int CellAt(string point)
+        {
+            Vector2I p = Point(point);
+            return Grid.XYToCell(p.x, p.y);
+        }
+
+        private static string Where(int cell)
+        {
+            Grid.CellToXY(cell, out int x, out int y);
+            return $"{x},{y}";
+        }
+
+        private static void Rows(string[] lines, Vector2I corner, Dictionary<char, string> keys)
+        {
+            List<(string text, int line)> rows = new List<(string, int)>();
+            for (_line++; _line < lines.Length && lines[_line].Trim() != "end"; _line++)
+                rows.Add((lines[_line], _line));
+            int end = _line;
+            for (int r = rows.Count - 1; r >= 0; r--)
+                for (int i = 0; i < rows[r].text.Length; i++)
+                {
+                    char c = rows[r].text[i];
+                    if (c == '.' || c == ' ')
+                        continue;
+                    _line = rows[r].line;
+                    int cell = Grid.XYToCell(corner.x + i, corner.y + rows.Count - 1 - r);
+                    if (!keys.TryGetValue(c, out string key))
+                        Problem($"no key for '{c}'");
+                    else if (key == "dig")
+                        Dig(cell);
+                    else
+                    {
+                        string[] k = key.Split(' ');
+                        Place(k[0], cell, k.Skip(1).ToArray());
+                    }
+                }
+            _line = end;
+        }
+
+        private static void Command(string[] w)
+        {
+            switch (w[0])
+            {
+                case "priority": _priority = int.Parse(w[1]); return;
+                case "dig": foreach (int cell in Cells(w[1])) Dig(cell); return;
+                case "build": Place(w[1], CellAt(w[2]), w.Skip(3).ToArray()); return;
+                case "fill": foreach (int cell in Cells(w[2])) Place(w[1], cell, w.Skip(3).ToArray()); return;
+                case "line": Line(w[1], w.Skip(2).Where(IsPoint).Select(Point).ToList(), w.Skip(2).Where(p => !IsPoint(p)).ToArray()); return;
+                case "cancel":
+                    foreach (int cell in Cells(w[1]))
+                        for (int layer = 0; layer < (int)ObjectLayer.NumLayers; layer++)
+                            if (Grid.Objects[cell, layer] is GameObject go && go != null && (go.GetComponent<Constructable>() != null || go.GetComponent<Diggable>() != null))
+                                Act("cancelled", () => go.Trigger((int)GameHashes.Cancel));
+                    return;
+                case "uproot":
+                    Uprootable plant = At(CellAt(w[1]), ObjectLayer.Plants, ObjectLayer.Building)?.GetComponent<Uprootable>();
+                    if (plant == null) Problem("nothing to uproot at " + w[1]);
+                    else Act("to uproot", () => { plant.MarkForUproot(); SetPriority(plant.gameObject); });
+                    return;
+                case "harvest":
+                    HarvestDesignatable crop = At(CellAt(w[1]), ObjectLayer.Plants, ObjectLayer.Building)?.GetComponent<HarvestDesignatable>();
+                    if (crop == null) Problem("nothing to harvest at " + w[1]);
+                    else Act("to harvest when ready", () => crop.SetHarvestWhenReady(true));
+                    return;
+                case "deconstruct":
+                    Deconstructable built = At(CellAt(w[1]), ObjectLayer.Building, ObjectLayer.FoundationTile, ObjectLayer.LadderTile)?.GetComponent<Deconstructable>();
+                    if (built == null) Problem("nothing to deconstruct at " + w[1]);
+                    else Act("to deconstruct", () => { built.QueueDeconstruction(true); SetPriority(built.gameObject); });
+                    return;
+                case "raise":
+                    GameObject target = new[] { ObjectLayer.Building, ObjectLayer.Plants, ObjectLayer.DigPlacer, ObjectLayer.FoundationTile }.Select(l => Grid.Objects[CellAt(w[1]), (int)l]).FirstOrDefault(g => g != null);
+                    if (target == null) Problem("nothing at " + w[1]);
+                    else Act("priority changed", () => SetPriority(target));
+                    return;
+                case "slider":
+                    ISliderControl slider = At(CellAt(w[1]), ObjectLayer.Building)?.GetComponent<ISliderControl>();
+                    if (slider == null) Problem("nothing with a slider at " + w[1]);
+                    else Act("slider", () => slider.SetSliderValue(float.Parse(w[2], System.Globalization.CultureInfo.InvariantCulture), 0));
+                    return;
+                case "press":
+                    GameObject thing = At(CellAt(w[1]), ObjectLayer.Building);
+                    List<ISidescreenButtonControl> buttons = thing == null ? new List<ISidescreenButtonControl>() : thing.GetAllSMI<ISidescreenButtonControl>().Concat(thing.GetComponents<ISidescreenButtonControl>()).ToList();
+                    ISidescreenButtonControl button = buttons.FirstOrDefault(b => b.SidescreenEnabled() && b.SidescreenButtonInteractable());
+                    if (button == null) Problem("no button to press at " + w[1]);
+                    else Act("pressed: " + button.SidescreenButtonText, () => button.OnSidescreenButtonPressed());
+                    return;
+                case "sweep":
+                    HashSet<int> area = new HashSet<int>(Cells(w[1]));
+                    foreach (Pickupable item in Components.Pickupables.Items.Where(p => p != null && area.Contains(Grid.PosToCell(p)) && p.GetComponent<Clearable>() != null).ToList())
+                        Act("to sweep", () => item.GetComponent<Clearable>().MarkForClear());
+                    return;
+                case "mop":
+                    foreach (int cell in Cells(w[1]).Where(c => Grid.Element[c].IsLiquid && Grid.Objects[c, (int)ObjectLayer.MopPlacer] == null))
+                    {
+                        if (Grid.Mass[cell] > MopTool.maxMopAmt) { Problem("too much liquid to mop at " + Where(cell)); continue; }
+                        Act("to mop", () =>
+                        {
+                            GameObject mop = Util.KInstantiate(Assets.GetPrefab(new Tag("MopPlacer")));
+                            Grid.Objects[cell, (int)ObjectLayer.MopPlacer] = mop;
+                            mop.transform.SetPosition(Grid.CellToPosCBC(cell, Grid.SceneLayer.Move));
+                            mop.SetActive(true);
+                            SetPriority(mop);
+                        });
+                    }
+                    return;
+                case "plant":
+                    PlantablePlot plot = At(CellAt(w[1]), ObjectLayer.Building, ObjectLayer.FoundationTile)?.GetComponent<PlantablePlot>();
+                    if (plot == null) Problem("no finished farm tile or planter at " + w[1]);
+                    else if (plot.Occupant != null) Problem("already planted: " + w[1]);
+                    else if (Assets.TryGetPrefab(w[2]) == null) Problem("no such seed: " + w[2]);
+                    else if (ClusterManager.Instance.activeWorld.worldInventory.GetAmount(w[2], false) < 1f) Problem("no seed in stock: " + w[2]);
+                    else Act("to plant", () => plot.CreateOrder(w[2], Tag.Invalid));
+                    return;
+                case "store":
+                    TreeFilterable filter = At(CellAt(w[1]), ObjectLayer.Building)?.GetComponent<TreeFilterable>();
+                    if (filter == null) Problem("no storage at " + w[1]);
+                    else Act("storage set", () => filter.UpdateFilters(new HashSet<Tag>(w[2].Split(',').Select(t => new Tag(t)))));
+                    return;
+                case "recipe": Recipe(w); return;
+                case "research":
+                    Tech tech = Db.Get().Techs.TryGet(w[1]);
+                    if (tech == null) Problem("no such research: " + w[1]);
+                    else if (Research.Instance.Get(tech)?.IsComplete() == true) Problem("already researched: " + w[1]);
+                    else Act("research", () =>
+                    {
+                        // SetActiveResearch alone ignores the tech when something is already queued.
+                        Research.Instance.AddTechToQueue(tech);
+                        Research.Instance.SetActiveResearch(tech);
+                    });
+                    return;
+                case "skill":
+                    MinionResume resume = Dupe(w[1])?.GetComponent<MinionResume>();
+                    if (resume == null) return;
+                    if (Db.Get().Skills.TryGet(w[2]) == null) Problem("no such skill: " + w[2]);
+                    else if (!resume.CanMasterSkill(resume.GetSkillMasteryConditions(w[2]))) Problem($"{w[1]} cannot learn {w[2]} now");
+                    else Act("skill", () => resume.MasterSkill(w[2]));
+                    return;
+                case "job":
+                    ChoreConsumer worker = Dupe(w[1])?.GetComponent<ChoreConsumer>();
+                    ChoreGroup group = Db.Get().ChoreGroups.TryGet(w[2]);
+                    if (group == null) Problem("no such job: " + w[2] + "; jobs: " + string.Join(" ", Db.Get().ChoreGroups.resources.Select(g => g.Id)));
+                    else if (worker != null) Act("job", () => worker.SetPersonalPriority(group, int.Parse(w[3])));
+                    return;
+                default: Problem("unknown command " + w[0]); return;
+            }
+        }
+
+        /// <summary>An order that is not placed on the map: counted when checking, given when doing.</summary>
+        private static void Act(string what, System.Action order)
+        {
+            Count(what);
+            if (!_check)
+                order();
+        }
+
+        private static MinionIdentity Dupe(string name)
+        {
+            MinionIdentity dupe = Kit.Dupes().FirstOrDefault(d => d.GetProperName().Equals(name, StringComparison.OrdinalIgnoreCase));
+            if (dupe == null)
+                Problem("no Duplicant called " + name);
+            return dupe;
+        }
+
+        private static void Recipe(string[] w)
+        {
+            ComplexFabricator maker = At(CellAt(w[1]), ObjectLayer.Building)?.GetComponent<ComplexFabricator>();
+            if (maker == null) { Problem("nothing that makes recipes at " + w[1]); return; }
+            List<ComplexRecipe> found = maker.GetRecipes().Where(r => r.id.IndexOf(w[2], StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+            if (found.Count != 1)
+                Problem($"{found.Count} recipes match {w[2]}; here: " + string.Join(" ", maker.GetRecipes().Select(r => r.id)));
+            else
+                Act("recipe", () => maker.SetRecipeQueueCount(found[0], int.Parse(w[3])));
+        }
+
+        private static GameObject At(int cell, params ObjectLayer[] layers) =>
+            layers.Select(l => Grid.Objects[cell, (int)l]).FirstOrDefault(g => g != null && g.GetComponent<Constructable>() == null);
+
+        private static void SetPriority(GameObject go)
+        {
+            Prioritizable prioritizable = go.GetComponent<Prioritizable>();
+            if (prioritizable != null)
+                prioritizable.SetMasterPriority(new PrioritySetting(PriorityScreen.PriorityClass.basic, _priority));
+        }
+
+        private static void Keep(GameObject go, string what)
+        {
+            SetPriority(go);
+            Made.Add(go);
+            Count(what);
+        }
+
+        private static void Dig(int cell)
+        {
+            if (!Grid.IsValidCell(cell) || !Grid.IsVisible(cell)) { Problem("not seen yet: " + Where(cell)); return; }
+            if (!Grid.Solid[cell] || Grid.Foundation[cell] || Grid.Objects[cell, (int)ObjectLayer.DigPlacer] != null)
+                return;
+            if (Grid.Element[cell].hardness == byte.MaxValue) { Problem("cannot be dug: " + Where(cell)); return; }
+            int hardness = Grid.Element[cell].hardness;
+            string perk = hardness >= 251 ? Db.Get().SkillPerks.CanDigRadioactiveMaterials.Id : hardness >= 200 ? Db.Get().SkillPerks.CanDigSuperDuperHard.Id
+                : hardness >= 150 ? Db.Get().SkillPerks.CanDigNearlyImpenetrable.Id : hardness >= 50 ? Db.Get().SkillPerks.CanDigVeryFirm.Id : null;
+            if (perk != null && !Kit.Dupes().Any(d => d.GetComponent<MinionResume>()?.HasPerk(perk) == true))
+                Problems.Add($"digging {Grid.Element[cell].tag} needs a skill nobody has");
+            GameObject dig = DigTool.PlaceDig(cell);
+            if (dig != null)
+                Keep(dig, "digs");
+        }
+
+        private static BuildingDef Def(string id)
+        {
+            BuildingDef def = Assets.GetBuildingDef(id);
+            if (def == null) Problem("no such building: " + id);
+            else if (Db.Get().TechItems.TryGet(id) is TechItem item && !item.IsComplete()) Problem($"{id} needs research {Db.Get().Techs.TryGetTechForTechItem(id).Id}");
+            else return def;
+            return null;
+        }
+
+        /// <summary>The materials named, or for each ingredient the most plentiful one that fits.</summary>
+        private static List<Tag> Materials(BuildingDef def, string named)
+        {
+            List<Tag> chosen = new List<Tag>();
+            string[] names = named == null ? Array.Empty<string>() : named.Split('+');
+            for (int i = 0; i < def.MaterialCategory.Length; i++)
+            {
+                List<Tag> fits = def.MaterialCategory[i].Split('&').SelectMany(c => MaterialSelector.GetValidMaterials(c)).Distinct().ToList();
+                if (i < names.Length)
+                {
+                    if (!fits.Contains(names[i])) { Problem($"{def.PrefabID} cannot be made of {names[i]}"); return null; }
+                    chosen.Add(names[i]);
+                }
+                else
+                {
+                    WorldInventory stock = ClusterManager.Instance.activeWorld.worldInventory;
+                    chosen.Add(fits.OrderByDescending(t => stock.GetAmount(t, false) - (Needed.TryGetValue(t, out float n) ? n : 0f)).FirstOrDefault());
+                }
+            }
+            return chosen;
+        }
+
+        private static GameObject Place(string id, int cell, string[] options)
+        {
+            BuildingDef def = Def(id);
+            if (def == null)
+                return null;
+            string turn = options.FirstOrDefault(o => Enum.TryParse(o, out Orientation _));
+            Orientation orientation = turn == null ? Orientation.Neutral : (Orientation)Enum.Parse(typeof(Orientation), turn);
+            List<Tag> materials = Materials(def, options.FirstOrDefault(o => o != turn));
+            if (materials == null)
+                return null;
+            int[] covered = def.PlacementOffsets.Select(o => Grid.OffsetCell(cell, Rotatable.GetRotatedCellOffset(o, orientation))).ToArray();
+            if (covered.Any(c => !Grid.IsValidCell(c) || !Grid.IsVisible(c))) { Problem($"{id} at {Where(cell)}: not seen yet"); return null; }
+            GameObject there = Grid.Objects[cell, (int)def.ObjectLayer];
+            if (there != null && there.GetComponent<Building>()?.Def == def)
+                return there;
+            Vector3 at = Grid.CellToPosCBC(cell, Grid.SceneLayer.Building);
+            GameObject site = def.TryPlace(null, at, orientation, materials, 0);
+            if (site == null && def.ReplacementLayer != ObjectLayer.NumLayers)
+            {
+                site = def.TryReplaceTile(null, at, orientation, materials, 0);
+                if (site != null)
+                    Grid.Objects[cell, (int)def.ReplacementLayer] = site;
+            }
+            if (site == null)
+            {
+                def.IsValidPlaceLocation(null, cell, orientation, out string why);
+                Problem($"{id} at {Where(cell)}: {(string.IsNullOrEmpty(why) ? "does not fit" : STRINGS.UI.StripLinkFormatting(why))}");
+                return null;
+            }
+            for (int i = 0; i < materials.Count; i++)
+                Needed[materials[i]] = (Needed.TryGetValue(materials[i], out float n) ? n : 0f) + def.Mass[i];
+            Keep(site, id);
+            return site;
+        }
+
+        private static void Line(string id, List<Vector2I> corners, string[] options)
+        {
+            List<Vector2I> path = new List<Vector2I> { corners[0] };
+            for (int i = 1; i < corners.Count; i++)
+            {
+                if (corners[i].x != corners[i - 1].x && corners[i].y != corners[i - 1].y) { Problem("a line runs straight: give its corners"); return; }
+                while (path[path.Count - 1] != corners[i])
+                {
+                    Vector2I last = path[path.Count - 1];
+                    path.Add(new Vector2I(last.x + Math.Sign(corners[i].x - last.x), last.y + Math.Sign(corners[i].y - last.y)));
+                }
+            }
+            List<KAnimGraphTileVisualizer> pieces = path.Select(p => Place(id, Grid.XYToCell(p.x, p.y), options)).Select(g => g == null ? null : g.GetComponent<KAnimGraphTileVisualizer>()).ToList();
+            for (int i = 1; i < path.Count; i++)
+            {
+                if (pieces[i] == null || pieces[i - 1] == null)
+                    continue;
+                Vector2I step = path[i] - path[i - 1];
+                UtilityConnections forward = step.x > 0 ? UtilityConnections.Right : step.x < 0 ? UtilityConnections.Left : step.y > 0 ? UtilityConnections.Up : UtilityConnections.Down;
+                UtilityConnections back = step.x > 0 ? UtilityConnections.Left : step.x < 0 ? UtilityConnections.Right : step.y > 0 ? UtilityConnections.Down : UtilityConnections.Up;
+                Join(pieces[i - 1], forward);
+                Join(pieces[i], back);
+            }
+        }
+
+        private static void Join(KAnimGraphTileVisualizer piece, UtilityConnections side)
+        {
+            if (!Joined.ContainsKey(piece))
+                Joined[piece] = piece.Connections;
+            SetJoins(piece, piece.Connections | side);
+        }
+
+        private static void SetJoins(KAnimGraphTileVisualizer piece, UtilityConnections joins)
+        {
+            if (!Made.Contains(piece.gameObject))
+                piece.UpdateConnections(joins);
+            piece.Connections = joins;
+        }
+    }
+}

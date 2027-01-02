@@ -29,7 +29,7 @@ a controller UI the way they would.
 | [reference/deciding.md](reference/deciding.md) | What to do next on any map: rank needs by the time left, compare the answers this map allows, the colony log |
 | [reference/designing.md](reference/designing.md) | Inventing a build for this map from the game's rules: read, calculate, try in a lab, then build |
 | [designs/](designs/README.md) | Worked examples: known builds described by what each part does, with what may change, and how to refit one |
-| [scripts/](scripts) | `ColonySurvey.cs` (air, food, crops, power, reserves, geysers, work in numbers) and `AreaMap.cs` (a piece of the map as text); run them with the harness's `test` |
+| [scripts/](scripts) | To play by text: the colony in numbers, the map as text, a whole plan as orders, running until something happens, the Printing Pod. How: [reference/piloting.md](reference/piloting.md), "Playing by text" |
 | [reference/actions.md](reference/actions.md) | The actions and how often they happen; for each: what the player wants, mouse and keyboard, the Deck layout today, the harness, what goes wrong |
 | [reference/piloting.md](reference/piloting.md) | The loop for an agent to play: observe, decide, act, verify; safety rules |
 | [reference/controller-ui.md](reference/controller-ui.md) | Principles and checklist for a controller UI, the game's Deck layout, how to audit a Deck UI task by task |

@@ -156,6 +156,14 @@ The "expected" part is what makes the next survey useful.
 - Believing a building works because it is built: check it runs, and that the number moved.
 - Forgetting labour: each hand-fed machine costs work every cycle. When nobody is idle and errands pile up, the scarce
   resource is Duplicants' time: shorten walks, automate, or drop a project.
+- Waiting for orders nobody can carry out. An order still open after half a cycle is a question: can it be reached (a first
+  step is 2 cells at most), is the material in reach, does anyone have the skill?
+- Breaking the floor. What is built inside natural ground digs it out, a wire too; snow and sand fall when dug from below;
+  oxylite evaporates, ice melts next to heat. Put tiles under machines, beds and paths first.
+- Reading idle Duplicants as "nothing to do": with work waiting, something broke. Look at the machines.
+- Sleeping or eating places where carbon dioxide settles: the lowest open floor.
+- Full stores and hungry Duplicants: they eat in their break only. Watch the one with the least, above all the cook.
+- Spending a fuel as a building material: wood, coal.
 - Planning with a geyser, a metal or a research it does not have yet, without saying so.
 
 ## Sources

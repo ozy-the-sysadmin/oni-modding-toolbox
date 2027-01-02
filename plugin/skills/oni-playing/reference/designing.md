@@ -9,7 +9,7 @@ builds in [../designs](../designs/README.md) are worked examples of the result, 
 1. **State the job in numbers**: "keep 20 plants under 28 °C; heat comes in at 40 kDTU/s", "500 g/s of oxygen".
    Include the space, the materials in reach and the power to spare.
 2. **Read the rules that matter** in the decompiled game: the building's `*Config` (rates, heat, overheating, materials,
-   ports), its behaviour class (when does it stop?), the elements' files (heat capacity, conductivity, melting and
+   ports), its behaviour class (when does it stop? does it change a rate when planted, skilled or hot?), the elements' files (heat capacity, conductivity, melting and
    boiling points). Write down each number with its class. Memory is for ideas, not for numbers.
 3. **Balance it on paper**: mass in = mass out; heat in = heat out; power made against power used; per second, then per
    cycle. What has no way out is where the build will fail.
@@ -21,7 +21,7 @@ builds in [../designs](../designs/README.md) are worked examples of the result, 
      saves a pump.
    - *Move the problem*: put the hot machine where heat is welcome.
    - *Use a limit as a control*: a vent that stops at its pressure, a plant that only grows in its range.
-5. **Pick the one that fails most gently**, then draw it cell by cell on the site (`AreaMap.cs`).
+5. **Pick the one that fails most gently**, then draw it cell by cell on the site (`MapRecord.cs`).
 6. **Try it in a lab first** (below). Change one thing at a time until the numbers hold.
 7. **Build it in the colony** with normal build orders and labour, then compare with the lab.
 8. **Keep it**: a new file in `designs/` with the job of each part, the measured numbers and what it was made for.
