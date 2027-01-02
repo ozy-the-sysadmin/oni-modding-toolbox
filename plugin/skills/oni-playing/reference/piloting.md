@@ -61,14 +61,19 @@ player can: nothing is spawned, hidden cells stay `?`.
 
 | Script | Argument | Gives |
 |---|---|---|
-| [ColonySurvey](../scripts/ColonySurvey.cs) | none | warnings, air, food, crops, power, reserves, work; orders out of reach; who cannot reach their bed |
+| [ColonySurvey](../scripts/ColonySurvey.cs) | none | warnings, air and where the gases lie, food, crops, power, reserves, rooms, work; orders out of reach; morale and skills |
 | [MapRecord](../scripts/MapRecord.cs) | `overview`; `area x,y,w,h [ground temp gas pressure liquid gaspipe wire signal rail]`; `list x,y,w,h`; `def Id ...`; `find text` | the map as rows of characters and what changed since the last look; buildings with their state and ports; what a building needs |
-| [ColonyPlan](../scripts/ColonyPlan.cs) | `check <file>`, `do <file>` | a whole plan as normal orders (commands at the top of the script). `check` first: it names missing floors, falling roofs, missing material |
-| [ColonyRun](../scripts/ColonyRun.cs) | game seconds | runs at speed 3, then pauses; stops at once for danger, no research, an offer |
+| [ColonyPlan](../scripts/ColonyPlan.cs) | `check <file>`, `do <file>` | a whole plan as normal orders (commands at the top of the script). `check` first: it names missing floors, falling roofs and what they bury, sites in undug ground, water let loose, missing material |
+| [ColonyRun](../scripts/ColonyRun.cs) | `seconds [speed]` | runs, pauses and reports the whole stretch: a line per Duplicant (what they did, food, stress, what they cannot reach), orders out of reach, buildings that do not work and why, ground that fell. Stops early only for danger, no research, an offer |
 | [ColonyOffer](../scripts/ColonyOffer.cs) | none, `take N`, `reject` | the Printing Pod |
 
-The rhythm that worked: survey, one plan file, `check`, `do`, 150-300 game seconds, survey. Half a cycle a turn. Once a
-cycle take a screenshot of the whole base: it shows at a glance what nobody thought to ask in numbers.
+The rhythm that worked: survey, one plan file, `check`, `do`, a quarter of a cycle (150 game seconds), and act on that
+report before anything else: a Duplicant cut off or a buried machine costs more than any new project gives. The full
+survey once a cycle, with a screenshot of the whole base: it shows at a glance what nobody thought to ask in numbers.
+
+Speed 10 is the game's own fast test speed; since the game is paused while you think, it only shortens the
+waiting. The same colony run for a full cycle at 3 and at 10 ended the same (stocks, hunger, stress, growth); a late base
+with 22 Duplicants reached 8 instead of 10.
 
 ## Decide
 

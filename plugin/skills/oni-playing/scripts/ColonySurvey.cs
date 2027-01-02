@@ -37,6 +37,7 @@ namespace OniTests
                 Part("power", () => Power(world));
                 Part("reserves", () => Reserves(world));
                 Part("geysers", () => Geysers(world));
+                Part("rooms", () => Rooms(world));
                 Part("work", () => Work(world, dupes));
             }
             return _out.ToString();
@@ -56,12 +57,12 @@ namespace OniTests
 
         private static string Mass(float kg) => kg >= 1000f ? $"{kg / 1000f:0.#} t" : $"{kg:0.#} kg";
 
-        /// <summary>Change since one cycle ago; null while the colony's history is shorter. The game's own GetDelta answers wrongly then.</summary>
+        /// <summary>Change since one cycle ago; null while the colony's history is shorter (a load starts it again at 0). The game's own GetDelta answers wrongly then.</summary>
         private static float? Change(Tracker tracker)
         {
             float then = GameClock.Instance.GetTime() - Cycle;
             List<DataPoint> old = tracker.GetCompressedData().Where(p => p.periodEnd <= then).ToList();
-            return old.Count == 0 ? (float?)null : tracker.GetCurrentValue() - old[old.Count - 1].periodValue;
+            return old.Count == 0 || old[old.Count - 1].periodValue <= 0f ? (float?)null : tracker.GetCurrentValue() - old[old.Count - 1].periodValue;
         }
 
         private static string Trend(Tracker tracker, float divide, string unit) =>
@@ -88,20 +89,56 @@ namespace OniTests
                 Line($"  lowest breath {breath.Min(a => a.value / a.GetMax() * 100f):0} %");
             float need = dupes.Select(d => d.GetComponent<OxygenBreather>()).Where(b => b != null).Sum(b => b.ConsumptionRate);
             float made = 0f;
+            List<(string what, float rate)> sources = new List<(string, float)>();
             foreach (ElementConverter converter in UnityEngine.Object.FindObjectsByType<ElementConverter>(FindObjectsSortMode.None))
             {
-                if (converter.GetMyWorldId() != world.id || converter.outputElements == null)
+                if (converter.GetMyWorldId() != world.id || converter.outputElements == null || !Grid.IsVisible(Grid.PosToCell(converter.gameObject)))
                     continue;
                 float rate = converter.outputElements.Where(o => o.elementHash == SimHashes.Oxygen && !o.storeOutput).Sum(o => o.massGenerationRate);
                 if (rate <= 0f)
                     continue;
-                Operational operational = converter.GetComponent<Operational>();
-                bool running = operational == null || operational.IsActive;
-                if (running)
+                string state = "running";
+                if (converter.GetComponent<WiltCondition>() is WiltCondition plant)
+                {
+                    bool wild = converter.GetComponent<ReceptacleMonitor>()?.Replanted != true;
+                    rate *= wild ? WildGrowth : 1f;
+                    state = (wild ? "wild, " : "planted, ") + (plant.IsWilting() ? "STOPPED: " + plant.WiltCausesString().Replace("\n", " ").Trim()
+                        : converter.HasEnoughMassToStartConverting() ? "running" : "WAITS for what it eats");
+                }
+                else if (converter.GetComponent<Operational>() is Operational operational && !operational.IsActive)
+                    state = "NOT running" + (converter.GetComponent<KSelectable>()?.GetStatusItemGroup() is StatusItemGroup group
+                        ? ": " + string.Join(", ", Entries(group).Where(e => e.item != null && (e.item.notificationType == NotificationType.Bad || e.item.notificationType == NotificationType.BadMinor)).Select(e => e.GetName()).Distinct()) : "");
+                if (state.EndsWith("running") && !state.StartsWith("NOT"))
                     made += rate;
-                Line($"  {converter.GetProperName()}: {rate * 1000f:0} g/s {(running ? "running" : "NOT running")}");
+                sources.Add(($"{converter.GetProperName()}: {rate * 1000f:0} g/s each, {state}", rate));
             }
-            Line($"  breathed {need * 1000f:0} g/s, made now {made * 1000f:0} g/s");
+            foreach (IGrouping<string, (string what, float rate)> same in sources.GroupBy(x => x.what))
+                Line($"  {same.Count()} {same.Key}");
+            Line($"  breathed {need * 1000f:0} g/s, made now {made * 1000f:0} g/s (plants: when they get enough gas)");
+            foreach (IGrouping<Element, int> gas in Enumerable.Range(0, Grid.CellCount).Where(c => Grid.WorldIdx[c] == world.id && Grid.IsVisible(c) && Grid.Element[c].IsGas && MinionGroupProber.Get().IsReachable(c))
+                         .GroupBy(c => Grid.Element[c]).OrderByDescending(g => g.Sum(c => Grid.Mass[c])).Take(5))
+                Line($"  where Duplicants can go: {gas.Key.name} {Mass(gas.Sum(c => Grid.Mass[c]))} in {gas.Count()} cells, lowest at y {gas.Min(c => Grid.CellRow(c))}, highest at y {gas.Max(c => Grid.CellRow(c))}");
+        }
+
+        /// <summary>Rooms count only when closed by walls and doors, within a size; the game shows neither the reason nor the size unasked.</summary>
+        private static void Rooms(WorldContainer world)
+        {
+            foreach (IGrouping<CavityInfo, BuildingComplete> cavity in Components.BuildingCompletes.Items
+                         .Where(b => b != null && b.GetMyWorldId() == world.id && MinionGroupProber.Get().IsReachable(Grid.PosToCell(b.gameObject)) && b.Def.ObjectLayer == ObjectLayer.Building)
+                         .GroupBy(b => Game.Instance.roomProber.GetCavityForCell(Grid.PosToCell(b.gameObject))).Where(g => g.Key != null))
+            {
+                string inside = string.Join(", ", cavity.Where(b => b.GetComponent<KPrefabID>().HasAnyTags(s_roomTags)).GroupBy(b => b.GetProperName()).Select(g => $"{g.Count()} {g.Key}"));
+                if (inside.Length > 0)
+                    Line($"  {(cavity.Key.room == null ? "no room" : cavity.Key.room.GetProperName())}, {cavity.Key.NumCells} cells, x {cavity.Key.minX}-{cavity.Key.maxX}, y {cavity.Key.minY}-{cavity.Key.maxY}: {inside}");
+            }
+        }
+
+        private static readonly Tag[] s_roomTags = { RoomConstraints.ConstraintTags.BedType, RoomConstraints.ConstraintTags.ToiletType, RoomConstraints.ConstraintTags.WashStation, RoomConstraints.ConstraintTags.DiningTableType, RoomConstraints.ConstraintTags.RecBuilding };
+
+        private static IEnumerable<StatusItemGroup.Entry> Entries(StatusItemGroup group)
+        {
+            foreach (StatusItemGroup.Entry entry in group)
+                yield return entry;
         }
 
         private static void Food(WorldContainer world, List<MinionIdentity> dupes)
@@ -247,7 +284,7 @@ namespace OniTests
                 AmountInstance stress = Db.Get().Amounts.Stress.Lookup(dupe.gameObject);
                 MinionResume resume = dupe.GetComponent<MinionResume>();
                 Grid.CellToXY(Grid.PosToCell(dupe), out int x, out int y);
-                Line($"  {dupe.GetProperName()} at {x},{y}: {(chore == null ? "nothing" : chore.choreType.Name)}; stress {(stress == null ? 0f : stress.value):0} %"
+                Line($"  {dupe.GetProperName()} at {x},{y}: {(chore == null ? "nothing" : chore.choreType.Name)}; stress {(stress == null ? 0f : stress.value):0} %; morale {Db.Get().Attributes.QualityOfLife.Lookup(dupe)?.GetTotalValue() ?? 0f:0} of {Db.Get().Attributes.QualityOfLifeExpectation.Lookup(dupe)?.GetTotalValue() ?? 0f:0} needed"
                      + (resume != null && resume.AvailableSkillpoints > 0 ? $"; {resume.AvailableSkillpoints} skill points to spend" : "")
                      + (resume == null ? "" : "; likes " + string.Join(" ", resume.AptitudeBySkillGroup.Where(a => a.Value > 0f).Select(a => Db.Get().SkillGroups.Get(a.Key).Id)))
                      + "; best at " + string.Join(" ", dupe.GetAttributes().AttributeTable.Where(a => a.Attribute.ShowInUI == Klei.AI.Attribute.Display.Skill).OrderByDescending(a => a.GetTotalValue()).Take(3).Select(a => $"{a.Attribute.Id} {a.GetTotalValue():0}")));

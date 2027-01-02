@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
@@ -8,36 +9,213 @@ using UnityEngine;
 namespace OniTests
 {
     /// <summary>
-    /// Lets the colony run, then pauses. Argument: game seconds (a cycle is 600). Stops early when a Duplicant is in
-    /// danger, dies or joins, when the research queue empties or the Printing Pod has an offer, and says so.
+    /// Lets the colony run, pauses, and reports what happened meanwhile: each Duplicant over the whole stretch, orders nobody can
+    /// carry out, buildings that do not work and why, ground that moved by itself. Argument: "game seconds [speed]" (a cycle is
+    /// 600; 150 is a good stretch; speed 3 unless given, 10 is the game's own fast test speed). Stops early only for what cannot
+    /// wait: low breath, starving, badly hurt, a death or arrival, no research, a Printing Pod offer.
     /// </summary>
     public static class ColonyRun
     {
+        private sealed class Track
+        {
+            public readonly Dictionary<string, float> Did = new Dictionary<string, float>();
+            public float Calories, Stress, BadAir, LowestBreath = 100f, Floor;
+        }
+
+        /// <summary>Warnings that say nothing is wrong.</summary>
+        private static readonly HashSet<string> s_normal = new HashSet<string> { "Unrefrigerated", "GeneratorOffline", "Unassigned", "PressureOk", "PendingWork" };
+
+        private static readonly int[] s_orderLayers = { (int)ObjectLayer.DigPlacer, (int)ObjectLayer.Building, (int)ObjectLayer.FoundationTile, (int)ObjectLayer.ReplacementTile, (int)ObjectLayer.Wire, (int)ObjectLayer.LiquidConduit, (int)ObjectLayer.GasConduit };
+
         public static IEnumerator Run(string arg, StringBuilder output)
         {
-            float end = GameClock.Instance.GetTime() + float.Parse(arg, CultureInfo.InvariantCulture);
+            string[] w = arg.Split(' ');
+            float seconds = float.Parse(w[0], CultureInfo.InvariantCulture), speed = w.Length > 1 ? float.Parse(w[1], CultureInfo.InvariantCulture) : 3f;
+            float start = GameClock.Instance.GetTime(), last = start;
             HashSet<string> before = new HashSet<string>(Events());
             bool warned = before.Any(e => e.StartsWith("danger"));
-            SpeedControlScreen.Instance.SetSpeed(2);
-            Kit.Unpause();
+            Dictionary<MinionIdentity, Track> tracks = new Dictionary<MinionIdentity, Track>();
+            WorldContainer world = ClusterManager.Instance.activeWorld;
+            Dictionary<int, SimHashes> ground = Ground(world);
+            float food = Food(world);
+            SpeedControlScreen control = SpeedControlScreen.Instance;
+            float usual = control.ultraSpeed;
             List<string> now = new List<string>();
-            while (GameClock.Instance.GetTime() < end)
+            try
             {
-                yield return Kit.RealSeconds(0.5f);
-                if (Kit.Paused)
+                control.ultraSpeed = speed;
+                control.SetSpeed(2);
+                Kit.Unpause();
+                float check = 0f;
+                while (GameClock.Instance.GetTime() < start + seconds)
                 {
-                    output.Append("the game paused itself\n");
-                    Kit.Unpause();
+                    yield return null;
+                    if (Kit.Paused)
+                    {
+                        output.Append("the game paused itself\n");
+                        Kit.Unpause();
+                    }
+                    float time = GameClock.Instance.GetTime();
+                    if (time < check)
+                        continue;
+                    check = time + 1f;
+                    Sample(tracks, time - last);
+                    last = time;
+                    now = Events().Where(e => !before.Contains(e)).ToList();
+                    if (now.Count > 0)
+                        break;
                 }
-                now = Events().Where(e => !before.Contains(e)).ToList();
-                if (now.Count > 0)
-                    break;
             }
-            Kit.Pause();
+            finally
+            {
+                Kit.Pause();
+                control.ultraSpeed = usual;
+            }
             foreach (string what in now)
                 output.Append("STOPPED: " + what + "\n");
-            output.Append($"cycle {GameClock.Instance.GetCycle() + 1}, {GameClock.Instance.GetCurrentCycleAsPercentage() * 100f:0} % gone{(warned ? "; the danger from before was not watched" : "")}\n");
+            float ran = Mathf.Max(1f, GameClock.Instance.GetTime() - start);
+            output.Append($"cycle {GameClock.Instance.GetCycle() + 1}, {GameClock.Instance.GetCurrentCycleAsPercentage() * 100f:0} % gone, after {ran:0} s{(warned ? "; the danger from before was not watched" : "")}\n");
+            foreach (KeyValuePair<MinionIdentity, Track> one in tracks.Where(t => t.Key != null))
+                output.Append(Line(one.Key, one.Value, ran)).Append('\n');
+            output.Append($"Food in stock: {Food(world):0} kcal ({Food(world) - food:+0;-0;0})\n");
+            Section(output, "Out of reach", Stuck(world));
+            Section(output, "Not working", Broken(world));
+            Section(output, "Ground that moved by itself", Moved(world, ground));
         }
+
+        private static void Section(StringBuilder output, string title, List<string> lines)
+        {
+            if (lines.Count > 0)
+                output.Append(title + ": " + string.Join("; ", lines.Take(12)) + (lines.Count > 12 ? $"; and {lines.Count - 12} more" : "") + "\n");
+        }
+
+        private static float Amount(MinionIdentity dupe, string id) => Db.Get().Amounts.Get(id).Lookup(dupe.gameObject)?.value ?? 0f;
+
+        private static void Sample(Dictionary<MinionIdentity, Track> tracks, float dt)
+        {
+            foreach (MinionIdentity dupe in Kit.Dupes())
+            {
+                if (!tracks.TryGetValue(dupe, out Track track))
+                    tracks[dupe] = track = new Track { Calories = Amount(dupe, "Calories"), Stress = Amount(dupe, "Stress") };
+                Chore chore = dupe.GetComponent<ChoreDriver>().GetCurrentChore();
+                string doing = chore == null ? "nothing" : Plain(chore.choreType.Name);
+                if (chore != null && dupe.GetComponent<Navigator>().IsMoving())
+                    doing = chore.choreType.Id == "Idle" ? doing : "walking";
+                track.Did[doing] = (track.Did.TryGetValue(doing, out float t) ? t : 0f) + dt;
+                int cell = Grid.PosToCell(dupe);
+                if (!Grid.Element[Grid.CellAbove(cell)].HasTag(GameTags.Breathable))
+                    track.BadAir += dt;
+                if (chore != null && chore.choreType.Id == "Sleep" && Grid.Objects[cell, (int)ObjectLayer.Building]?.GetComponent<Sleepable>() == null)
+                    track.Floor += dt;
+                if (Db.Get().Amounts.Breath.Lookup(dupe.gameObject) is Klei.AI.AmountInstance breath)
+                    track.LowestBreath = Mathf.Min(track.LowestBreath, breath.value / breath.GetMax() * 100f);
+            }
+        }
+
+        private static string Line(MinionIdentity dupe, Track track, float ran)
+        {
+            Grid.CellToXY(Grid.PosToCell(dupe), out int x, out int y);
+            string did = string.Join(", ", track.Did.Where(d => d.Value >= 0.05f * ran).OrderByDescending(d => d.Value).Take(4).Select(d => $"{d.Key} {d.Value / ran * 100f:0} %"));
+            float calories = Amount(dupe, "Calories") / 1000f, stress = Amount(dupe, "Stress");
+            List<string> bad = new List<string>();
+            List<string> cut = CannotReach(dupe);
+            if (cut.Count > 0) bad.Add("CANNOT REACH " + string.Join(", ", cut));
+            if (track.Floor > 5f) bad.Add($"slept on the floor {track.Floor:0} s");
+            if (track.BadAir > 0.1f * ran) bad.Add($"in bad air {track.BadAir / ran * 100f:0} %");
+            if (track.LowestBreath < 75f) bad.Add($"breath down to {track.LowestBreath:0} %");
+            if (calories < 1500f && calories > 0f) bad.Add("HUNGRY");
+            MinionResume resume = dupe.GetComponent<MinionResume>();
+            if (resume != null && resume.AvailableSkillpoints > 0) bad.Add(resume.AvailableSkillpoints + " skill points to spend");
+            return $"{dupe.GetProperName(),-9} at {x},{y} | {did} | {(dupe.model == GameTags.Minions.Models.Bionic ? $"power {Amount(dupe, "BionicInternalBattery") / 1000f:0} kJ" : $"inside {calories:0} kcal ({calories - track.Calories / 1000f:+0;-0;0})")} | stress {stress:0} ({stress - track.Stress:+0;-0;0}) | "
+                + (bad.Count == 0 ? "ok" : string.Join("; ", bad));
+        }
+
+        private static List<string> CannotReach(MinionIdentity dupe)
+        {
+            List<string> cut = new List<string>();
+            Navigator navigator = dupe.GetComponent<Navigator>();
+            int world = dupe.GetMyWorldId();
+            bool Reach(Component to) => navigator.GetNavigationCost(Grid.PosToCell(to.gameObject)) >= 0;
+            Assignable bed = dupe.GetSoleOwner()?.GetAssignable(Db.Get().AssignableSlots.Bed);
+            if (bed == null) cut.Add("a bed (none assigned)");
+            else if (!Reach(bed)) cut.Add("their bed");
+            if (dupe.model == GameTags.Minions.Models.Bionic)
+                return cut;
+            if (!Components.Edibles.Items.Any(e => e != null && e.GetMyWorldId() == world && (e.GetComponent<Pickupable>().storage != null
+                    ? Reach(e.GetComponent<Pickupable>().storage) : Reach(e)))) cut.Add("food");
+            if (!Components.Toilets.Items.OfType<KMonoBehaviour>().Any(t => t.GetMyWorldId() == world && Reach(t))) cut.Add("a toilet");
+            return cut;
+        }
+
+        private static List<string> Stuck(WorldContainer world)
+        {
+            List<Workable> orders = new List<Workable>();
+            orders.AddRange(Components.Diggables.Items);
+            orders.AddRange(UnityEngine.Object.FindObjectsByType<Constructable>(FindObjectsSortMode.None));
+            orders.AddRange(UnityEngine.Object.FindObjectsByType<Harvestable>(FindObjectsSortMode.None).Where(h => h.HasChore()));
+            orders.AddRange(Components.Uprootables.Items.Where(u => u.IsMarkedForUproot));
+            return orders.Where(o => o != null && o.GetMyWorldId() == world.id && !MinionGroupProber.Get().IsReachable(o))
+                .GroupBy(o => o is Diggable ? "digs" : o is Constructable ? "buildings" : "plants")
+                .Select(g => $"{g.Count()} {g.Key} ({string.Join(" ", g.Take(4).Select(Where))}{(g.Count() > 4 ? " ..." : "")})").ToList();
+        }
+
+        /// <summary>Buildings with a warning of the game on them, grouped by what it says; toilets that are nearly full; missing skills.</summary>
+        private static List<string> Broken(WorldContainer world)
+        {
+            List<(string what, string where)> found = new List<(string, string)>();
+            foreach (BuildingComplete building in Components.BuildingCompletes.Items.Where(b => b != null && b.GetMyWorldId() == world.id && MinionGroupProber.Get().IsReachable(Grid.PosToCell(b.gameObject))))
+            {
+                string name = Plain(building.GetProperName()), where = Where(building);
+                if (building.GetComponent<KSelectable>() is KSelectable selectable && selectable.GetStatusItemGroup() is StatusItemGroup group)
+                    foreach (StatusItemGroup.Entry entry in group)
+                        if (entry.item != null && !s_normal.Contains(entry.item.Id) && (entry.item.Id == "ColonyLacksRequiredSkillPerk" || entry.item.notificationType == NotificationType.Bad || entry.item.notificationType == NotificationType.BadMinor))
+                            found.Add(($"{name}: {Plain(entry.GetName()).Split('\n')[0]}", where));
+                if (building.GetComponent<Toilet>() is Toilet toilet && toilet.maxFlushes - toilet.FlushesUsed is int left && left > 0 && left <= 4)
+                    found.Add(($"{name}: only {left} visits left", where));
+            }
+            return found.Distinct().GroupBy(f => f.what).Select(g => $"{g.Key} at {string.Join(" ", g.Take(4).Select(f => f.where))}{(g.Count() > 4 ? $" and {g.Count() - 4} more" : "")}").ToList();
+        }
+
+        /// <summary>Solid cells seen, without those already ordered to be dug or built in: what changes among them, nobody asked for.</summary>
+        private static Dictionary<int, SimHashes> Ground(WorldContainer world)
+        {
+            Dictionary<int, SimHashes> ground = new Dictionary<int, SimHashes>();
+            for (int cell = 0; cell < Grid.CellCount; cell++)
+                if (Grid.WorldIdx[cell] == world.id && Grid.IsVisible(cell) && !s_orderLayers.Any(l => Grid.Objects[cell, l] is GameObject there && (l == (int)ObjectLayer.DigPlacer || there.GetComponent<Constructable>() != null)))
+                    ground[cell] = Grid.Solid[cell] && !Grid.Foundation[cell] ? Grid.Element[cell].id : SimHashes.Vacuum;
+            return ground;
+        }
+
+        private static List<string> Moved(WorldContainer world, Dictionary<int, SimHashes> before)
+        {
+            List<(string what, int cell)> moved = new List<(string, int)>();
+            foreach (KeyValuePair<int, SimHashes> was in before)
+            {
+                bool solid = Grid.Solid[was.Key] && !Grid.Foundation[was.Key];
+                if (was.Value != SimHashes.Vacuum && !Grid.Solid[was.Key])
+                    moved.Add((Plain(ElementLoader.FindElementByHash(was.Value).name) + " gone", was.Key));
+                else if (was.Value == SimHashes.Vacuum && solid)
+                    moved.Add((Plain(Grid.Element[was.Key].name) + " landed or froze", was.Key));
+            }
+            return moved.GroupBy(m => m.what).Select(g =>
+            {
+                List<string> under = g.Select(m => Grid.Objects[Grid.CellAbove(m.cell), (int)ObjectLayer.Building]).Where(b => b != null && g.Key.EndsWith("gone")).Select(b => Plain(b.GetProperName())).Distinct().ToList();
+                return $"{g.Key}: {g.Count()} cells at {string.Join(" ", g.Take(4).Select(m => At(m.cell)))}{(g.Count() > 4 ? " ..." : "")}" + (under.Count == 0 ? "" : ", UNDER " + string.Join(", ", under));
+            }).ToList();
+        }
+
+        private static string Plain(string text) => STRINGS.UI.StripLinkFormatting(text ?? "");
+
+        private static string Where(Component what) => At(Grid.PosToCell(what.gameObject));
+
+        private static string At(int cell)
+        {
+            Grid.CellToXY(cell, out int x, out int y);
+            return $"{x},{y}";
+        }
+
+        private static float Food(WorldContainer world) =>
+            Components.Edibles.Items.Where(e => e != null && e.GetMyWorldId() == world.id && MinionGroupProber.Get().IsReachable(Grid.PosToCell(e))).Sum(e => e.Calories) / 1000f;
 
         private static IEnumerable<string> Events()
         {

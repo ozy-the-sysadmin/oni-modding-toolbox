@@ -20,13 +20,14 @@ namespace OniTests
     ///   line Id x,y x,y [x,y ...] [material]           pipe, wire or rail along straight runs, joined
     ///   grid x,y ... end                               rows of characters, the last row at y; "key c dig" or "key c Id [material]" first
     ///   uproot x,y | harvest x,y | deconstruct x,y | cancel x,y,w,h | sweep x,y,w,h | mop x,y,w,h
-    ///   press x,y                                      the button of the thing there (examine a ruin, open a box)
+    ///   press x,y                                      the button of the thing there (examine a ruin, open a box); never takes an order back
+    ///   bed Name x,y                                   gives the bed there to this Duplicant
     ///   raise x,y                                      gives what stands or is ordered there the current priority
     ///   slider x,y value                               the slider of the building there (a generator's refill level, a valve)
     ///   plant x,y SeedId                               in the farm tile or planter there
     ///   store x,y Tag[,Tag ...]                        what the storage there accepts
     ///   recipe x,y RecipeText count                    count -1: for ever
-    ///   research TechId                                adds it and what it needs to the queue
+    ///   research TechId[,TechId ...]                   this and what it needs, now: replaces the queue, as a click does; the lowest tier goes first
     ///   skill Name SkillId | job Name ChoreGroupId 0-5
     /// </summary>
     public static class ColonyPlan
@@ -36,6 +37,9 @@ namespace OniTests
         private static readonly Dictionary<Tag, float> Needed = new Dictionary<Tag, float>();
         private static readonly Dictionary<KAnimGraphTileVisualizer, UtilityConnections> Joined = new Dictionary<KAnimGraphTileVisualizer, UtilityConnections>();
         private static readonly Dictionary<string, int> Counts = new Dictionary<string, int>();
+        /// <summary>Cells an earlier line of the plan cancels: when checking, the old order still stands there.</summary>
+        private static readonly HashSet<int> Cancelled = new HashSet<int>();
+        private static Dictionary<Tag, float> _ground;
         private static bool _check;
         private static int _priority;
         private static int _line;
@@ -48,7 +52,7 @@ namespace OniTests
                 output.Append("argument: check <file> or do <file>");
                 yield break;
             }
-            Made.Clear(); Problems.Clear(); Needed.Clear(); Joined.Clear(); Counts.Clear();
+            Made.Clear(); Problems.Clear(); Needed.Clear(); Joined.Clear(); Counts.Clear(); Cancelled.Clear(); _ground = null;
             _check = parts[0] == "check";
             _priority = 5;
             bool paused = Kit.Paused;
@@ -73,6 +77,9 @@ namespace OniTests
                         Command(w);
                 }
                 catch (Exception e) { Problem($"{e.GetType().Name}: {e.Message}"); }
+                // A cancelled order leaves the map a frame later; a new one in its place would be lost.
+                if (!_check && line.StartsWith("cancel "))
+                    yield return Kit.Frames(3);
             }
             yield return Kit.Frames(2);
             foreach (KeyValuePair<Tag, float> need in Needed)
@@ -84,6 +91,8 @@ namespace OniTests
             CheckFloors();
             CheckDugFloors();
             CheckFallingRoofs();
+            CheckUndugSites();
+            CheckOpenedLiquids();
             output.Append(_check ? "CHECK, nothing ordered\n" : "ORDERED\n");
             output.Append(string.Join(", ", Counts.Select(c => $"{c.Value} {c.Key}"))).Append('\n');
             output.Append("materials: " + string.Join(", ", Needed.Select(n => $"{n.Key} {n.Value:0} kg"))).Append('\n');
@@ -117,8 +126,13 @@ namespace OniTests
                     if (Grid.Objects[floor, (int)ObjectLayer.FoundationTile] != null)
                         continue;
                     if (!Grid.Solid[floor])
-                        Problems.Add($"{what}: no floor at {Where(floor)}");
-                    else if (Grid.Objects[floor, (int)ObjectLayer.DigPlacer] != null)
+                    {
+                        Problems.Add($"{what}: no floor at {Where(floor)}{(_check ? "" : ", not ordered")}");
+                        if (!_check)
+                            site.Trigger((int)GameHashes.Cancel);
+                        break;
+                    }
+                    if (Grid.Objects[floor, (int)ObjectLayer.DigPlacer] != null)
                         Problems.Add($"{what}: its floor at {Where(floor)} is being dug");
                     else if (Grid.Element[floor].sublimateId != 0)
                         Problems.Add($"{what}: its floor at {Where(floor)} is {Plain(Grid.Element[floor].name)}, which evaporates");
@@ -145,8 +159,39 @@ namespace OniTests
                 int roof = Grid.CellAbove(cell);
                 if (Grid.IsValidCell(roof) && Grid.Solid[roof] && Grid.Element[roof].IsUnstable && Grid.Objects[roof, (int)ObjectLayer.FoundationTile] == null
                     && Grid.Objects[roof, (int)ObjectLayer.DigPlacer] == null)
-                    Problems.Add($"dig at {Where(cell)}: the {Plain(Grid.Element[roof].name)} above it will fall");
+                {
+                    int height = 1;
+                    while (Grid.IsValidCell(roof + height * Grid.WidthInCells) && Grid.Solid[roof + height * Grid.WidthInCells] && Grid.Element[roof + height * Grid.WidthInCells].IsUnstable)
+                        height++;
+                    HashSet<string> below = new HashSet<string>();
+                    int fall = Grid.CellBelow(cell);
+                    for (; Grid.IsValidCell(fall) && !Grid.Solid[fall]; fall = Grid.CellBelow(fall))
+                        if (Grid.Objects[fall, (int)ObjectLayer.Building] is GameObject hit)
+                            below.Add(Plain(hit.GetProperName()));
+                    Problems.Add($"dig at {Where(cell)}: {height} cells of {Plain(Grid.Element[roof].name)} above it will fall down to {Where(Grid.CellAbove(fall))}"
+                        + (below.Count == 0 ? "" : " and BURY " + string.Join(", ", below)));
+                }
             }
+        }
+
+        /// <summary>A site in natural ground is dug out only once its material has arrived: when the way to the material leads through it, all wait.</summary>
+        private static void CheckUndugSites()
+        {
+            foreach (Building site in Made.Where(m => m != null).Select(m => m.GetComponent<Building>()).Where(b => b != null && b.Def.ObjectLayer == ObjectLayer.Building))
+                if (site.PlacementCells.FirstOrDefault(c => Grid.Solid[c] && !Grid.Foundation[c] && Grid.Objects[c, (int)ObjectLayer.DigPlacer] == null) is int cell && cell != 0)
+                    Problems.Add($"{Plain(site.Def.Name)} at {Where(Grid.PosToCell(site.gameObject))} stands in undug ground ({Where(cell)}): order the dig as well");
+        }
+
+        /// <summary>Liquid let go by a dig runs onto the digger and can close the only way out.</summary>
+        private static void CheckOpenedLiquids()
+        {
+            foreach (int cell in Made.Where(m => m != null && m.GetComponent<Building>() == null).Select(m => Grid.PosToCell(m)).Where(c => Grid.Solid[c]))
+                foreach (int next in new[] { Grid.CellAbove(cell), Grid.CellLeft(cell), Grid.CellRight(cell) })
+                    if (Grid.IsValidCell(next) && Grid.IsVisible(next) && Grid.Element[next].IsLiquid && Grid.Mass[next] > 100f)
+                    {
+                        Problems.Add($"dig at {Where(cell)} lets the {Plain(Grid.Element[next].name)} at {Where(next)} out: where does the digger stand, what does it breathe, how does it leave?");
+                        break;
+                    }
         }
 
         private static string Plain(string text) => STRINGS.UI.StripLinkFormatting(text);
@@ -223,10 +268,14 @@ namespace OniTests
                     foreach (int cell in Cells(w[1]))
                         for (int layer = 0; layer < (int)ObjectLayer.NumLayers; layer++)
                             if (Grid.Objects[cell, layer] is GameObject go && go != null && (go.GetComponent<Constructable>() != null || go.GetComponent<Diggable>() != null))
+                            {
+                                Cancelled.UnionWith(go.GetComponent<Building>() is Building old ? old.PlacementCells : new[] { cell });
                                 Act("cancelled", () => go.Trigger((int)GameHashes.Cancel));
+                            }
                     return;
                 case "uproot":
                     Uprootable plant = At(CellAt(w[1]), ObjectLayer.Plants, ObjectLayer.Building)?.GetComponent<Uprootable>();
+                    if (plant != null && !MinionGroupProber.Get().IsReachable(plant)) Problem($"nobody can reach {w[1]} now (a way is 2 cells high everywhere)");
                     if (plant == null) Problem("nothing to uproot at " + w[1]);
                     else Act("to uproot", () => { plant.MarkForUproot(); SetPriority(plant.gameObject); });
                     return;
@@ -255,7 +304,14 @@ namespace OniTests
                     List<ISidescreenButtonControl> buttons = thing == null ? new List<ISidescreenButtonControl>() : thing.GetAllSMI<ISidescreenButtonControl>().Concat(thing.GetComponents<ISidescreenButtonControl>()).ToList();
                     ISidescreenButtonControl button = buttons.FirstOrDefault(b => b.SidescreenEnabled() && b.SidescreenButtonInteractable());
                     if (button == null) Problem("no button to press at " + w[1]);
+                    else if (button.SidescreenButtonText.StartsWith("Cancel")) Problem($"already ordered at {w[1]}: the button now says {button.SidescreenButtonText}");
                     else Act("pressed: " + button.SidescreenButtonText, () => button.OnSidescreenButtonPressed());
+                    return;
+                case "bed":
+                    MinionIdentity sleeper = Dupe(w[1]);
+                    Assignable bed = At(CellAt(w[2]), ObjectLayer.Building)?.GetComponent<Assignable>();
+                    if (bed == null || bed.slotID != Db.Get().AssignableSlots.Bed.Id) Problem("no bed at " + w[2]);
+                    else if (sleeper != null) Act("bed given", () => bed.Assign(sleeper.assignableProxy.Get()));
                     return;
                 case "sweep":
                     HashSet<int> area = new HashSet<int>(Cells(w[1]));
@@ -291,14 +347,16 @@ namespace OniTests
                     return;
                 case "recipe": Recipe(w); return;
                 case "research":
-                    Tech tech = Db.Get().Techs.TryGet(w[1]);
-                    if (tech == null) Problem("no such research: " + w[1]);
-                    else if (Research.Instance.Get(tech)?.IsComplete() == true) Problem("already researched: " + w[1]);
+                    List<Tech> techs = w[1].Split(',').Select(t => Db.Get().Techs.TryGet(t)).ToList();
+                    if (techs.Contains(null)) Problem("no such research in: " + w[1]);
+                    else if (techs.Any(t => Research.Instance.Get(t)?.IsComplete() == true)) Problem("already researched, in: " + w[1]);
                     else Act("research", () =>
                     {
                         // SetActiveResearch alone ignores the tech when something is already queued.
-                        Research.Instance.AddTechToQueue(tech);
-                        Research.Instance.SetActiveResearch(tech);
+                        Research.Instance.SetActiveResearch(techs[0], clearQueue: true);
+                        foreach (Tech tech in techs.Skip(1))
+                            Research.Instance.AddTechToQueue(tech);
+                        Research.Instance.SetActiveResearch(techs[0]);
                     });
                     return;
                 case "skill":
@@ -365,7 +423,9 @@ namespace OniTests
         private static void Dig(int cell)
         {
             if (!Grid.IsValidCell(cell) || !Grid.IsVisible(cell)) { Problem("not seen yet: " + Where(cell)); return; }
-            if (!Grid.Solid[cell] || Grid.Foundation[cell] || Grid.Objects[cell, (int)ObjectLayer.DigPlacer] != null)
+            if (!Grid.Solid[cell]) { Count("cells to dig already open"); return; }
+            if (Grid.Foundation[cell]) { Problem($"{Where(cell)} is a built tile: deconstruct it"); return; }
+            if (Grid.Objects[cell, (int)ObjectLayer.DigPlacer] != null)
                 return;
             if (Grid.Element[cell].hardness == byte.MaxValue) { Problem("cannot be dug: " + Where(cell)); return; }
             int hardness = Grid.Element[cell].hardness;
@@ -403,10 +463,28 @@ namespace OniTests
                 else
                 {
                     WorldInventory stock = ClusterManager.Instance.activeWorld.worldInventory;
-                    chosen.Add(fits.OrderByDescending(t => stock.GetAmount(t, false) - (Needed.TryGetValue(t, out float n) ? n : 0f)).FirstOrDefault());
+                    float Left(Tag t) => stock.GetAmount(t, false) - (Needed.TryGetValue(t, out float n) ? n : 0f);
+                    Tag most = fits.OrderByDescending(Left).FirstOrDefault();
+                    chosen.Add(Left(most) > 0f ? most : fits.OrderByDescending(t => InGround.TryGetValue(t, out float g) ? g : 0f).First());
                 }
             }
             return chosen;
+        }
+
+        /// <summary>What has been seen in natural ground, in kg: the choice when nothing that fits is in stock.</summary>
+        private static Dictionary<Tag, float> InGround
+        {
+            get
+            {
+                if (_ground != null)
+                    return _ground;
+                _ground = new Dictionary<Tag, float>();
+                int world = ClusterManager.Instance.activeWorldId;
+                for (int cell = 0; cell < Grid.CellCount; cell++)
+                    if (Grid.WorldIdx[cell] == world && Grid.IsVisible(cell) && Grid.Solid[cell] && !Grid.Foundation[cell])
+                        _ground[Grid.Element[cell].tag] = (_ground.TryGetValue(Grid.Element[cell].tag, out float m) ? m : 0f) + Grid.Mass[cell];
+                return _ground;
+            }
         }
 
         private static GameObject Place(string id, int cell, string[] options)
@@ -434,6 +512,7 @@ namespace OniTests
             }
             if (site == null)
             {
+                if (_check && covered.Any(Cancelled.Contains)) { Count(id + " where an order is cancelled first"); return null; }
                 def.IsValidPlaceLocation(null, cell, orientation, out string why);
                 Problem($"{id} at {Where(cell)}: {(string.IsNullOrEmpty(why) ? "does not fit" : STRINGS.UI.StripLinkFormatting(why))}");
                 return null;

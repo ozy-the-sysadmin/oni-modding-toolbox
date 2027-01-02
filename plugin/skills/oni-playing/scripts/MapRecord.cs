@@ -137,7 +137,11 @@ namespace OniTests
             Dictionary<string, char> legend = new Dictionary<string, char>();
             List<string> cells = new List<string>();
             StringBuilder map = new StringBuilder($"--- {layer}\n");
-            map.Append("     ").Append(string.Concat(Enumerable.Range(0, r.width).Select(i => (r.x + i) % 10 == 0 ? '|' : ' '))).Append($"  | marks x ending in 0, first column x={r.x}\n");
+            char[] tens = new string(' ', r.width + 4).ToCharArray();
+            for (int i = 0; i < r.width; i++)
+                if ((r.x + i) % 10 == 0)
+                    (r.x + i).ToString().CopyTo(0, tens, i, (r.x + i).ToString().Length);
+            map.Append("     ").Append(new string(tens).TrimEnd()).Append("\n     ").Append(string.Concat(Enumerable.Range(0, r.width).Select(i => (r.x + i) % 10))).Append('\n');
             for (int y = r.yMax - 1; y >= r.y; y--)
             {
                 map.Append($"{y,4} ");
@@ -288,6 +292,11 @@ namespace OniTests
             float heat = def.SelfHeatKilowattsWhenActive + def.ExhaustKilowattsWhenActive;
             if (heat != 0f) text.Append($"\n  heat {heat:0.##} kDTU/s");
             if (def.Overheatable) text.Append($"\n  overheats at {def.OverheatTemperature - 273.15f:0} °C before the metal's bonus");
+            List<string> perks = def.BuildingComplete.GetComponents<Workable>().Where(k => !(k is Deconstructable)).Select(k => k.requiredSkillPerk)
+                .Concat(Components.BuildingCompletes.Items.Where(b => b != null && b.Def == def).Take(1).SelectMany(b => b.GetComponents<Workable>()).Where(k => !(k is Deconstructable)).Select(k => k.requiredSkillPerk))
+                .Append(def.RequiredSkillPerkID).Append(def.BuildingUnderConstruction?.GetComponent<Constructable>()?.requiredSkillPerk).Where(k => !string.IsNullOrEmpty(k)).Distinct().ToList();
+            foreach (string perk in perks)
+                text.Append($"\n  needs the skill {string.Join(" or ", Db.Get().Skills.GetSkillsWithPerk(perk).Select(k => k.Id))}: {(Kit.Dupes().Any(d => d.GetComponent<MinionResume>()?.HasPerk(perk) == true) ? "someone has it" : "NOBODY has it")}");
             text.Append(Unlocked(def) ? "\n  available" : $"\n  needs research {Db.Get().Techs.TryGetTechForTechItem(id).Id}");
             return text.ToString();
         }

@@ -29,6 +29,8 @@ away with a five-minute fix can wait.
 | Water | usable water / use per cycle | oxygen, crops and research stop together | cycles: a pump, a sieve, a geyser |
 | Power | fuel / burn rate | everything that depends on it stops | minutes to cycles |
 | Heat | (limit - temperature now) / rise per cycle | crops stop *above their own limit*, long before anything dies | the longest of all: research, metal, a cold source |
+| Carbon dioxide | (free height between its surface and the lowest floor in use) / rise per cycle | beds, tables and crops end up in it | half a cycle to dig a deeper place for it |
+| Labour | none spare when errands queue and nobody is idle | every other fix takes longer | a cycle: shorter walks, less hand work, one more Duplicant |
 | Stress and morale | slow | breaks | cycles |
 | One-time material | stock / use per cycle (algae, coal, dirt, slime) | its whole chain stops | find the renewable replacement before half is gone |
 
@@ -43,8 +45,8 @@ Three rules the table does not show:
   a part is missing, that part is the next project, or the answer is the wrong one for now.
 
 If nothing has short slack, work on what will: the slowest fix (heat, usually), renewable replacements, exploring, and
-only then comfort and growth. A new Duplicant shortens every slack at once: accept one only when air and food cover one
-more.
+only then comfort and growth. A new Duplicant shortens every slack at once: accept one only when what is *made* each
+cycle, air and food, covers one more; a full store only delays the shortage.
 
 ## Choosing between answers
 
@@ -91,7 +93,15 @@ Planted plants; a wild one gives a quarter and asks for nothing. Range = where i
 | Waterweed | 22 to 65 °C | 400 kcal | 20 kg salt water | 3 |
 | Sleet Wheat | -55 to 5 °C | 1 grain, more once baked | 5 kg dirt, 20 kg water | see the recipe |
 
+| Oxyfern (oxygen, not food) | reads on its card | 31 g/s of oxygen | 0.6 g/s carbon dioxide, 19 kg water, 4 kg dirt | 3.2 for its breathing, which is also what its breath feeds |
+
 For any other plant read its own card, or the survey's "grows between".
+
+Food that bridges a gap: what lies about and never rots (Muckroot, Hexalent: leave it in the ground until needed); Mush
+Bars (75 kg dirt and 75 kg water for 800 kcal) where both are plentiful; Liceloaf, 1,700 kcal from two Meal Lice worth 1,200.
+
+Seeds are often what limits a farm, not ground. Uprooting a wild plant gives its seed, and a planted one yields four times
+as much. Have the planter and its order ready first: Pips take loose seeds and plant them where they like.
 
 ## Needs and their usual answers
 
@@ -164,6 +174,17 @@ The "expected" part is what makes the next survey useful.
 - Sleeping or eating places where carbon dioxide settles: the lowest open floor.
 - Full stores and hungry Duplicants: they eat in their break only. Watch the one with the least, above all the cook.
 - Spending a fuel as a building material: wood, coal.
+- Mistaking a stock for a flow. A farm that ate the gas or water that was lying there looked fine for five cycles, then
+  starved. Ask what arrives per cycle, and check again once the stock is gone.
+- Letting gas choose. Carbon dioxide runs to the lowest hole it can reach: a shaft beside a pit empties the pit. Close the
+  shaft's floor, or make the pit the lowest place.
+- Letting water go from where one stands. Before the last cell is dug: where is the digger, what does it breathe, how does
+  it leave? And how high will the water stand? A few kilograms of another liquid keep a whole row for themselves: mop first.
+- Writing down a fix and never ordering it. What the log says under "next" twice is overdue.
+- Leaving rooms open. Bedroom, dining room and toilets count only when closed by walls and doors, 12 to 64 cells: cheap
+  morale from the third cycle on. A pitcher pump's hole joins the room to the pool below it.
+- Building a machine nobody has the skill for. `MapRecord def` names the skill.
+- Putting a loud sleeper in the common bedroom: the neighbours' stress looks like a morale problem.
 - Planning with a geyser, a metal or a research it does not have yet, without saying so.
 
 ## Sources
