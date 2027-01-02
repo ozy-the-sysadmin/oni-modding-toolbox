@@ -125,24 +125,20 @@ Starting points for step 3, not a ranking. The survey tells which inputs exist.
 | Carbon dioxide | a low place, a skimmer's water | a pit under the base, Carbon Skimmer, plants or critters that eat it |
 | Metal | ore, metal volcanoes, smooth-fleshed critters | Rock Crusher (half is lost), Metal Refinery (coolant takes the heat), volcano |
 
-### Gases lie in layers: build for it
+### Four habits that decide whether a base stays good
 
-The order is the molar mass in the game's data, not real-life intuition: hydrogen (1), oxygen and polluted oxygen (16.00), natural gas
-(16.04), steam (18), sour gas (19), chlorine (34), carbon dioxide (44). So natural gas lies *under* oxygen, on the
-floor of whoever lives there, although one expects it to rise.
+After the emergencies (air, food, heat), before anything new. Details and numbers: [building-well.md](building-well.md).
 
-- Floors in living areas let gas through: Airflow Tiles (gas only, water stays), or Mesh Tiles (water falls through too). The
-  way down must be continuous to a low place where the gas may collect; one open floor over a solid one only moves the
-  layer a storey down. At the collecting place, a pump: natural gas and hydrogen are fuel.
-- Before the last cell of a geyser's or a gas cave is dug: a lock of two doors or a drop of liquid, the pump and its power
-  ready inside. What escapes spreads over the whole base and is fuel lost.
+1. **Finished means finished.** Dug out to the corners, dry, filled with the right gas, closed as the room it should be,
+   linked (power, pipes, automation) and seen to switch, and looked at in a picture. Then the next project.
+2. **Judge a system by its bad moments**: the hot eruption, one of two products unused, the power cut, the full battery. A
+   calm reading proves nothing.
+3. **Everything that piles up has a place before it is made**: hydrogen, geyser gas, carbon dioxide, polluted water, and what
+   gives off gas (Bleach Stone, Slime, Polluted Dirt).
+4. **Count who benefits**, not what exists: how many sleep, wash and eat in a proper room, breathe at their place, and how
+   fresh the worst food is.
 
-### One dining room, early
-
-Loose tables are for the first cycles only: they give no bonus. One closed room with every table in it, one per
-Duplicant, food and kitchen next door. Generators, pumps, crushers and the like are industrial machinery and spoil it;
-cooking stations and refrigerators are not. Mess Hall: 12 to 64 cells, a table, no industrial machinery. Great Hall: 32 to 120 cells, and a decoration and a
-recreation building as well. Plan the room with space for the last table, 32 cells or more, and raise it later.
+The survey's [fix list] counts these, worst first: run it every two or three cycles and answer each line, done or a reason.
 
 ## What is likely to appear
 
@@ -241,7 +237,6 @@ The "expected" part is what makes the next survey useful.
 - Changing a pipe, wire or wall without looking at what it cuts: a pipe through a natural wall opens the room or drains
   the pool. Look at [rooms] again after any piping.
 - Growing the harvest and not the kitchen: after a jump, look at the store, the refrigerator and the cook.
-- Leaving water on a floor people walk on: wet feet are stress for everybody, every day. Mop, then find the leak.
 - Digging above a stable or a path and leaving what fell. Burrowing critters move into it; ladders under it still look whole.
 - Taking in a Duplicant because food grows, without asking what air, toilets and beds allow.
 - Living with a warning once read. Most of the harm in the test games had been announced: a small lake above the ladder, mud over the

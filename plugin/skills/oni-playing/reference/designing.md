@@ -21,6 +21,9 @@ builds in [../designs](../designs/README.md) are worked examples of the result, 
      saves a pump.
    - *Move the problem*: put the hot machine where heat is welcome.
    - *Use a limit as a control*: a vent that stops at its pressure, a plant that only grows in its range.
+   A machine with two products is judged by its unbalanced cases: A backs up, B backs up, either runs out, the power fails.
+   Each must stop safely or send the surplus to a store, and never send the wrong thing on.
+   Many machines check the mass of certain cells only: read which, it tells how they block and how to free them.
 5. **Pick the one that fails most gently**, then draw it cell by cell on the site (`MapRecord.cs`).
 6. **Try it in a lab first** (below). Change one thing at a time until the numbers hold.
 7. **Build it in the colony** with normal build orders and labour, then compare with the lab.

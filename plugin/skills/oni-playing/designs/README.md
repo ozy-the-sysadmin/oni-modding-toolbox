@@ -9,6 +9,7 @@ fits, or something simpler would do, invent one ([../reference/designing.md](../
 |---|---|---|
 | [metal-volcano.md](metal-volcano.md) | refined metal for ever, some power | a metal volcano, steel, room around it |
 | [cold-oxygen-garden.md](cold-oxygen-garden.md) | oxygen without power or water; clears carbon dioxide | cold, ice, wood, Alveo Vera |
+| [endless-storage.md](endless-storage.md) | a surplus that must not stop anything: hydrogen, geyser gas | a little liquid, a vent, a closed cell |
 | [electrolyzer-oxygen.md](electrolyzer-oxygen.md) | oxygen for ever, and hydrogen | lasting water |
 
 ## Refitting one

@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using Database;
 using Klei.AI;
 using UnityEngine;
 
@@ -24,6 +25,7 @@ namespace OniTests
         public static string Run(string arg)
         {
             _out = new StringBuilder();
+            s_fixes.Clear();
             TechInstance tech = Research.Instance.GetActiveResearch();
             Line($"cycle {GameClock.Instance.GetCycle() + 1}, {GameClock.Instance.GetCurrentCycleAsPercentage() * 100f:0} % of it gone; research: {(tech == null ? "none" : tech.tech.Name)}");
             foreach (WorldContainer world in ClusterManager.Instance.WorldContainers)
@@ -41,10 +43,25 @@ namespace OniTests
                 Part("reserves", () => Reserves(world));
                 Part("geysers", () => Geysers(world));
                 Part("rooms", () => Rooms(world));
+                Part("room bonuses", () => Bonuses(world, dupes));
+                Part("floors and repairs", () => Floors(world, dupes));
                 Part("work", () => Work(world, dupes));
+                Part("fix list, worst first", () =>
+                {
+                    foreach ((int severity, string text) in s_fixes.OrderBy(f => f.severity))
+                        Line($"  {severity} {text}");
+                    if (s_fixes.Count == 0)
+                        Line("  nothing found");
+                });
+                s_fixes.Clear();
             }
             return _out.ToString();
         }
+
+        /// <summary>What to repair, 1 = it harms now, 5 = it only wastes.</summary>
+        private static readonly List<(int severity, string text)> s_fixes = new List<(int, string)>();
+
+        private static void Fix(int severity, string text) => s_fixes.Add((severity, text));
 
         private static void Line(string text) => _out.Append(STRINGS.UI.StripLinkFormatting(text)).Append('\n');
 
@@ -150,16 +167,76 @@ namespace OniTests
             List<BuildingComplete> tables = own.Where(b => Is(b, RoomConstraints.ConstraintTags.DiningTableType)).ToList();
             int eaters = Components.LiveMinionIdentities.Items.Count(d => d.GetMyWorldId() == world.id && d.model != GameTags.Minions.Models.Bionic);
             int seats = tables.Sum(t => Math.Max(1, t.GetComponents<Assignable>().Length));
-            Database.RoomTypes types = Db.Get().RoomTypes;
-            List<BuildingComplete> loose = tables.Where(t => !(Game.Instance.roomProber.GetRoomOfGameObject(t.gameObject)?.roomType is RoomType type && (type == types.MessHall || type == types.GreatHall || type == types.BanquetHall))).ToList();
-            if (seats < eaters || loose.Count > 0)
-                Line($"  DINING: {tables.Count} tables for {eaters} who eat" + (loose.Count == 0 ? "" : $"; {loose.Count} in no dining room, no bonus there: " + string.Join(" ", loose.Take(8).Select(t => Cell(Grid.PosToCell(t.gameObject))))));
+            if (seats < eaters)
+                Fix(4, $"DINING: {seats} seats for {eaters} who eat");
             // At the head of whoever sits or works there; of whoever lies, at the bed itself.
-            List<IGrouping<string, string>> foul = own.Where(b => Is(b, RoomConstraints.ConstraintTags.DiningTableType) || Is(b, RoomConstraints.ConstraintTags.BedType) || b.GetComponent<ComplexFabricatorWorkable>() != null || b.GetComponent<ResearchCenter>() != null || b.GetComponent<ManualGenerator>() != null)
+            List<IGrouping<(string name, bool liquid), string>> foul = own.Where(b => Is(b, RoomConstraints.ConstraintTags.DiningTableType) || Is(b, RoomConstraints.ConstraintTags.BedType) || b.GetComponent<ComplexFabricatorWorkable>() != null || b.GetComponent<ResearchCenter>() != null || b.GetComponent<ManualGenerator>() != null)
                 .Select(b => (b, cell: Is(b, RoomConstraints.ConstraintTags.BedType) ? Grid.PosToCell(b.gameObject) : Grid.CellAbove(Grid.PosToCell(b.gameObject))))
-                .Where(p => !Grid.Element[p.cell].HasTag(GameTags.Breathable)).GroupBy(p => Grid.Element[p.cell].name, p => $"{p.b.GetProperName()} {Cell(Grid.PosToCell(p.b.gameObject))}").ToList();
-            foreach (IGrouping<string, string> gas in foul)
-                Line($"  NO AIR where people sit, sleep or work, {gas.Key}: " + string.Join(", ", gas.Take(8)));
+                .Where(p => !Grid.Element[p.cell].HasTag(GameTags.Breathable)).GroupBy(p => (Grid.Element[p.cell].name, Grid.Element[p.cell].IsLiquid), p => $"{p.b.GetProperName()} {Cell(Grid.PosToCell(p.b.gameObject))}").ToList();
+            foreach (IGrouping<(string name, bool liquid), string> gas in foul)
+                Fix(gas.Key.liquid ? 3 : 1, (gas.Key.liquid ? "STANDS IN " : "NO AIR where people sit, sleep or work, ") + gas.Key.name + ": " + string.Join(", ", gas.Take(8)));
+        }
+
+        /// <summary>A room is worth something only once everybody sleeps, washes and eats in it: who has each bonus now, and what stands outside.</summary>
+        private static void Bonuses(WorldContainer world, List<MinionIdentity> dupes)
+        {
+            RoomTypeCategories kinds = Db.Get().RoomTypeCategories;
+            List<KPrefabID> own = Components.BuildingCompletes.Items.Where(b => b != null && b.GetMyWorldId() == world.id && MinionGroupProber.Get().IsReachable(Grid.PosToCell(b.gameObject))).Select(b => b.GetComponent<KPrefabID>()).ToList();
+            foreach ((string what, Tag tag, RoomTypeCategory kind) in new[] { ("sleep", RoomConstraints.ConstraintTags.BedType, kinds.Sleep), ("toilet", RoomConstraints.ConstraintTags.ToiletType, kinds.Bathroom), ("table", RoomConstraints.ConstraintTags.DiningTableType, kinds.Food) })
+            {
+                HashSet<string> effects = new HashSet<string>(Db.Get().RoomTypes.resources.Where(r => r.category == kind && r.effects != null).SelectMany(r => r.effects));
+                List<string> without = dupes.Where(d => d.model != GameTags.Minions.Models.Bionic && !effects.Any(e => d.GetComponent<Effects>().HasEffect(e))).Select(d => d.GetProperName()).ToList();
+                List<KPrefabID> all = own.Where(b => b.HasTag(tag)).ToList();
+                List<KPrefabID> outside = all.Where(b => Game.Instance.roomProber.GetRoomOfGameObject(b.gameObject)?.roomType.category != kind).ToList();
+                Line($"  {what}: " + (without.Count == 0 ? "everybody has the room's bonus" : $"no bonus now for {string.Join(", ", without)}")
+                    + (outside.Count == 0 ? "" : $"; outside such a room {outside.Count} of {all.Count}"));
+                if (outside.Count > 0)
+                    Fix(4, $"OUTSIDE a {what} room: {outside.Count} of {all.Count}, at {string.Join(" ", outside.Take(8).Select(b => Cell(Grid.PosToCell(b.gameObject))))}; no bonus now for {(without.Count == 0 ? "nobody yet" : string.Join(", ", without))}");
+            }
+        }
+
+        /// <summary>Liquid where people walk or pumps breathe, wet Duplicants, damage, and the wrong gas or liquid on its way into a machine.</summary>
+        private static void Floors(WorldContainer world, List<MinionIdentity> dupes)
+        {
+            List<BuildingComplete> own = Components.BuildingCompletes.Items.Where(b => b != null && b.GetMyWorldId() == world.id && Grid.IsVisible(Grid.PosToCell(b.gameObject))).ToList();
+            bool Near(int cell, int reach) => Enumerable.Range(-reach, reach * 2 + 1).Any(dx => Enumerable.Range(0, 3).Any(dy => Grid.IsValidCell(Grid.OffsetCell(cell, dx, dy)) && Grid.Objects[Grid.OffsetCell(cell, dx, dy), (int)ObjectLayer.Building] != null));
+            foreach (IGrouping<Element, int> pool in Enumerable.Range(0, Grid.CellCount).Where(c => Grid.WorldIdx[c] == world.id && Grid.IsVisible(c) && Grid.Element[c].IsLiquid && Grid.Mass[c] < 150f
+                         && Grid.IsValidCell(Grid.CellBelow(c)) && Grid.Solid[Grid.CellBelow(c)] && !Grid.Element[Grid.CellAbove(c)].IsLiquid && MinionGroupProber.Get().IsReachable(c) && Near(c, 2))
+                         .GroupBy(c => Grid.Element[c]).OrderByDescending(g => g.Key.id == SimHashes.DirtyWater).ThenByDescending(g => g.Count()))
+                Fix(3, $"MOP: {pool.Key.name} on the floor beside buildings, {pool.Count()} cells, {Mass(pool.Sum(c => Grid.Mass[c]))}: " + Runs(pool) + (pool.Key.id == SimHashes.DirtyWater ? "; it gives off polluted oxygen, which spoils food and reaches pumps" : ""));
+            List<string> wet = dupes.Where(d => d.GetComponent<Effects>().HasEffect("WetFeet") || d.GetComponent<Effects>().HasEffect("SoakingWet")).Select(d => d.GetProperName()).ToList();
+            if (wet.Count > 0)
+                Fix(3, $"wet now: {string.Join(", ", wet)}");
+            // A pile gives off gas while its own cell holds less than the limit in its data; deep liquid stops it.
+            foreach (IGrouping<string, (Pickupable pile, Sublimates gas)> kind in Components.Pickupables.Items.Where(p => p != null && p.GetMyWorldId() == world.id && Grid.IsVisible(Grid.PosToCell(p)) && MinionGroupProber.Get().IsReachable(Grid.PosToCell(p)) && p.PrimaryElement.Mass >= 20f)
+                         .Select(p => (pile: p, gas: p.GetComponent<Sublimates>())).Where(p => p.gas != null && p.gas.info.sublimatedElement != SimHashes.Oxygen && !p.pile.HasTag(GameTags.Sealed) && Grid.Mass[Grid.PosToCell(p.pile)] < p.gas.info.maxDestinationMass).GroupBy(p => p.pile.GetProperName()))
+                Fix(3, $"GIVES OFF {ElementLoader.FindElementByHash(kind.First().gas.info.sublimatedElement).name}: {kind.Key}, {Mass(kind.Sum(p => p.pile.PrimaryElement.Mass))} in {kind.Count()} open piles: " + string.Join(", ", kind.OrderByDescending(p => p.pile.PrimaryElement.Mass).Take(6).Select(p => $"{Mass(p.pile.PrimaryElement.Mass)} at {Cell(Grid.PosToCell(p.pile))}{(p.pile.storage != null ? " in " + p.pile.storage.GetProperName() : "")} ({Game.Instance.roomProber.GetCavityForCell(Grid.PosToCell(p.pile))?.room?.GetProperName() ?? "no room"})")));
+            foreach (BuildingComplete b in own)
+            {
+                BuildingHP hp = b.GetComponent<BuildingHP>();
+                if (hp != null && hp.HitPoints < hp.MaxHitPoints)
+                    Fix(2, $"DAMAGED: {b.GetProperName()} {Cell(Grid.PosToCell(b.gameObject))}, {hp.HitPoints} of {hp.MaxHitPoints}");
+                ConduitConsumer eats = b.GetComponent<ConduitConsumer>();
+                if (eats == null || eats.capacityTag == GameTags.Any || (eats.conduitType != ConduitType.Gas && eats.conduitType != ConduitType.Liquid))
+                    continue;
+                ConduitFlow.ConduitContents inside = Conduit.GetFlowManager(eats.conduitType).GetContents(b.GetComponent<Building>().GetUtilityInputCell());
+                if (inside.mass > 0f && !ElementLoader.FindElementByHash(inside.element).HasTag(eats.capacityTag) && ElementLoader.FindElementByHash(inside.element).tag != eats.capacityTag)
+                    Fix(1, $"WRONG CONTENT before {b.GetProperName()} {Cell(Grid.PosToCell(b.gameObject))}: {ElementLoader.FindElementByHash(inside.element).name}, it damages the machine");
+            }
+        }
+
+        /// <summary>Cells as stretches of a row: "140-144,79".</summary>
+        private static string Runs(IEnumerable<int> cells)
+        {
+            List<string> runs = new List<string>();
+            List<int> sorted = cells.OrderBy(c => c).ToList();
+            for (int i = 0, first = 0; i < sorted.Count; i++)
+                if (i + 1 == sorted.Count || sorted[i + 1] != sorted[i] + 1)
+                {
+                    runs.Add(i == first ? Cell(sorted[i]) : $"{sorted[first] % Grid.WidthInCells}-{Cell(sorted[i])}");
+                    first = i + 1;
+                }
+            return string.Join(" ", runs.Take(16)) + (runs.Count > 16 ? " ..." : "");
         }
 
         private static string Cell(int cell) => $"{cell % Grid.WidthInCells},{cell / Grid.WidthInCells}";
@@ -202,6 +279,12 @@ namespace OniTests
             ReportManager.DailyReport day = ReportManager.Instance.YesterdaysReport;
             if (day != null)
                 Line($"  yesterday: {day.GetEntry(ReportManager.ReportType.CaloriesCreated).Positive / 1000f:0} kcal harvested or cooked, {-day.GetEntry(ReportManager.ReportType.CaloriesCreated).Negative / 1000f:0} eaten or cooked with");
+            foreach (IGrouping<string, (Edible food, Rottable.Instance rot)> kind in Components.Edibles.Items.Where(e => e != null && e.GetMyWorldId() == world.id && MinionGroupProber.Get().IsReachable(Grid.PosToCell(e)))
+                         .Select(e => (food: e, rot: e.GetSMI<Rottable.Instance>())).Where(p => p.rot != null && p.rot.RotConstitutionPercentage < 0.5f).GroupBy(p => p.food.GetProperName()))
+            {
+                (Edible food, Rottable.Instance rot) = kind.OrderBy(p => p.rot.RotConstitutionPercentage).First();
+                Fix(3, $"SPOILING: {kind.Key}, {kind.Sum(p => p.food.Calories) / 1000f:0} kcal under half fresh, the worst {rot.RotConstitutionPercentage * 100f:0} % at {Cell(Grid.PosToCell(food.gameObject))} ({Rottable.RefrigerationLevel(rot)}, air {Rottable.AtmosphereQuality(rot)})");
+            }
             if (calories.Count > 0)
                 Line($"  hungriest Duplicant has {calories.Min(a => a.value) / 1000f:0} kcal left inside");
         }
@@ -227,10 +310,28 @@ namespace OniTests
                 if (heat.Count > 0)
                     line += $"; {C(heat.Min(t => t.InternalTemperature)):0.#} to {C(heat.Max(t => t.InternalTemperature)):0.#} °C, grows between {C(heat[0].TemperatureWarningLow):0.#} and {C(heat[0].TemperatureWarningHigh):0.#}";
                 Line(line);
-                foreach (string why in stopped.Select(w => w.WiltCausesString().Replace("\n", " ").Trim()).Distinct().Take(3))
-                    Line($"    stopped by: {why}");
+                foreach (IGrouping<string, string> why in stopped.GroupBy(w => w.WiltCausesString().Replace("\n", " ").Trim(), w => Cell(Grid.PosToCell(w.gameObject))).Take(3))
+                    {
+                        Line($"    stopped by: {why.Key}, {why.Count()} at {string.Join(" ", why.Take(8))}");
+                        if (Planted(plants[0]))
+                            Fix(3, $"NOT GROWING: {why.Count()} of {plants.Count} {plants[0].GetProperName()}, {why.Key}: {string.Join(" ", why.Take(8))}");
+                    }
             }
             Line($"  growing plants give about {total:0} kcal a cycle when harvested");
+            List<PlantablePlot> plots = Components.BuildingCompletes.Items.Where(b => b != null && b.GetMyWorldId() == world.id).Select(b => b.GetComponent<PlantablePlot>()).Where(p => p != null).ToList();
+            string At(IEnumerable<PlantablePlot> some) => string.Join(" ", some.Take(10).Select(p => Cell(Grid.PosToCell(p.gameObject))));
+            List<PlantablePlot> bare = plots.Where(p => p.Occupant == null).ToList();
+            if (bare.Any(p => !p.requestedEntityTag.IsValid))
+                Fix(4, $"EMPTY, nothing asked for: {At(bare.Where(p => !p.requestedEntityTag.IsValid))}");
+            if (bare.Any(p => p.requestedEntityTag.IsValid))
+                Fix(5, $"waiting for a seed: {At(bare.Where(p => p.requestedEntityTag.IsValid))}");
+            List<int> lumps = plots.Select(p => Grid.PosToCell(p.gameObject)).SelectMany(c => Enumerable.Range(1, 3).Select(up => Grid.OffsetCell(c, 0, up)).TakeWhile(c2 => Grid.IsValidCell(c2) && !Grid.Foundation[c2])).Where(c => Grid.Solid[c] && (!Grid.Solid[c - 1] || !Grid.Solid[c + 1])).Distinct().ToList();
+            if (lumps.Count > 0)
+                Fix(4, $"UNDUG ground within three cells above a plot, no light and no room to grow: {string.Join(" ", lumps.Take(12).Select(Cell))}");
+            Dictionary<int, string> crop = plots.Where(p => p.Occupant != null).GroupBy(p => Grid.PosToCell(p.gameObject)).ToDictionary(g => g.Key, g => g.First().Occupant.GetProperName());
+            List<string> mixed = crop.Where(p => crop.TryGetValue(p.Key + 1, out string next) && next != p.Value).Select(p => Cell(p.Key)).ToList();
+            if (mixed.Count > 0)
+                Fix(5, $"two crops side by side in one row, two sets of needs: {string.Join(" ", mixed.Take(8))}");
         }
 
         private const float WildGrowth = TUNING.CROPS.WILD_GROWTH_RATE_MODIFIER;
@@ -255,6 +356,18 @@ namespace OniTests
             foreach (ushort id in ids.OrderByDescending(i => manager.GetWattsUsedByCircuit(i)).Take(12))
                 Line($"  circuit {id}: uses {Math.Max(0f, manager.GetWattsUsedByCircuit(id)):0} W now, {manager.GetWattsNeededWhenActive(id):0} W with everything on; generators {manager.GetPotentialWattsGeneratedByCircuit(id):0} W; "
                      + $"stored {manager.GetJoulesAvailableOnCircuit(id) / 1000f:0} kJ; wire safe to {manager.GetMaxSafeWattageForCircuit(id):0} W");
+            // Fuel burnt into full batteries is lost; a smart battery's signal stops the generator.
+            LogicCircuitNetwork Wire(Component c, HashedString port) => c.GetComponent<LogicPorts>() is LogicPorts ports ? Game.Instance.logicCircuitManager.GetNetworkForCell(ports.GetPortCell(port)) : null;
+            List<BatterySmart> smart = Components.Batteries.Items.OfType<BatterySmart>().Where(b => b.GetMyWorldId() == world.id).ToList();
+            bool known = Db.Get().TechItems.IsTechItemComplete("BatterySmart");
+            foreach (EnergyGenerator generator in Components.Generators.Items.OfType<EnergyGenerator>().Where(g => g.GetMyWorldId() == world.id && g.GetComponent<LogicPorts>() != null && Wire(g, LogicOperationalController.PORT_ID) == null))
+            {
+                BatterySmart near = smart.FirstOrDefault(b => b.CircuitID == generator.CircuitID);
+                Fix(4, $"BURNS ON when batteries are full: {generator.GetProperName()} {Cell(Grid.PosToCell(generator.gameObject))} has no automation wire; " + (near != null ? $"the Smart Battery at {Cell(Grid.PosToCell(near.gameObject))} is on its circuit: link them"
+                    : known ? "no Smart Battery on its circuit: build one" : "Smart Battery is not researched yet"));
+            }
+            foreach (BatterySmart battery in smart.Where(b => Wire(b, BatterySmart.PORT_ID) == null))
+                Fix(4, $"Smart Battery {Cell(Grid.PosToCell(battery.gameObject))} controls nothing: its output has no automation wire");
         }
 
         private static void Reserves(WorldContainer world)
@@ -335,7 +448,7 @@ namespace OniTests
                     int cell = Grid.PosToCell(machine.gameObject);
                     float limit = machine.GetComponent<Overheatable>().OverheatTemperature;
                     if (limit < geyser.configuration.GetTemperature() && (Grid.GetCellDistance(mouth, cell) <= 8 || Game.Instance.roomProber.GetCavityForCell(mouth) is CavityInfo room && room == Game.Instance.roomProber.GetCavityForCell(cell)))
-                        Line($"    WILL OVERHEAT: {machine.GetProperName()} at {cell % Grid.WidthInCells},{cell / Grid.WidthInCells} bears {C(limit):0} °C, {C(limit) - C(geyser.configuration.GetTemperature()):0} against what comes out; now {C(machine.GetComponent<PrimaryElement>().Temperature):0} °C");
+                        Fix(2, $"WILL OVERHEAT: {machine.GetProperName()} at {cell % Grid.WidthInCells},{cell / Grid.WidthInCells} bears {C(limit):0} °C, {C(limit) - C(geyser.configuration.GetTemperature()):0} against what comes out; now {C(machine.GetComponent<PrimaryElement>().Temperature):0} °C");
                 }
             }
         }

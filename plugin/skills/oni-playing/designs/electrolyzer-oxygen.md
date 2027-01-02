@@ -7,6 +7,44 @@ room was built and run by an agent for 20 cycles (5 x 7 cells, two oxygen pumps,
 **Choose it when** the water lasts: 600 kg a cycle per Electrolyzer running all the time. With a small pool and plenty of
 algae or rust, those come first and this is the next step.
 
+## First question: what happens when the two gases are not used in step?
+
+They never are. Lab, one Electrolyzer, 100 to 300 s a case, what each pipe carried (kg):
+
+| Case | Open room: hydrogen pipe / oxygen pipes | Liquid seal: hydrogen pipe / oxygen pipes |
+|---|---|---|
+| both used | 26 hydrogen **+ 116 oxygen** / 185 oxygen **+ 6 hydrogen** | 38 hydrogen / 276 oxygen |
+| oxygen not used | 22 hydrogen **+ 127 oxygen** / - | 3 hydrogen / -, then it stops |
+| hydrogen not used | - / 266 oxygen **+ 11 hydrogen** | - / 132 oxygen, then it stops |
+| neither, then power cut | the gases lie mixed | nothing mixes |
+| all back | 56 hydrogen **+ 84 oxygen** / 200 oxygen **+ 2 hydrogen** | 49 hydrogen / 259 oxygen |
+
+(Open room 5 x 9, one pump on top, two at the bottom, no sensors: its plainest version. Sensors help while use is in step.)
+The wrong gas damages the generator, and hydrogen in the base is fuel lost. Height alone is not a separation; a filter or a
+sensor is the second line of defence.
+
+## The liquid seal, cell by cell
+
+```
+#######   #  wall       H  hydrogen chamber, pump in its upper part
+#OO#HH#   O  oxygen side, pumps anywhere in it
+#OO#HH#   =  Airflow Tile, beside the UPPER row of the basin
+#OO#HH#   w  water, 60 kg a cell      p  polluted water, 60 kg a cell
+#OO=ww#   The Electrolyzer (2 x 2) stands in the basin, in w and p.
+#OO#pp#   Oxygen leaves sideways through =, hydrogen upwards.
+#######
+```
+
+- Both gases are made in one cell, the upper left one of the machine (`ElectrolyzerConfig`, offset 0,1). That cell is under
+  liquid, where no gas can stay; measured, all the hydrogen went up and all the oxygen through the tile beside that cell. So
+  the tile belongs on the machine's left. The mirror image is not tried.
+- Airflow Tiles let gas through and hold liquid. Two liquids, each keeping its own row; all 240 kg were there at the end.
+- **The machine no longer stops by itself.** It looks for over 1.8 kg within three cells, but not through liquid, so under liquid
+  it finds nothing: in the lab it ran on to 19 kg of oxygen a cell, which pops eardrums. Give it an automation signal from an
+  Atmo Sensor on each side (stop over 1.8 kg, start under 1.5). In the lab the script imitated those sensors; they were not built.
+- One full side then stops the other: unused oxygen starves the generator, unused hydrogen ends the breathing. So give the
+  hydrogen an [endless store](endless-storage.md) before its generator.
+
 ## Two shapes
 
 | | Pumped room | Liquid-covered ("hydra") |
@@ -15,8 +53,8 @@ algae or rust, those come first and this is the next step.
 | Space | about 8 x 7, near the base | tall and narrow, 1 Electrolyzer per floor |
 | Needs | 2-3 gas pumps, sensors, perhaps a filter | two liquids placed exactly, gas-permeable tiles, 1 pump for the hydrogen |
 | Power | each pump 240 W | much less: most oxygen needs no pump |
-| Risk | mixed gas in pipes | placing the liquids wrong; hard to repair |
-| Take it when | first one, or the base is cold enough to absorb warm gas | the base is an open shaft beside it, and you can test it first |
+| Risk | mixed gas in pipes whenever use is out of step | placing the liquids wrong; hard to repair; no stop by itself |
+| Take it when | only for a while, with a Gas Filter on the hydrogen | the normal choice once two liquids are at hand |
 
 ## Parts
 

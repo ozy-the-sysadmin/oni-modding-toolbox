@@ -27,6 +27,7 @@ a controller UI the way they would.
 | [reference/players.md](reference/players.md) | Who plays: audience, playtime, the progress funnel, the typical and the advanced player, two advanced colonies compared |
 | [reference/progression.md](reference/progression.md) | How an advanced player runs a colony from the first cycle to the late game, the standard designs, the failures they guard against |
 | [reference/deciding.md](reference/deciding.md) | What to do next on any map: rank needs by the time left, compare the answers this map allows, the colony log |
+| [reference/building-well.md](reference/building-well.md) | Rooms, floors, gas layers, food, farms, generators: what makes a site finished, with the numbers |
 | [reference/designing.md](reference/designing.md) | Inventing a build for this map from the game's rules: read, calculate, try in a lab, then build |
 | [designs/](designs/README.md) | Worked examples: known builds described by what each part does, with what may change, and how to refit one |
 | [scripts/](scripts) | To play by text: the colony in numbers, the map as text, a whole plan as orders, running until something happens, the Printing Pod. How: [reference/piloting.md](reference/piloting.md), "Playing by text" |
