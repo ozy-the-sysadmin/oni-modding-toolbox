@@ -352,7 +352,7 @@ namespace OniTests
                     yield return "danger: " + dupe.GetProperName() + " is running out of breath";
                 if (dupe.GetComponent<Health>() is Health health && health.hitPoints < 0.5f * health.maxHitPoints)
                     yield return "danger: " + dupe.GetProperName() + " is badly hurt";
-                if (dupe.GetSMI<CalorieMonitor.Instance>()?.IsStarving() == true)
+                if (dupe.GetSMI<CalorieMonitor.Instance>()?.IsStarving() == true && Amount(dupe, "Calories") < 700000f)
                     yield return "danger: " + dupe.GetProperName() + " is starving";
             }
         }

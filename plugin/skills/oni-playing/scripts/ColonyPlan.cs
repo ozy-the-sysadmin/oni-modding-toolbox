@@ -114,8 +114,15 @@ namespace OniTests
                     ConduitFlow.ConduitContents inside = plot.has_liquid_pipe_input && Grid.Objects[pipe, (int)ObjectLayer.LiquidConduit] != null ? Game.Instance.liquidConduitFlow.GetContents(pipe) : default;
                     List<int> pools = Enumerable.Range(0, Grid.CellCount).Where(c => Grid.IsVisible(c) && Grid.WorldIdx[c] == ClusterManager.Instance.activeWorldId && Grid.Element[c].IsLiquid && Grid.Element[c].HasTag(drink.tag) || Grid.IsVisible(c) && Grid.Element[c].tag == drink.tag && Grid.Element[c].IsLiquid).ToList();
                     float water = inside.mass > 0f ? inside.temperature : pools.Count > 0 ? pools.OrderBy(c => Grid.GetCellDistance(c, cell)).Take(20).Average(c => Grid.Temperature[c]) : here;
-                    if (!Fits(water))
-                        why.Add($"its water is at {Say(water)} ({(inside.mass > 0f ? "in the pipe" : "the nearest pool")}), {range}");
+                    // The water waiting in the plot is not insulated: each plant on it heats (or cools) the space it stands in.
+                    // What that does depends on how much there is to warm: the gas and the walls that conduct.
+                    int plants = 1 + Components.PlantablePlots.GetItems(ClusterManager.Instance.activeWorldId).Count(p => p != null && p != plot && p.has_liquid_pipe_input && p.Occupant != null && air.Contains(Grid.CellAbove(Grid.PosToCell(p.gameObject))));
+                    HashSet<int> walls = new HashSet<int>(air.SelectMany(c => new[] { c - 1, c + 1, c - Grid.WidthInCells, c + Grid.WidthInCells }).Where(c => Grid.IsValidCell(c) && Grid.IsVisible(c) && Grid.Solid[c] && Grid.Element[c].thermalConductivity > 0.1f && Grid.Insulation[c] > 200));
+                    float holds = air.Concat(walls).Sum(c => Grid.Mass[c] * Grid.Element[c].specificHeatCapacity);
+                    float brings = plants * drink.massConsumptionRate * 600f * ElementLoader.GetElement(SimHashes.Water.CreateTag()).specificHeatCapacity;
+                    float later = here + (water - here) * (1f - Mathf.Exp(-10f * brings / Mathf.Max(1f, holds)));
+                    if (!Fits(water) && !Fits(later))
+                        why.Add($"its water is at {Say(water)} ({(inside.mass > 0f ? "in the pipe" : "the nearest pool")}) and takes this space from {Say(here)} to about {Say(later)} in ten cycles with {plants} such plants, {range}: cool the water, or plant where there is more to warm");
                 }
             if (plant.GetComponent<PressureVulnerable>() is PressureVulnerable gas && gas.safe_atmospheres != null && gas.safe_atmospheres.Count > 0 && Grid.Element[cell].IsGas && !gas.safe_atmospheres.Contains(Grid.Element[cell]))
                 why.Add($"it needs {string.Join(" or ", gas.safe_atmospheres.Select(e => e.name))}, there is {Grid.Element[cell].name}");

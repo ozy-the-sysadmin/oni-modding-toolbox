@@ -153,6 +153,14 @@ each group and how fast it shrinks. Sleet Wheat above all: only where it is cold
 water, or with real cooling. A cold cave beside a warm base warms up: of ten planted in one at 4 to 7 °C, half wilted
 from the heat and three stood in water. Some plants ask for more than heat and water: Sweatcorn grows only when Mimikas (or other pollinators) visit it.
 
+Warm water for a cold crop is a matter of how much the place can take up, not forbidden. An insulated pipe keeps the heat in the water
+on the way, but the 5 kg waiting in the hydroponic tile are not insulated and warm the tile, the air and the plant. Each plant is a
+small heat source: its water per cycle x 4.18 x the difference to the room (Sleet Wheat on 30 °C water in a room at 0 °C: 20 kg, about
+2,500 kDTU a cycle). Measured over one cycle with four of them in a closed room of 4 x 3 cells at 0 °C: 17 °C with walls of Abyssalite,
+too warm well before half a cycle; 2.3 °C and still rising slowly with walls of cold Igneous Rock; no change with water at 0 °C. So in
+a large cold place with bare rock it hardly counts; in a small closed or insulated room it decides, and the water has to be cooled.
+`ColonyPlan` weighs the water of all plants there against the gas and the conducting walls over ten cycles.
+
 Food that bridges a gap: what lies about and never rots (Muckroot, Hexalent: leave it in the ground until needed); Mush
 Bars (75 kg dirt and 75 kg water for 800 kcal) where both are plentiful; Liceloaf, 1,700 kcal from two Meal Lice worth 1,200.
 
