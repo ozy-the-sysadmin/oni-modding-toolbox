@@ -275,8 +275,8 @@ namespace OniTests
             if (wet.Count > 0)
                 Fix(3, $"wet now: {string.Join(", ", wet)}");
             // A pile gives off gas while its own cell holds less than the limit in its data; deep liquid stops it.
-            foreach (IGrouping<string, (Pickupable pile, Sublimates gas)> kind in Components.Pickupables.Items.Where(p => p != null && p.GetMyWorldId() == world.id && Grid.IsVisible(Grid.PosToCell(p)) && MinionGroupProber.Get().IsReachable(Grid.PosToCell(p)) && p.PrimaryElement.Mass >= 20f)
-                         .Select(p => (pile: p, gas: p.GetComponent<Sublimates>())).Where(p => p.gas != null && p.gas.info.sublimatedElement != SimHashes.Oxygen && !p.pile.HasTag(GameTags.Sealed) && Grid.Mass[Grid.PosToCell(p.pile)] < p.gas.info.maxDestinationMass).GroupBy(p => p.pile.GetProperName()))
+            foreach (IGrouping<string, (Pickupable pile, Sublimates gas)> kind in Components.Pickupables.Items.Where(p => p != null && p.GetMyWorldId() == world.id && Grid.IsVisible(Grid.PosToCell(p)) && MinionGroupProber.Get().IsReachable(Grid.PosToCell(p)))
+                         .Select(p => (pile: p, gas: p.GetComponent<Sublimates>())).Where(p => p.gas != null && p.gas.info.sublimatedElement != SimHashes.Oxygen && !p.pile.HasTag(GameTags.Sealed) && Grid.Mass[Grid.PosToCell(p.pile)] < p.gas.info.maxDestinationMass).GroupBy(p => p.pile.GetProperName()).Where(g => g.Sum(p => p.pile.PrimaryElement.Mass) >= 20f))
                 Fix(3, $"GIVES OFF {ElementLoader.FindElementByHash(kind.First().gas.info.sublimatedElement).name}: {kind.Key}, {Mass(kind.Sum(p => p.pile.PrimaryElement.Mass))} in {kind.Count()} open piles: " + string.Join(", ", kind.OrderByDescending(p => p.pile.PrimaryElement.Mass).Take(6).Select(p => $"{Mass(p.pile.PrimaryElement.Mass)} at {Cell(Grid.PosToCell(p.pile))}{(p.pile.storage != null ? " in " + p.pile.storage.GetProperName() : "")} ({Game.Instance.roomProber.GetCavityForCell(Grid.PosToCell(p.pile))?.room?.GetProperName() ?? "no room"})")));
             foreach (BuildingComplete b in own)
             {

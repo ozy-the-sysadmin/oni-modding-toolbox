@@ -85,7 +85,7 @@ namespace OniTests
                 if (id != "MassiveHeatSink" && id != "LiquidConditioner" && id != "AirConditioner")
                     continue;
                 int at = Grid.PosToCell(machine.gameObject);
-                string name = $"{machine.GetProperName()} at {Where(at)}";
+                string name = $"{Plain(machine.GetProperName())} at {Where(at)}";
                 bool inside = air.Contains(at);
                 if (!machine.GetComponent<Operational>().IsOperational)
                     no.Add(name + " does not run");
@@ -156,7 +156,7 @@ namespace OniTests
             if (worst >= 0 && Fits(here))
                 why.Add($"{Say(Grid.Temperature[worst])} in the open at {Where(worst)}, {range}: close it off or insulate");
             List<string> warm = Components.BuildingCompletes.Items.Where(b => b != null && air.Contains(Grid.PosToCell(b.gameObject)) && b.Def.ExhaustKilowattsWhenActive + b.Def.SelfHeatKilowattsWhenActive > 0.1f)
-                .Select(b => $"{b.GetProperName()} ({b.Def.ExhaustKilowattsWhenActive + b.Def.SelfHeatKilowattsWhenActive:0.#} kDTU/s)").Distinct().ToList();
+                .Select(b => $"{Plain(b.GetProperName())} ({b.Def.ExhaustKilowattsWhenActive + b.Def.SelfHeatKilowattsWhenActive:0.#} kDTU/s)").Distinct().ToList();
             if (warm.Count > 0 && here > high - 2f * CropMargin)
                 why.Add("heated by " + string.Join(", ", warm.Take(4)));
             foreach (IrrigationMonitor.Def drinks in new[] { plant.GetDef<IrrigationMonitor.Def>() }.Where(d => d?.consumedElements != null))
@@ -686,7 +686,13 @@ namespace OniTests
                     return;
                 case "deconstruct":
                     Deconstructable built = At(CellAt(w[1]), ObjectLayer.Building, ObjectLayer.FoundationTile, ObjectLayer.LadderTile)?.GetComponent<Deconstructable>();
-                    if (built == null) Problem("nothing to deconstruct at " + w[1]);
+                    if (built == null)
+                    {
+                        // A bridge lies under everything else, and two can lie on top of each other.
+                        List<Deconstructable> bridges = Components.BuildingCompletes.Items.Where(b => b != null && b.Def.PrefabID.Contains("Bridge") && Grid.PosToCell(b.gameObject) == CellAt(w[1])).Select(b => b.GetComponent<Deconstructable>()).ToList();
+                        foreach (Deconstructable bridge in bridges) Act("to deconstruct", () => { bridge.QueueDeconstruction(true); SetPriority(bridge.gameObject); });
+                        if (bridges.Count == 0) Problem("nothing to deconstruct at " + w[1]);
+                    }
                     else if (built.GetComponent<Building>()?.Def.ObjectLayer is ObjectLayer.FoundationTile or ObjectLayer.LadderTile && built.GetComponent<Building>().PlacementCells.All(c => !Made.Any(m => m != null && Grid.PosToCell(m) == c)))
                         TakenDown.UnionWith(built.GetComponent<Building>().PlacementCells);
                     if (built != null) Act("to deconstruct", () => { built.QueueDeconstruction(true); SetPriority(built.gameObject); });

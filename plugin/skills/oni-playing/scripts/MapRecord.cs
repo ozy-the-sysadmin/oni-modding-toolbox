@@ -15,6 +15,7 @@ namespace OniTests
     ///                                  What changed since the last record of the same area and layer is listed under it
     ///   list x,y,w,h                   buildings and sites there: id, cell, state, where their pipes and wires connect
     ///   def BuildingId ...             what a plan needs to know: cells covered, ports, materials and mass, limits, research
+    ///   near Element                   single cells of it that can be dug from where people walk, as lines for a plan
     ///   find text                      building ids whose name or id holds the text
     /// </summary>
     public static class MapRecord
@@ -35,6 +36,7 @@ namespace OniTests
                 case "area":
                     return string.Join("\n", (w.Length > 2 ? w.Skip(2) : new[] { "ground" }).Select(layer => Area(Rect(w[1]), layer)));
                 case "list": return List(Rect(w[1]));
+                case "near": return Near(w[1]);
                 case "def": return string.Join("\n", w.Skip(1).Select(Def));
                 case "find":
                     return string.Join("\n", Assets.BuildingDefs.Where(d => !d.Deprecated && d.ShowInBuildMenu
@@ -42,6 +44,20 @@ namespace OniTests
                         .Select(d => $"{d.PrefabID} ({Plain(d.Name)}) {(Unlocked(d) ? "" : "not researched")}"));
                 default: return "unknown: " + w[0];
             }
+        }
+
+        /// <summary>Single cells of an element that can be dug from where people walk, leaving floors, buildings, plants and liquids alone: as lines for a plan.</summary>
+        private static string Near(string element)
+        {
+            int width = Grid.WidthInCells;
+            MinionGroupProber reach = MinionGroupProber.Get();
+            bool Free(int c) => Grid.Solid[c] && !Grid.Foundation[c] && Grid.Objects[c, (int)ObjectLayer.Building] == null
+                && Grid.Objects[c + width, (int)ObjectLayer.Building] == null && Grid.Objects[c + width, (int)ObjectLayer.Plants] == null;
+            bool Beside(int c) => Enumerable.Range(-2, 5).SelectMany(d => new[] { Grid.OffsetCell(c, d, 0), Grid.OffsetCell(c, 0, d) }).Any(n => Grid.IsValidCell(n) && !Grid.Solid[n] && reach.IsReachable(n));
+            List<int> cells = Enumerable.Range(0, Grid.CellCount).Where(c => Grid.WorldIdx[c] == ClusterManager.Instance.activeWorldId && Grid.IsVisible(c)
+                && string.Equals(Grid.Element[c].id.ToString(), element, StringComparison.OrdinalIgnoreCase) && Grid.IsValidCell(c + width) && Grid.IsValidCell(c - width)
+                && Free(c) && Beside(c) && !new[] { c - 1, c + 1, c + width }.Any(n => Grid.Element[n].IsLiquid)).ToList();
+            return $"{cells.Count} cells, about {cells.Sum(c => Grid.Mass[c]) / 2000f:0.#} t once dug\n" + string.Join("\n", cells.Select(c => $"dig {c % width},{c / width},1,1"));
         }
 
         private static string Plain(string text) => STRINGS.UI.StripLinkFormatting(text);

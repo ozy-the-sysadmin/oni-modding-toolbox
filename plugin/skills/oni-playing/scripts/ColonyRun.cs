@@ -206,6 +206,12 @@ namespace OniTests
                 if (hands.Count > 0 && fuel.Count > 0)
                     still.Add($"PEDALLING {string.Join(" ", hands.Select(h => $"{h.share:0} %"))} of the time at {Where(hands[0].machine)} while {fuel.Count} fuelled generators ran {string.Join(" ", fuel.Select(g => $"{g.share:0}"))} %: let the wheel start at a lower battery level than they do");
             }
+            List<(Operational machine, float share)> desks = all.Where(a => a.machine.GetComponent<ResearchCenter>() != null).ToList();
+            // One dead desk is enough to stop the queue: each makes its own kind of point.
+            desks = desks.All(d => d.share < 1f) ? desks : desks.Where(d => d.share < 1f && !d.machine.IsOperational).ToList();
+            if (desks.Count > 0 && Research.Instance.GetActiveResearch() != null)
+                still.Insert(0, $"RESEARCH STANDS STILL with {Plain(Research.Instance.GetActiveResearch().tech.Name)} chosen: " + string.Join("; ", desks.Select(d => $"{Plain(d.machine.GetProperName())} {Where(d.machine)} " +
+                    (d.machine.IsOperational ? "is ready: material, skill, or nobody free" : "misses " + string.Join(", ", d.machine.Flags.Where(f => !f.Value).Select(f => f.Key.Name))))));
             Section(output, "HARDLY WORKS", still);
         }
 

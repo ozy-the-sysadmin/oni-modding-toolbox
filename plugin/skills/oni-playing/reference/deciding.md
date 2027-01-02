@@ -98,6 +98,9 @@ Mesh Tiles, [building-well.md](building-well.md)) it runs to the lowest place by
 into few cells. Dig that place early, below everything in use, and make it larger when the layer climbs. A Carbon
 Skimmer, or pumping it to space, is for much later. A pit that fails does so for a known reason: too little oxygen above
 (make more), a solid floor in between (open it), or a neighbouring hole that is lower.
+The pit is sized for breath, not for fire. Count what burns as well: two Peat Burners and a smoker filled 500 cells in a few
+cycles, and from then on the gas stood at the beds. Before the first burner runs, give it its own low place and a way out
+(Carbon Skimmer with its water, or a pump and a pipe to space). Airflow Tiles over solid rock drain nothing: follow the way down to the pit.
 
 ## Choosing between answers
 
@@ -182,7 +185,7 @@ Starting points for step 3, not a ranking. The survey tells which inputs exist.
 
 | Need | Look for | Possible answers |
 |---|---|---|
-| Oxygen | algae, rust and salt, water, oxylite, wild oxygen plants | Oxygen Diffuser (550 g/s algae gives 500 g/s), Rust Deoxidizer (750 g/s rust and 250 g/s salt give 570 g/s, and some chlorine), Electrolyzer (1 kg/s water gives 888 g/s, at 70 °C), Algae Terrarium (40 g/s, no power) |
+| Oxygen | algae, rust and salt, water, oxylite, wild oxygen plants | Oxygen Diffuser (550 g/s algae gives 500 g/s), Rust Deoxidizer (750 g/s rust and 250 g/s salt give 570 g/s, and some chlorine), Electrolyzer (1 kg/s water gives 888 g/s, at 70 °C), Algae Terrarium (40 g/s, no power), a big bottle of polluted water between Deodorizers ([bottled-water-oxygen.md](../designs/bottled-water-oxygen.md): 178 g/s from 5 t, 10 W, 158 kg of sand a cycle) |
 | Water | pools, geysers, polluted water, salt water, ice | pump a pool, sieve polluted water (needs sand or regolith), desalinate, melt ice, tame a vent |
 | Power | coal, Hatches, gas vents, hydrogen from electrolysis, wood, tides, sun | wheel, coal, hydrogen, natural gas, turbines over something hot |
 | Food | buried forage, wild plants, ruins, critters, seeds | dig up, harvest, explore for more; farm, ranch, fish once the trigger fires |
@@ -273,6 +276,8 @@ The "expected" part is what makes the next survey useful.
 - Full stores and hungry Duplicants: they eat in their break only, and a slow trip to the toilet can take all of it. Watch the one
   with the least, above all the cook.
 - Spending a fuel as a building material: wood, coal.
+- Exploring only where the digging is easy. When all soft ground is open, the next ring is hard: take or train a hard digger
+  before that day, or everybody waits beside orders that nobody can reach.
 - Farming out of fear. Two colonies lived on farms from the tenth cycle on, hauled for them every day, and at cycle 50
   had seen a quarter and a third of the map, with forty and fifty closed caves not opened and geysers nobody had walked to.
 - Mistaking a stock for a flow (a stock is fine to live on while its end is calculated and the next answer is in time). A farm that ate the gas or water that was lying there looked fine for five cycles, then
@@ -294,10 +299,14 @@ The "expected" part is what makes the next survey useful.
   against breathed per second, the share of the day in bad air, and whether the oxygen can get from the machine to the people.
 - Letting a waste gas settle in the base. It takes the place of oxygen: carbon dioxide gets its pit in the first cycles, chlorine from
   rust a pit or a pump on the day its source is built, not when eyes sting.
+- Digging through bleach stone and leaving the pieces. Hundreds of kilograms of chlorine came out of them and lay at head height on
+  the carbon dioxide. Go round it, or sweep it the same day into a bin that stands in liquid. Once the gas is there, a pump in
+  the layer where people's heads are, piped out to space, cleared it: good air rose from 40 to over 70 % of the time in eight cycles.
 - Trusting ice or snow as a wall or a dam. Ask what each falling or melting block holds back, and what an open lake does when
   nobody pumps it.
 - Taking an unchanged number as calm. A tank, a queue or a "waiting" that stands still for a cycle usually means something
-  stopped.
+  stopped. Research stood still for eight cycles because the floor under the station had been dug away; cooking stopped because
+  the lake had sunk below the pump. `ColonyRun` now says RESEARCH STANDS STILL; for the rest read what ran 0 % of the time.
 - Withdrawing the orders but not the storage: a bin that accepts a material keeps sending people for it.
 - Joining a new pipe to a loop past the bridge that keeps it one-way. The stronger pump fills the loop, and the building in it
   can no longer empty itself; it shows days later, somewhere else. A loop gets its overflow when it is built.
