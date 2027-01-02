@@ -145,7 +145,24 @@ namespace OniTests
                 if (inside.Length > 0)
                     Line($"  {(cavity.Key.room == null ? "no room" : cavity.Key.room.GetProperName())}, {cavity.Key.NumCells} cells, x {cavity.Key.minX}-{cavity.Key.maxX}, y {cavity.Key.minY}-{cavity.Key.maxY}: {inside}");
             }
+            List<BuildingComplete> own = Components.BuildingCompletes.Items.Where(b => b != null && b.GetMyWorldId() == world.id && MinionGroupProber.Get().IsReachable(Grid.PosToCell(b.gameObject))).ToList();
+            bool Is(BuildingComplete b, Tag tag) => b.GetComponent<KPrefabID>().HasTag(tag);
+            List<BuildingComplete> tables = own.Where(b => Is(b, RoomConstraints.ConstraintTags.DiningTableType)).ToList();
+            int eaters = Components.LiveMinionIdentities.Items.Count(d => d.GetMyWorldId() == world.id && d.model != GameTags.Minions.Models.Bionic);
+            int seats = tables.Sum(t => Math.Max(1, t.GetComponents<Assignable>().Length));
+            Database.RoomTypes types = Db.Get().RoomTypes;
+            List<BuildingComplete> loose = tables.Where(t => !(Game.Instance.roomProber.GetRoomOfGameObject(t.gameObject)?.roomType is RoomType type && (type == types.MessHall || type == types.GreatHall || type == types.BanquetHall))).ToList();
+            if (seats < eaters || loose.Count > 0)
+                Line($"  DINING: {tables.Count} tables for {eaters} who eat" + (loose.Count == 0 ? "" : $"; {loose.Count} in no dining room, no bonus there: " + string.Join(" ", loose.Take(8).Select(t => Cell(Grid.PosToCell(t.gameObject))))));
+            // At the head of whoever sits or works there; of whoever lies, at the bed itself.
+            List<IGrouping<string, string>> foul = own.Where(b => Is(b, RoomConstraints.ConstraintTags.DiningTableType) || Is(b, RoomConstraints.ConstraintTags.BedType) || b.GetComponent<ComplexFabricatorWorkable>() != null || b.GetComponent<ResearchCenter>() != null || b.GetComponent<ManualGenerator>() != null)
+                .Select(b => (b, cell: Is(b, RoomConstraints.ConstraintTags.BedType) ? Grid.PosToCell(b.gameObject) : Grid.CellAbove(Grid.PosToCell(b.gameObject))))
+                .Where(p => !Grid.Element[p.cell].HasTag(GameTags.Breathable)).GroupBy(p => Grid.Element[p.cell].name, p => $"{p.b.GetProperName()} {Cell(Grid.PosToCell(p.b.gameObject))}").ToList();
+            foreach (IGrouping<string, string> gas in foul)
+                Line($"  NO AIR where people sit, sleep or work, {gas.Key}: " + string.Join(", ", gas.Take(8)));
         }
+
+        private static string Cell(int cell) => $"{cell % Grid.WidthInCells},{cell / Grid.WidthInCells}";
 
         private static readonly Tag[] s_roomTags = { RoomConstraints.ConstraintTags.BedType, RoomConstraints.ConstraintTags.ToiletType, RoomConstraints.ConstraintTags.WashStation, RoomConstraints.ConstraintTags.DiningTableType, RoomConstraints.ConstraintTags.RecBuilding };
 

@@ -125,6 +125,25 @@ Starting points for step 3, not a ranking. The survey tells which inputs exist.
 | Carbon dioxide | a low place, a skimmer's water | a pit under the base, Carbon Skimmer, plants or critters that eat it |
 | Metal | ore, metal volcanoes, smooth-fleshed critters | Rock Crusher (half is lost), Metal Refinery (coolant takes the heat), volcano |
 
+### Gases lie in layers: build for it
+
+The order is the molar mass in the game's data, not real-life intuition: hydrogen (1), oxygen and polluted oxygen (16.00), natural gas
+(16.04), steam (18), sour gas (19), chlorine (34), carbon dioxide (44). So natural gas lies *under* oxygen, on the
+floor of whoever lives there, although one expects it to rise.
+
+- Floors in living areas let gas through: Airflow Tiles (gas only, water stays), or Mesh Tiles (water falls through too). The
+  way down must be continuous to a low place where the gas may collect; one open floor over a solid one only moves the
+  layer a storey down. At the collecting place, a pump: natural gas and hydrogen are fuel.
+- Before the last cell of a geyser's or a gas cave is dug: a lock of two doors or a drop of liquid, the pump and its power
+  ready inside. What escapes spreads over the whole base and is fuel lost.
+
+### One dining room, early
+
+Loose tables are for the first cycles only: they give no bonus. One closed room with every table in it, one per
+Duplicant, food and kitchen next door. Generators, pumps, crushers and the like are industrial machinery and spoil it;
+cooking stations and refrigerators are not. Mess Hall: 12 to 64 cells, a table, no industrial machinery. Great Hall: 32 to 120 cells, and a decoration and a
+recreation building as well. Plan the room with space for the last table, 32 cells or more, and raise it later.
+
 ## What is likely to appear
 
 A player plans with what is not seen yet, as a probability and never as a fact:
