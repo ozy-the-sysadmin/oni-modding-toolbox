@@ -402,6 +402,8 @@ namespace OniTests
         /// <summary>What a player sees on the map: how much is uncovered, what it showed, and the closed caves nearest to where Duplicants can go.</summary>
         private static void Exploring(WorldContainer world)
         {
+            foreach (BuildingComplete cold in Components.BuildingCompletes.Items.Where(b => b != null && b.GetMyWorldId() == world.id && b.Def.PrefabID == "MassiveHeatSink" && Grid.IsVisible(Grid.PosToCell(b.gameObject)) && !b.GetComponent<Operational>().IsOperational))
+                Fix(5, $"UNUSED: {cold.GetProperName()} at {Cell(Grid.PosToCell(cold.gameObject))} takes away 80 kDTU/s without power for 10 g/s of hydrogen (an Electrolyzer makes 112); it cannot be moved: weigh leading hydrogen there and bringing what must be cooled to it in a loop");
             int width = Grid.WidthInCells;
             List<int> cells = Enumerable.Range(0, Grid.CellCount).Where(c => Grid.WorldIdx[c] == world.id).ToList();
             List<int> seen = cells.Where(c => Grid.IsVisible(c)).ToList();

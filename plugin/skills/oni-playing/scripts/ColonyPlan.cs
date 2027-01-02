@@ -71,7 +71,7 @@ namespace OniTests
 
         /// <summary>
         /// Why no machine takes this heat (kDTU/s) out of the farm: one counts when it runs, reaches the farm (it stands in it, or
-        /// its pipe passes through it or feeds the plot) and leaves its own heat neither in the farm nor in another cold place.
+        /// a pipe from it passes through the farm or feeds the plot) and leaves its own heat neither in the farm nor in another cold place.
         /// Null when the cooling is enough.
         /// </summary>
         private static string Uncooled(PlantablePlot plot, HashSet<int> air, float here, float heat)
@@ -91,10 +91,13 @@ namespace OniTests
                     no.Add(name + " does not run");
                 else if (id == "MassiveHeatSink")
                 {
-                    if (inside)
+                    // It cools the farm it stands in, or a pipe that passes it and the farm.
+                    HashSet<int> around = new HashSet<int>(Enumerable.Range(-3, 7).SelectMany(dx => Enumerable.Range(-1, 6).Select(dy => Grid.OffsetCell(at, dx, dy))).Where(c => Grid.IsValidCell(c) && Grid.IsVisible(c)));
+                    bool Loop(Func<int, UtilityNetwork> net) => around.Select(net).Where(n => n != null).Distinct().Any(n => farm.Any(c => Grid.IsValidCell(c) && net(c) == n));
+                    if (inside || Loop(Game.Instance.liquidConduitSystem.GetNetworkForCell) || Loop(Game.Instance.gasConduitSystem.GetNetworkForCell))
                         taken -= machine.Def.ExhaustKilowattsWhenActive + machine.Def.SelfHeatKilowattsWhenActive;
                     else
-                        no.Add(name + " stands outside the farm");
+                        no.Add(name + " stands outside the farm, and no pipe passes both");
                 }
                 else
                 {

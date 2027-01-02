@@ -124,6 +124,7 @@ Mealwood stops over 30 °C. It is 26 °C and rose 0.5 °C last cycle: eight cycl
 | Ice Tempshift Plates | about 118 MDTU for an 800 kg plate going from -20 to 25 °C, once; then it is 800 kg of water on the floor | ice | once | ice in reach and a few cycles to buy |
 | Cool slush geyser | its water comes at -10 °C: about 146 kDTU per kg warmed to 25 °C, so 146-293 MDTU a cycle while active (it is dormant part of its life) | the geyser, a pump (240 W), insulated pipe, a use for the water | for ever | one is discovered within piping distance |
 | Aquatuner loop | 10 kg/s of water cooled by 14 °C: 585 kDTU/s, 351 MDTU a cycle | 1,200 W, 1,200 kg of metal, and somewhere for that heat to go (steam and a turbine, or a body of water you can afford to heat) | for ever | power to spare, and a cold crop or nothing cold that lasts |
+| Anti Entropy Thermo-Nullifier | 80 kDTU/s, 48 MDTU a cycle (16 into the gas around it, 64 through the building), down to -173 °C | one found on the map: it cannot be built or moved; 10 g/s of hydrogen, no power | for ever with hydrogen | one is seen and hydrogen can be led to it; what must be cooled comes to it in a loop. An early source without steel, no match for an aquatuner on large loads |
 | Ice-E Fan | 32 kDTU/s while a Duplicant works it | ice and labour | while staffed | emergency, one room |
 
 The aquatuner does not always mean steel. It overheats at 125 °C plus the bonus of its metal: none for copper, +50 for
