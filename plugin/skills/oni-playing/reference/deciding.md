@@ -146,7 +146,12 @@ Planted plants; a wild one gives a quarter and asks for nothing. Range = where i
 
 | Oxyfern (oxygen, not food) | reads on its card | 31 g/s of oxygen | 0.6 g/s carbon dioxide, 19 kg water, 4 kg dirt | 3.2 for its breathing, which is also what its breath feeds |
 
-For any other plant read its own card, or the survey's "grows between".
+For any other plant read its own card, or the survey's "grows between". The crop is chosen by the temperature that is there and stays there,
+not by its yield: 5 °C of margin on both sides, counted with what will change it (the water it gets, the open way to the warm base,
+machines and lamps, people passing). `ColonyPlan` compares all that when a seed is ordered, and the survey prints the margin of
+each group and how fast it shrinks. Sleet Wheat above all: only where it is cold and stays cold, closed off or insulated, with cold
+water, or with real cooling. A cold cave beside a warm base warms up: of ten planted in one at 4 to 7 °C, half wilted
+from the heat and three stood in water. Some plants ask for more than heat and water: Sweatcorn grows only when Mimikas (or other pollinators) visit it.
 
 Food that bridges a gap: what lies about and never rots (Muckroot, Hexalent: leave it in the ground until needed); Mush
 Bars (75 kg dirt and 75 kg water for 800 kcal) where both are plentiful; Liceloaf, 1,700 kcal from two Meal Lice worth 1,200.

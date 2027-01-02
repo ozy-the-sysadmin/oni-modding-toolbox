@@ -33,6 +33,7 @@ namespace OniTests
     ///   battery x,y low high                           a smart battery: calls for power under low %, stops over high %
     ///   cut liquid|gas|wire|signal x,y [x,y ...]       takes out pipe, wire or automation wire there
     ///   wrangle x,y,w,h | redalert on|off
+    ///   attack x,y,w,h [CritterId]                     hunt for meat: what it drops must be edible, or a recipe for it known
     ///   plant x,y SeedId                               in the farm tile or planter there
     ///   store x,y Tag[,Tag ...]|none                   what the storage there accepts; what it no longer takes falls out
     ///   recipe x,y RecipeText count                    count -1: for ever
@@ -64,7 +65,64 @@ namespace OniTests
         private static int _line;
 
         /// <summary>What has cost a colony days each time it was passed over.</summary>
-        private static readonly string[] Grave = { "opens the wall", "and BURY", "can they still get to", "is let out", "one cell high" };
+        private static readonly string[] Grave = { "opens the wall", "and BURY", "can they still get to", "is let out", "one cell high", "WILL WILT" };
+
+        private const float CropMargin = 5f;
+
+        /// <summary>What stops this crop in this plot, now or soon: the heat in its cell and what will change it, liquid, the gas it needs. Null when it fits.</summary>
+        private static string Unfit(PlantablePlot plot, string seedId)
+        {
+            GameObject plant = Assets.TryGetPrefab(Assets.GetPrefab(seedId).GetComponent<PlantableSeed>()?.PlantID ?? Tag.Invalid);
+            TemperatureVulnerable heat = plant?.GetComponent<TemperatureVulnerable>();
+            if (plant == null || heat == null)
+                return null;
+            int cell = Grid.OffsetCell(Grid.PosToCell(plot.gameObject), plot.Direction == SingleEntityReceptacle.ReceptacleDirection.Bottom ? new CellOffset(0, -1) : new CellOffset(0, 1));
+            if (!Grid.IsValidCell(cell) || Grid.Solid[cell])
+                return null;
+            List<string> why = new List<string>();
+            float low = heat.TemperatureWarningLow, high = heat.TemperatureWarningHigh, here = Grid.Temperature[cell];
+            bool Fits(float t) => t >= low + CropMargin && t <= high - CropMargin;
+            string Say(float t) => $"{t - 273.15f:0} °C";
+            string range = $"grows from {Say(low)} to {Say(high)}";
+            if (Grid.Element[cell].IsLiquid)
+                why.Add($"it stands in {Grid.Element[cell].name}");
+            else if (Enumerable.Range(-3, 7).SelectMany(dx => Enumerable.Range(0, 3).Select(dy => Grid.OffsetCell(cell, dx, dy))).FirstOrDefault(c => Grid.IsValidCell(c) && Grid.IsVisible(c) && Grid.Element[c].IsLiquid && Grid.Mass[c] > 5f) is int pool && pool > 0)
+                why.Add($"{Grid.Element[pool].name} beside it at {Where(pool)} can flood it");
+            if (!Grid.Element[cell].IsLiquid && Grid.Element[cell].id != SimHashes.Vacuum && !Fits(here))
+                why.Add($"{Say(here)} there now, {range}, {CropMargin:0} °C of margin needed");
+            // What lies within ten cells without a wall between mixes with it sooner or later.
+            HashSet<int> air = new HashSet<int> { cell };
+            Queue<(int cell, int far)> next = new Queue<(int, int)>();
+            next.Enqueue((cell, 0));
+            while (next.Count > 0)
+            {
+                (int at, int far) = next.Dequeue();
+                foreach (int n in new[] { at - 1, at + 1, at - Grid.WidthInCells, at + Grid.WidthInCells }.Where(n => far < 10 && Grid.IsValidCell(n) && Grid.IsVisible(n) && !Grid.Solid[n] && air.Add(n)))
+                    next.Enqueue((n, far + 1));
+            }
+            int worst = air.Where(c => Grid.Mass[c] > 0.05f && !Fits(Grid.Temperature[c])).OrderByDescending(c => Mathf.Max(low - Grid.Temperature[c], Grid.Temperature[c] - high)).DefaultIfEmpty(-1).First();
+            if (worst >= 0 && Fits(here))
+                why.Add($"{Say(Grid.Temperature[worst])} in the open at {Where(worst)}, {range}: close it off or insulate");
+            List<string> warm = Components.BuildingCompletes.Items.Where(b => b != null && air.Contains(Grid.PosToCell(b.gameObject)) && b.Def.ExhaustKilowattsWhenActive + b.Def.SelfHeatKilowattsWhenActive > 0.1f)
+                .Select(b => $"{b.GetProperName()} ({b.Def.ExhaustKilowattsWhenActive + b.Def.SelfHeatKilowattsWhenActive:0.#} kDTU/s)").Distinct().ToList();
+            if (warm.Count > 0 && here > high - 2f * CropMargin)
+                why.Add("heated by " + string.Join(", ", warm.Take(4)));
+            foreach (IrrigationMonitor.Def drinks in new[] { plant.GetDef<IrrigationMonitor.Def>() }.Where(d => d?.consumedElements != null))
+                foreach (PlantElementAbsorber.ConsumeInfo drink in drinks.consumedElements)
+                {
+                    int pipe = plot.GetComponent<Building>().GetUtilityInputCell();
+                    ConduitFlow.ConduitContents inside = plot.has_liquid_pipe_input && Grid.Objects[pipe, (int)ObjectLayer.LiquidConduit] != null ? Game.Instance.liquidConduitFlow.GetContents(pipe) : default;
+                    List<int> pools = Enumerable.Range(0, Grid.CellCount).Where(c => Grid.IsVisible(c) && Grid.WorldIdx[c] == ClusterManager.Instance.activeWorldId && Grid.Element[c].IsLiquid && Grid.Element[c].HasTag(drink.tag) || Grid.IsVisible(c) && Grid.Element[c].tag == drink.tag && Grid.Element[c].IsLiquid).ToList();
+                    float water = inside.mass > 0f ? inside.temperature : pools.Count > 0 ? pools.OrderBy(c => Grid.GetCellDistance(c, cell)).Take(20).Average(c => Grid.Temperature[c]) : here;
+                    if (!Fits(water))
+                        why.Add($"its water is at {Say(water)} ({(inside.mass > 0f ? "in the pipe" : "the nearest pool")}), {range}");
+                }
+            if (plant.GetComponent<PressureVulnerable>() is PressureVulnerable gas && gas.safe_atmospheres != null && gas.safe_atmospheres.Count > 0 && Grid.Element[cell].IsGas && !gas.safe_atmospheres.Contains(Grid.Element[cell]))
+                why.Add($"it needs {string.Join(" or ", gas.safe_atmospheres.Select(e => e.name))}, there is {Grid.Element[cell].name}");
+            if (plant.GetDef<PollinationMonitor.Def>() != null && !Components.Brains.Items.Any(b => b != null && b.GetDef<PollinateMonitor.Def>() != null && Grid.IsVisible(Grid.PosToCell(b)) && Grid.GetCellDistance(Grid.PosToCell(b), cell) < 20))
+                why.Add("it grows only when pollinated, and nothing that pollinates lives within 20 cells");
+            return why.Count == 0 ? null : string.Join("; ", why);
+        }
 
         public static IEnumerator Run(string arg, StringBuilder output)
         {
@@ -617,6 +675,12 @@ namespace OniTests
                     if (animals.Count == 0) Problem("no critter to wrangle in " + w[1]);
                     foreach (Capturable animal in animals) Act("to wrangle", () => animal.MarkForCapture(true, new PrioritySetting(PriorityScreen.PriorityClass.basic, _priority), true));
                     return;
+                case "attack":
+                    HashSet<int> hunt = new HashSet<int>(Cells(w[1]));
+                    List<FactionAlignment> prey = Components.FactionAlignments.Items.Where(f => f != null && f.canBePlayerTargeted && hunt.Contains(Grid.PosToCell(f.gameObject)) && Grid.IsVisible(Grid.PosToCell(f.gameObject)) && (w.Length < 3 || f.PrefabID().Name == w[2])).ToList();
+                    if (prey.Count == 0) Problem("nothing to attack in " + w[1]);
+                    foreach (FactionAlignment one in prey) Act("to attack", () => { one.SetPlayerTargeted(true); SetPriority(one.gameObject); });
+                    return;
                 case "redalert":
                     AlertStateManager.Instance alert = ClusterManager.Instance.activeWorld.AlertManager;
                     if (alert.IsRedAlertToggledOn() != (w[1] == "on")) Act("red alert " + w[1], () => alert.ToggleRedAlert(w[1] == "on"));
@@ -660,13 +724,17 @@ namespace OniTests
                     else if (plot.Occupant != null) Problem("already planted: " + w[1]);
                     else if (Assets.TryGetPrefab(w[2]) == null) Problem("no such seed: " + w[2]);
                     else if (ClusterManager.Instance.activeWorld.worldInventory.GetAmount(w[2], false) < 1f) Problem("no seed in stock: " + w[2]);
-                    else Act("to plant", () =>
+                    else
                     {
-                        if (plot.GetActiveRequest != null) plot.CancelActiveRequest();
-                        plot.CreateOrder(w[2], Tag.Invalid);
-                        SetPriority(plot.gameObject);
-                        if (plot.GetActiveRequest == null) Problem($"the plot at {w[1]} takes no {w[2]}: something is in the way above it");
-                    });
+                        if (Unfit(plot, w[2]) is string unfit) Problem($"{w[2]} at {w[1]} WILL WILT: {unfit}");
+                        Act("to plant", () =>
+                        {
+                            if (plot.GetActiveRequest != null) plot.CancelActiveRequest();
+                            plot.CreateOrder(w[2], Tag.Invalid);
+                            SetPriority(plot.gameObject);
+                            if (plot.GetActiveRequest == null) Problem($"the plot at {w[1]} takes no {w[2]}: something is in the way above it");
+                        });
+                    }
                     return;
                 case "store":
                     TreeFilterable filter = At(CellAt(w[1]), ObjectLayer.Building)?.GetComponent<TreeFilterable>();

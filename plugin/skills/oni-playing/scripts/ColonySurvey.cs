@@ -153,10 +153,32 @@ namespace OniTests
                 .SelectMany(b => Enumerable.Range(-2, 5).SelectMany(dx => Enumerable.Range(0, 3).Select(dy => Grid.OffsetCell(Grid.PosToCell(b.gameObject), dx, dy)))).Where(c => Grid.IsValidCell(c) && Grid.Element[c].IsGas));
             if (lived.Count > 0)
                 Line($"  where people sleep, eat, wash and work: carbon dioxide in {100f * lived.Count(c => Grid.Element[c].id == SimHashes.CarbonDioxide) / lived.Count:0} % of {lived.Count} cells; gas there weighs {lived.Average(c => Grid.Mass[c]):0.0} kg a cell");
+            Unwanted(world, lived);
             s_air = s_couldMake + Enumerable.Range(0, Grid.CellCount).Where(c => Grid.WorldIdx[c] == world.id && Grid.Element[c].id == SimHashes.Oxygen && MinionGroupProber.Get().IsReachable(c)).Sum(c => Grid.Mass[c]) / (5f * Cycle);
             foreach (IGrouping<Element, int> gas in Enumerable.Range(0, Grid.CellCount).Where(c => Grid.WorldIdx[c] == world.id && Grid.IsVisible(c) && Grid.Element[c].IsGas && MinionGroupProber.Get().IsReachable(c))
                          .GroupBy(c => Grid.Element[c]).OrderByDescending(g => g.Sum(c => Grid.Mass[c])).Take(5))
                 Line($"  where Duplicants can go: {gas.Key.name} {Mass(gas.Sum(c => Grid.Mass[c]))} in {gas.Count()} cells, lowest at y {gas.Min(c => Grid.CellRow(c))}, highest at y {gas.Max(c => Grid.CellRow(c))}");
+        }
+
+        /// <summary>Polluted oxygen with its germs against the Deodorizers there are, and hydrogen caught under the ceilings of living rooms.</summary>
+        private static void Unwanted(WorldContainer world, HashSet<int> lived)
+        {
+            List<int> Of(SimHashes gas) => lived.Where(c => Grid.Element[c].id == gas).ToList();
+            List<int> foul = Of(SimHashes.ContaminatedOxygen), light = Of(SimHashes.Hydrogen);
+            if (foul.Count > 0)
+            {
+                float reach = Enumerable.Range(0, Grid.CellCount).Where(c => Grid.WorldIdx[c] == world.id && Grid.Element[c].id == SimHashes.ContaminatedOxygen && MinionGroupProber.Get().IsReachable(c)).Sum(c => Grid.Mass[c]);
+                List<BuildingComplete> filters = Components.BuildingCompletes.Items.Where(b => b != null && b.GetMyWorldId() == world.id && b.PrefabID() == "AirFilter").ToList();
+                int ready = filters.Count(b => b.GetComponent<Operational>().IsOperational && b.GetComponent<Storage>().MassStored() > 1f), need = Mathf.CeilToInt(reach / 60f);
+                string germs = string.Join(", ", foul.Where(c => Grid.DiseaseIdx[c] != byte.MaxValue && Db.Get().Diseases[Grid.DiseaseIdx[c]].Id == SlimeGerms.ID && Grid.DiseaseCount[c] > 0).GroupBy(c => Grid.DiseaseIdx[c]).Select(g => $"{Db.Get().Diseases[g.Key].Name} up to {g.Max(c => Grid.DiseaseCount[c])} a cell"));
+                float sand = world.worldInventory.GetAmount(GameTags.Filter, false);
+                string line = $"POLLUTED OXYGEN where people live: {foul.Count} of {lived.Count} cells, {Mass(reach)} in reach, {(germs.Length == 0 ? "no Slimelung" : germs)}; Deodorizers {filters.Count}, {ready} ready, {need} would clear it in a cycle; filter material {Mass(sand)} (80 kg a cycle each)";
+                Line("  " + line);
+                if (foul.Count >= 0.05f * lived.Count || germs.Length > 0)
+                    Fix(germs.Length > 0 ? 1 : 5, line + (germs.Length > 0 ? ": people fall ill, stop the source and clean it now" : ": a nuisance (coughs, food rots faster), when nothing presses"));
+            }
+            if (light.Count > 0)
+                Fix(3, $"HYDROGEN under the ceilings of living rooms, {light.Count} cells, {Mass(light.Sum(c => Grid.Mass[c]))}: {Runs(light)}; let it rise through Airflow Tiles");
         }
 
         /// <summary>Rooms count only when closed by walls and doors, within a size; the game shows neither the reason nor the size unasked.</summary>
@@ -346,18 +368,18 @@ namespace OniTests
             string List(IEnumerable<(string name, float kcal, bool near)> some) => string.Join(", ", some.GroupBy(p => p.name).OrderByDescending(g => g.Sum(p => p.kcal)).Take(6).Select(g => $"{g.Key} {g.Sum(p => p.kcal):0}"));
             List<Crop> crops = Components.Crops.Items.Where(c => Seen(c) && c.GetComponent<WiltCondition>()?.IsWilting() != true).ToList();
             float Grows(bool planted, bool near) => crops.Where(c => Planted(c) == planted && Near(c) == near).Sum(c => c.cropVal.products.Sum(p => KcalOf(p.cropId) * p.quantity) * Cycle / c.cropVal.cropDuration * (planted ? 1f : WildGrowth));
-            float reach = once.Where(p => p.near).Sum(p => p.kcal), far = once.Where(p => !p.near).Sum(p => p.kcal), wild = Grows(false, true), farm = Grows(true, true);
+            float reach = once.Where(p => p.near).Sum(p => p.kcal), far = once.Where(p => !p.near).Sum(p => p.kcal), wild = Grows(false, true), wildFar = Grows(false, false), farm = Grows(true, true);
             List<(string name, float cycles)> seeds = Components.Pickupables.Items.Where(p => Seen(p) && Near(p)).Select(p => p.GetComponent<PlantableSeed>()).Where(p => p != null)
                 .Select(p => Assets.TryGetPrefab(p.PlantID)?.GetComponent<Crop>()).Where(c => c != null && c.cropVal.products.Any(x => KcalOf(x.cropId) > 0f))
                 .GroupBy(c => c.GetProperName()).Select(g => (g.Key, g.First().cropVal.cropDuration / Cycle)).OrderBy(p => p.Item2).ToList();
             float lead = (seeds.Count > 0 ? seeds[0].cycles : 12f) + FarmMargin;
             int eaters = dupes.Count(d => d.model != GameTags.Minions.Models.Bionic);
-            float each = 1000f * MinionIdentity.GetCalorieBurnMultiplier(), lacking = eaters * each - wild - farm;
-            float cycles = lacking <= 0f ? 999f : (reach + far) / lacking, now = lacking <= 0f ? 999f : reach / lacking;
+            float each = 1000f * MinionIdentity.GetCalorieBurnMultiplier(), lacking = eaters * each - wild - wildFar - farm;
+            float cycles = lacking <= 0f ? 999f : (reach + far) / lacking, now = eaters * each <= wild + farm ? 999f : reach / (eaters * each - wild - farm);
             string Long(float c) => c >= 999f ? "for ever" : $"{c:0.0} cycles";
             Line($"  once: {reach:0} kcal in reach ({List(once.Where(p => p.near))}); {far:0} more seen, to be dug to ({List(once.Where(p => !p.near))})");
-            Line($"  each cycle: wild plants {wild:0} kcal in reach, {Grows(false, false):0} more seen; farms {farm:0}; eaten {eaters * each:0}");
-            Line($"  KNOWN FOOD LASTS {Long(cycles)}{(lacking <= 0f ? " while farms and plants grow" : $" ({Long(now)} of it in reach now)")}; a farm feeds after {lead:0.0} ({(seeds.Count > 0 ? seeds[0].name + $" {seeds[0].cycles:0.0} to ripen" : "NO SEED of a food plant in reach, 12 assumed")}, {FarmMargin:0} to build): "
+            Line($"  each cycle: wild plants {wild:0} kcal in reach, {wildFar:0} more seen; farms {farm:0}; eaten {eaters * each:0}");
+            Line($"  KNOWN FOOD LASTS {Long(cycles)}{(lacking <= 0f ? " while farms and plants grow" : $" once all that is seen is fetched ({Long(now)} with what is in reach)")}; a farm feeds after {lead:0.0} ({(seeds.Count > 0 ? seeds[0].name + $" {seeds[0].cycles:0.0} to ripen" : "NO SEED of a food plant in reach, 12 assumed")}, {FarmMargin:0} to build): "
                 + (cycles <= lead ? "PLANT NOW" : cycles <= lead + 4f ? "explore for more, and have seeds and a place for a farm ready" : "no new farm needed, explore"));
             if (cycles <= lead)
                 Fix(1, $"PLANT NOW: known food lasts {Long(cycles)}, a farm feeds after {lead:0.0}");
@@ -366,7 +388,7 @@ namespace OniTests
             Dictionary<string, float> eaten = WorldResourceAmountTracker<RationTracker>.Get().amountsConsumedByID;
             if (eaten.Count > 0)
                 Line("  eaten since the start: " + string.Join(", ", eaten.OrderByDescending(e => e.Value).Select(e => $"{Assets.TryGetPrefab(e.Key)?.GetProperName() ?? e.Key} {e.Value / 1000f:0}")));
-            File.WriteAllText(Notes(world, "outlook"), string.Join("\t", new[] { GameClock.Instance.GetTime() / Cycle, reach + far, wild + farm, each, lead, s_air * 1000f }.Select(v => v.ToString(CultureInfo.InvariantCulture))));
+            File.WriteAllText(Notes(world, "outlook"), string.Join("\t", new[] { GameClock.Instance.GetTime() / Cycle, reach + far, wild + wildFar + farm, each, lead, s_air * 1000f }.Select(v => v.ToString(CultureInfo.InvariantCulture))));
         }
 
         private static void OneMore(WorldContainer world, List<MinionIdentity> dupes)
@@ -501,7 +523,7 @@ namespace OniTests
                 List<TemperatureVulnerable> heat = plants.Select(p => p.GetComponent<TemperatureVulnerable>()).Where(t => t != null).ToList();
                 if (heat.Count > 0)
                     line += $"; {C(heat.Min(t => t.InternalTemperature)):0.#} to {C(heat.Max(t => t.InternalTemperature)):0.#} °C, grows between {C(heat[0].TemperatureWarningLow):0.#} and {C(heat[0].TemperatureWarningHigh):0.#}";
-                Line(line);
+                Line(line + (heat.Count > 0 ? Margin(world, kind.Key, heat, Planted(plants[0])) : ""));
                 foreach (IGrouping<string, string> why in stopped.GroupBy(w => w.WiltCausesString().Replace("\n", " ").Trim(), w => Cell(Grid.PosToCell(w.gameObject))).Take(3))
                     {
                         Line($"    stopped by: {why.Key}, {why.Count()} at {string.Join(" ", why.Take(8))}");
@@ -524,6 +546,23 @@ namespace OniTests
             List<string> mixed = crop.Where(p => crop.TryGetValue(p.Key + 1, out string next) && next != p.Value).Select(p => Cell(p.Key)).ToList();
             if (mixed.Count > 0)
                 Fix(5, $"two crops side by side in one row, two sets of needs: {string.Join(" ", mixed.Take(8))}");
+        }
+
+        /// <summary>How far the worst plant of a group is from its limit, and how fast that shrinks; kept in a file between surveys, to say it before they wilt.</summary>
+        private static string Margin(WorldContainer world, string kind, List<TemperatureVulnerable> heat, bool planted)
+        {
+            float now = GameClock.Instance.GetTime() / Cycle, hot = heat.Min(t => t.TemperatureWarningHigh - t.InternalTemperature), cold = heat.Min(t => t.InternalTemperature - t.TemperatureWarningLow);
+            string file = Notes(world, "margins");
+            List<string[]> past = File.Exists(file) ? File.ReadAllLines(file).Select(l => l.Split('\t')).Where(l => l.Length == 4 && float.Parse(l[0], CultureInfo.InvariantCulture) < now).ToList() : new List<string[]>();
+            File.WriteAllLines(file, past.Concat(new[] { new[] { now.ToString(CultureInfo.InvariantCulture), kind, hot.ToString(CultureInfo.InvariantCulture), cold.ToString(CultureInfo.InvariantCulture) } }).Select(l => string.Join("\t", l)));
+            bool up = hot < cold;
+            float margin = Mathf.Min(hot, cold);
+            string[] then = past.LastOrDefault(l => l[1] == kind && float.Parse(l[0], CultureInfo.InvariantCulture) is float w && w <= now - 0.8f && w > now - 6f);
+            float pace = then == null ? 0f : (float.Parse(then[up ? 2 : 3], CultureInfo.InvariantCulture) - margin) / (now - float.Parse(then[0], CultureInfo.InvariantCulture));
+            float left = pace > 0.05f ? margin / pace : 999f;
+            if (planted && margin > 0f && (margin < 5f || left < 8f))
+                Fix(left < 8f ? 2 : 4, $"{kind}: {margin:0.#} °C from too {(up ? "warm" : "cold")}" + (left < 999f ? $", {pace:0.#} less each cycle, wilting in {left:0.0} cycles" : ", steady"));
+            return $"; margin {margin:0.#} °C to too {(up ? "warm" : "cold")}{(then == null ? "" : $", {-pace:+0.0;-0.0;0} a cycle")}";
         }
 
         private const float WildGrowth = TUNING.CROPS.WILD_GROWTH_RATE_MODIFIER;
@@ -635,7 +674,7 @@ namespace OniTests
                      + (known ? $"{geyser.configuration.GetAverageEmission() * 1000f:0} g/s on average over its life" : "not analysed"));
                 // Between eruptions all is cool there: only what it gives counts against what a machine bears.
                 int mouth = Grid.CellAbove(Grid.PosToCell(geyser));
-                foreach (BuildingComplete machine in Components.BuildingCompletes.Items.Where(b => b != null && b.GetMyWorldId() == world.id && b.Def.Overheatable && b.GetComponent<Overheatable>() != null))
+                foreach (BuildingComplete machine in Components.BuildingCompletes.Items.Where(b => b != null && b.creationTime > 0f && b.GetMyWorldId() == world.id && b.Def.Overheatable && b.GetComponent<Overheatable>() != null))
                 {
                     int cell = Grid.PosToCell(machine.gameObject);
                     float limit = machine.GetComponent<Overheatable>().OverheatTemperature;

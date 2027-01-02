@@ -8,6 +8,8 @@ The order is the molar mass in the game's data, not real-life intuition: hydroge
 (16.04), steam (18), sour gas (19), chlorine (34), carbon dioxide (44). So natural gas lies *under* oxygen, on the
 floor of whoever lives there, although one expects it to rise.
 
+- The gas plan of a base is one thing: an open column of permeable floors and ceilings, a pit below it for carbon dioxide, a free space above the
+  living storeys for stray hydrogen, where it bothers nobody (a pump there later: it is fuel).
 - Floors in living areas let gas through: Airflow Tiles (gas only, water stays), or Mesh Tiles (water falls through too). The
   way down must be continuous to a low place where the gas may collect; one open floor over a solid one only moves the
   layer a storey down. Natural gas and hydrogen get a pump where they collect: they are fuel.
@@ -61,6 +63,16 @@ They pay for entering: nobody has to stop. Reserve: a Park Sign, 4 wild plants, 
 
 Soggy feet cost 5 % stress and 10 % stamina a cycle, a soaking twice that, for everybody who passes. Mop, find the leak, keep
 no open liquid above a way. Polluted water first: its polluted oxygen goes into pumps and rots the food beside it.
+
+## Polluted oxygen
+
+Two levels. With Slimelung germs it is urgent: they double in it every 300 s (in oxygen they die off) and people fall ill. Without germs, the usual
+case, it is a nuisance: after 1 kg of it, 10 s of breathing, a Duplicant coughs, and for 120 s breathes 30 g/s more; and food rots
+faster. Clean that when nothing presses. Breathing it is always better than having nothing to breathe.
+
+Stop the source first (bottles,
+Polluted Dirt, Slime, puddles). Then Deodorizers, where it collects or comes in: each turns 100 g/s of it, one Duplicant's breath, and 133 g/s
+of sand or another filter (80 kg a cycle) into 90 g/s of oxygen and clay, for 5 W. Count them against the kilograms, and the filter in stock.
 
 ## What gives off gas
 
