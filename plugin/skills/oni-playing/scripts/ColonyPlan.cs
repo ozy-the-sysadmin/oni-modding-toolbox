@@ -19,7 +19,7 @@ namespace OniTests
     ///   fill Id x,y,w,h [material]                     tiles or ladders
     ///   line Id x,y x,y [x,y ...] [material]           pipe, wire or rail along straight runs, joined
     ///   grid x,y ... end                               rows of characters, the last row at y; "key c dig" or "key c Id [material]" first
-    ///   uproot x,y,w,h [PlantId]                       every plant there that can be reached
+    ///   uproot x,y,w,h [PlantId]                       every wild plant there that can be reached
     ///   dig x,y,w,h Dirt                               only the cells of that element
     ///   harvest x,y,w,h                                every crop plant there, whenever it is ripe
     ///   uproot x,y | harvest x,y | deconstruct x,y | cancel x,y,w,h | sweep x,y,w,h | mop x,y,w,h
@@ -64,7 +64,7 @@ namespace OniTests
         private static int _line;
 
         /// <summary>What has cost a colony days each time it was passed over.</summary>
-        private static readonly string[] Grave = { "opens the wall", "and BURY", "the floor of a way in use goes", "is let out", "one cell high" };
+        private static readonly string[] Grave = { "opens the wall", "and BURY", "can they still get to", "is let out", "one cell high" };
 
         public static IEnumerator Run(string arg, StringBuilder output)
         {
@@ -135,6 +135,7 @@ namespace OniTests
                 .Where(b => b != null && b.GetMyWorldId() == ClusterManager.Instance.activeWorldId).Distinct().ToList();
             CheckPower(all);
             CheckPorts(all);
+            CheckLines(all);
             CheckSeeds();
             output.Append(_check ? "CHECK, nothing ordered\n" : "ORDERED\n");
             output.Append(string.Join(", ", Counts.Select(c => $"{c.Value} {c.Key}"))).Append('\n');
@@ -286,7 +287,7 @@ namespace OniTests
             if (lost.Count > 0)
             {
                 List<string> beside = lost.SelectMany(c => Enumerable.Range(-4, 9).Select(x => Grid.OffsetCell(c, x, 1))).Where(c => Grid.IsValidCell(c) && Grid.Objects[c, (int)ObjectLayer.Building] != null)
-                    .Select(c => Grid.Objects[c, (int)ObjectLayer.Building]).Distinct().Where(b => b.GetComponent<Workable>() != null).Select(b => $"{Plain(b.GetProperName())} {Where(Grid.PosToCell(b))}").ToList();
+                    .Select(c => Grid.Objects[c, (int)ObjectLayer.Building]).Distinct().Where(b => b.GetComponent<Building>() != null && b.GetComponent<Ladder>() == null && b.GetComponent<Workable>() != null).Select(b => $"{Plain(b.GetProperName())} {Where(Grid.PosToCell(b))}").ToList();
                 Problems.Add($"the floor of a way in use goes: {string.Join(" ", lost.Take(6).Select(Where))}{(beside.Count > 0 ? "; can they still get to " + string.Join(", ", beside.Take(5)) + "?" : "")}");
             }
         }
@@ -297,7 +298,7 @@ namespace OniTests
             foreach (GameObject made in Made.Where(m => m != null))
             {
                 Building site = made.GetComponent<Building>();
-                if (site != null && site.Def.ObjectLayer == ObjectLayer.FoundationTile)
+                if (site != null && site.Def.IsFoundation)
                     continue;
                 foreach (int cell in (site == null ? new[] { Grid.PosToCell(made) } : site.PlacementCells).Where(c => Grid.Solid[c] && !Grid.Foundation[c]))
                 {
@@ -392,6 +393,51 @@ namespace OniTests
             foreach (var shared in all.Concat(planned).Distinct().SelectMany(b => Ends(b).Select(end => (end, b))).GroupBy(e => e.end))
                 if (shared.Select(e => Grid.PosToCell(e.b)).Distinct().Count() > 1 && shared.Any(e => planned.Contains(e.b)))
                     Problems.Add($"{string.Join(" and ", shared.Select(e => $"{Plain(e.b.Def.Name)} at {Where(Grid.PosToCell(e.b))}"))} both have a {shared.Key.pipe} pipe end at {Where(shared.Key.cell)}: leave a cell between them");
+        }
+
+        /// <summary>A new pipe that touches another joins it; an automation wire that passes a control input commands that machine too.</summary>
+        private static void CheckLines(List<Building> all)
+        {
+            List<Building> here = all.Concat(Made.Where(m => m != null).Select(m => m.GetComponent<Building>()).Where(b => b != null)).Distinct().ToList();
+            foreach ((ObjectLayer layer, ConduitType type) in new[] { (ObjectLayer.LiquidConduit, ConduitType.Liquid), (ObjectLayer.GasConduit, ConduitType.Gas) })
+            {
+                Dictionary<int, KAnimGraphTileVisualizer> pipes = new Dictionary<int, KAnimGraphTileVisualizer>();
+                foreach (Building pipe in here.Where(b => b.Def.ObjectLayer == layer && b.GetComponent<KAnimGraphTileVisualizer>() != null))
+                    pipes[Grid.PosToCell(pipe)] = pipe.GetComponent<KAnimGraphTileVisualizer>();
+                ConduitFlow flow = Conduit.GetFlowManager(type);
+                HashSet<int> seen = new HashSet<int>();
+                foreach (int first in pipes.Where(p => Made.Contains(p.Value.gameObject) || Joined.ContainsKey(p.Value)).Select(p => p.Key).ToList())
+                {
+                    Dictionary<Tag, int> carries = new Dictionary<Tag, int>();
+                    Queue<int> next = new Queue<int>(new[] { first });
+                    HashSet<int> net = new HashSet<int>();
+                    while (next.Count > 0)
+                    {
+                        int cell = next.Dequeue();
+                        if (!pipes.TryGetValue(cell, out KAnimGraphTileVisualizer pipe) || !seen.Add(cell))
+                            continue;
+                        net.Add(cell);
+                        if (flow.HasConduit(cell) && flow.GetContents(cell) is ConduitFlow.ConduitContents inside && inside.mass > 0.01f)
+                            carries[ElementLoader.FindElementByHash(inside.element).tag] = cell;
+                        foreach ((UtilityConnections side, int beside) in new[] { (UtilityConnections.Left, Grid.CellLeft(cell)), (UtilityConnections.Right, Grid.CellRight(cell)), (UtilityConnections.Up, Grid.CellAbove(cell)), (UtilityConnections.Down, Grid.CellBelow(cell)) })
+                            if ((pipe.Connections & side) != 0)
+                                next.Enqueue(beside);
+                    }
+                    foreach (Building user in here.Where(b => b.Def.InputConduitType == type && net.Contains(b.GetUtilityInputCell())))
+                        if (user.GetComponent<ConduitConsumer>() is ConduitConsumer wants && wants.capacityTag != GameTags.Any && ElementLoader.GetElement(wants.capacityTag) != null)
+                            carries[wants.capacityTag] = user.GetUtilityInputCell();
+                    if (carries.Count > 1)
+                        Problems.Add($"one pipe system for {string.Join(" and ", carries.Select(c => $"{Plain(c.Key.ProperName())} ({Where(c.Value)})"))}: they mix and break the machines; cross with a bridge: {Where(first)}");
+                }
+            }
+            HashSet<int> wires = new HashSet<int>(Made.Where(m => m != null && m.GetComponent<Building>()?.Def.ObjectLayer == ObjectLayer.LogicWire).Select(m => Grid.PosToCell(m)));
+            foreach (Building site in here.Where(b => b.GetComponent<LogicPorts>()?.inputPortInfo != null))
+                foreach (LogicPorts.Port port in site.GetComponent<LogicPorts>().inputPortInfo)
+                {
+                    int cell = Grid.OffsetCell(Grid.PosToCell(site), site.GetComponent<Rotatable>()?.GetRotatedCellOffset(port.cellOffset) ?? port.cellOffset);
+                    if (wires.Contains(cell))
+                        Problems.Add($"the automation wire commands {Plain(site.Def.Name)} at {Where(Grid.PosToCell(site))}: without a green signal it stands still; meant? {Where(cell)}");
+                }
         }
 
         /// <summary>A seed lying loose is planted elsewhere by Pips or forgotten: a place for it comes first.</summary>
@@ -489,7 +535,7 @@ namespace OniTests
                     {
                         HashSet<int> patch = new HashSet<int>(Cells(w[1]));
                         foreach (Uprootable one in Components.Uprootables.Items.Where(u => u != null && patch.Contains(Grid.PosToCell(u.gameObject)) && Grid.IsVisible(Grid.PosToCell(u.gameObject))
-                                     && (w.Length < 3 || u.PrefabID().Name == w[2]) && MinionGroupProber.Get().IsReachable(u)).ToList())
+                                     && (w.Length < 3 || u.PrefabID().Name == w[2]) && u.GetComponent<ReceptacleMonitor>()?.Replanted != true && MinionGroupProber.Get().IsReachable(u)).ToList())
                             Command(new[] { "uproot", Where(Grid.PosToCell(one.gameObject)) });
                         return;
                     }
@@ -613,6 +659,7 @@ namespace OniTests
                     {
                         if (plot.GetActiveRequest != null) plot.CancelActiveRequest();
                         plot.CreateOrder(w[2], Tag.Invalid);
+                        SetPriority(plot.gameObject);
                         if (plot.GetActiveRequest == null) Problem($"the plot at {w[1]} takes no {w[2]}: something is in the way above it");
                     });
                     return;
