@@ -230,7 +230,9 @@ namespace OniTests
         /// <summary>Liquid let go by a dig runs onto the digger and can close the only way out.</summary>
         private static void CheckOpenedLiquids()
         {
-            foreach (int cell in Made.Where(m => m != null && m.GetComponent<Building>() == null).Select(m => Grid.PosToCell(m)).Where(c => Grid.Solid[c]))
+            // A pipe or a wire through rock digs that rock out as well; a tile closes the cell again.
+            foreach (int cell in Made.Where(m => m != null && m.GetComponent<Building>()?.Def.ObjectLayer != ObjectLayer.FoundationTile)
+                         .SelectMany(m => m.GetComponent<Building>() is Building site ? site.PlacementCells : new[] { Grid.PosToCell(m) }).Where(c => Grid.Solid[c] && !Grid.Foundation[c]).Distinct())
                 foreach (int next in new[] { Grid.CellAbove(cell), Grid.CellLeft(cell), Grid.CellRight(cell) })
                     if (Grid.IsValidCell(next) && Grid.IsVisible(next) && Grid.Element[next].IsLiquid && Grid.Mass[next] > 100f)
                     {

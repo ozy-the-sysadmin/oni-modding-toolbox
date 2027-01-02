@@ -251,6 +251,21 @@ The "expected" part is what makes the next survey useful.
 - Sending many to a place over 4 kg of gas a cell: their eardrums pop, and it is stress for a cycle. Or through water,
   each time.
 - Taking a small bladder ("Relieve Self" outside the break) for a lack of toilets: give that Duplicant other hours.
+- Ending a water loop in a vent, or joining it to the main. The one throws its reserve away, the other gives it to whoever drinks
+  first, and sink or skimmer stand dry while they read "ready". A closed loop is filled once and then cut off. Otherwise one
+  line: pump, through a bridge into the cleaned water, toilets, then the farm, which drinks what is left.
+- Plumbing by eye: pipes that touch join, clean and dirty too; a bridge has a direction (upwards is `R270`).
+- Believing "ready". A skimmer with carbon dioxide around it that takes 0 kg, a battery at 0 with its generator off: look at
+  what the machine did, not at its light. Carbon dioxide is taken where it lies, at the lowest point, not on the machine floor.
+- Leaving settings as they come out of the box: a Smart Battery calls for power at 0 %, so the lights go out first (40 and 90 is
+  better), and every finished building stands at priority 5 whatever its order had.
+- Cooking all that grows. 70,000 kcal of bars rotted in a colony that ate 10,000 a cycle. Cook for two or three days and
+  turn the rest into food that keeps.
+- Researching because the desk is free. The Research Station eats 50 kg of dirt a point, more than forty Mealwoods in a day.
+- Draining or pumping a lake without looking at the pump again: the level sinks past it weeks later.
+- Giving meals one hour. Toilet, washing and a shower come first; two Duplicants in a group to each toilet, and three
+  free hours before sleep.
+- Exchanging a farm tile under a plant: the plant goes with the tile. Grow it out first, or build the new row beside it.
 - Planning with a geyser, a metal or a research it does not have yet, without saying so.
 
 ## Sources
