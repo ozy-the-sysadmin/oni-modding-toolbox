@@ -32,6 +32,7 @@ namespace OniTests
                 Line($"\n=== world {world.id} {world.GetProperName()}: {dupes.Count} Duplicants");
                 Part("warnings", () => Warnings(world));
                 Part("air", () => Air(world, dupes));
+                Part("one more Duplicant", () => OneMore(world, dupes));
                 Part("food", () => Food(world, dupes));
                 Part("crops", () => Crops(world));
                 Part("power", () => Power(world));
@@ -89,6 +90,8 @@ namespace OniTests
                 Line($"  lowest breath {breath.Min(a => a.value / a.GetMax() * 100f):0} %");
             float need = dupes.Select(d => d.GetComponent<OxygenBreather>()).Where(b => b != null).Sum(b => b.ConsumptionRate);
             float made = 0f;
+            s_couldMake = 0f;
+            int full = 0;
             List<(string what, float rate)> sources = new List<(string, float)>();
             foreach (ElementConverter converter in UnityEngine.Object.FindObjectsByType<ElementConverter>(FindObjectsSortMode.None))
             {
@@ -108,6 +111,10 @@ namespace OniTests
                 else if (converter.GetComponent<Operational>() is Operational operational && !operational.IsActive)
                     state = "NOT running" + (converter.GetComponent<KSelectable>()?.GetStatusItemGroup() is StatusItemGroup group
                         ? ": " + string.Join(", ", Entries(group).Where(e => e.item != null && (e.item.notificationType == NotificationType.Bad || e.item.notificationType == NotificationType.BadMinor)).Select(e => e.GetName()).Distinct()) : "");
+                if (state.Contains("Max Gas Pressure"))
+                    full++;
+                if (!state.Contains("STOPPED") && !state.Contains("No Power") && !state.Contains("No Liquid") && !state.Contains("Waiting For"))
+                    s_couldMake += rate;
                 if (state.EndsWith("running") && !state.StartsWith("NOT"))
                     made += rate;
                 sources.Add(($"{converter.GetProperName()}: {rate * 1000f:0} g/s each, {state}", rate));
@@ -115,6 +122,11 @@ namespace OniTests
             foreach (IGrouping<string, (string what, float rate)> same in sources.GroupBy(x => x.what))
                 Line($"  {same.Count()} {same.Key}");
             Line($"  breathed {need * 1000f:0} g/s, made now {made * 1000f:0} g/s (plants: when they get enough gas)");
+            ReportManager.DailyReport day = ReportManager.Instance.YesterdaysReport;
+            if (day != null)
+                Line($"  whole colony, all of yesterday: {day.GetEntry(ReportManager.ReportType.OxygenCreated).Positive / Cycle * 1000f:0} g/s made, {-day.GetEntry(ReportManager.ReportType.OxygenCreated).Negative / Cycle * 1000f:0} g/s breathed");
+            if (full > 0 && TrackerTool.Instance.GetWorldTracker<BreathabilityTracker>(world.id).GetCurrentValue() < 80f)
+                Line($"  {full} oxygen machines stand still because their own room is full while Duplicants lack air elsewhere: MOVE the oxygen (pump, pipe, vents), do not make more");
             foreach (IGrouping<Element, int> gas in Enumerable.Range(0, Grid.CellCount).Where(c => Grid.WorldIdx[c] == world.id && Grid.IsVisible(c) && Grid.Element[c].IsGas && MinionGroupProber.Get().IsReachable(c))
                          .GroupBy(c => Grid.Element[c]).OrderByDescending(g => g.Sum(c => Grid.Mass[c])).Take(5))
                 Line($"  where Duplicants can go: {gas.Key.name} {Mass(gas.Sum(c => Grid.Mass[c]))} in {gas.Count()} cells, lowest at y {gas.Min(c => Grid.CellRow(c))}, highest at y {gas.Max(c => Grid.CellRow(c))}");
@@ -141,6 +153,21 @@ namespace OniTests
                 yield return entry;
         }
 
+        private static float s_couldMake;
+
+        /// <summary>A newcomer is paid out of what is made every cycle, not out of the stock.</summary>
+        private static void OneMore(WorldContainer world, List<MinionIdentity> dupes)
+        {
+            float kcal = Components.Crops.Items.Where(c => c != null && c.GetMyWorldId() == world.id && MinionGroupProber.Get().IsReachable(Grid.PosToCell(c)) && c.GetComponent<WiltCondition>()?.IsWilting() != true)
+                .Sum(c => c.cropVal.products.Sum(p => EdiblesManager.TryGetFoodInfo(p.cropId, out EdiblesManager.FoodInfo food) ? food.CaloriesPerUnit / 1000f * p.quantity : 0f) * Cycle / c.cropVal.cropDuration * (Planted(c) ? 1f : WildGrowth));
+            int n = dupes.Count + 1;
+            float eat = n * 1000f * MinionIdentity.GetCalorieBurnMultiplier(), breathe = n * 100f;
+            bool Here(KMonoBehaviour k) => k != null && k.GetMyWorldId() == world.id;
+            int beds = Components.BuildingCompletes.Items.Count(b => Here(b) && b.GetComponent<KPrefabID>().HasTag(RoomConstraints.ConstraintTags.BedType));
+            string Judge(bool ok) => ok ? "covers" : "DOES NOT COVER";
+            Line($"  food growing within reach {kcal:0} kcal a cycle raw {Judge(kcal >= eat)} {n} ({eat:0}); oxygen that can be made {s_couldMake * 1000f:0} g/s {Judge(s_couldMake * 1000f >= breathe)} {n} ({breathe:0}); beds {beds} {Judge(beds >= n)} {n}");
+        }
+
         private static void Food(WorldContainer world, List<MinionIdentity> dupes)
         {
             List<AmountInstance> calories = dupes.Select(d => Db.Get().Amounts.Calories.Lookup(d.gameObject)).Where(a => a != null).ToList();
@@ -150,6 +177,12 @@ namespace OniTests
                 Line($"  stock not measured yet: let the game run a few seconds; need {need:0} kcal a cycle");
             else
                 Line($"  {stock:0} kcal, {(need > 0f ? stock / need : 0f):0.0} cycles at {need:0} kcal a cycle; {Trend(TrackerTool.Instance.GetWorldTracker<KCalTracker>(world.id), 1000f, "kcal")}");
+            float all = Components.Edibles.Items.Where(e => e != null && e.GetMyWorldId() == world.id && MinionGroupProber.Get().IsReachable(Grid.PosToCell(e))).Sum(e => e.Calories) / 1000f;
+            if (all > stock + 100f)
+                Line($"  with what lies loose in reach: {all:0} kcal");
+            ReportManager.DailyReport day = ReportManager.Instance.YesterdaysReport;
+            if (day != null)
+                Line($"  yesterday: {day.GetEntry(ReportManager.ReportType.CaloriesCreated).Positive / 1000f:0} kcal harvested or cooked, {-day.GetEntry(ReportManager.ReportType.CaloriesCreated).Negative / 1000f:0} eaten or cooked with");
             if (calories.Count > 0)
                 Line($"  hungriest Duplicant has {calories.Min(a => a.value) / 1000f:0} kcal left inside");
         }

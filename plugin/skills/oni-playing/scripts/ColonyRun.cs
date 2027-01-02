@@ -12,7 +12,7 @@ namespace OniTests
     /// <summary>
     /// Lets the colony run, pauses, and reports what happened meanwhile: each Duplicant over the whole stretch, orders nobody can
     /// carry out, buildings that do not work and why, ground that moved by itself. Argument: "game seconds [speed]" (a cycle is
-    /// 600; 150 is a good stretch; speed 3 unless given, 10 is the game's own fast test speed). Stops early only for what cannot
+    /// 600; 150 is a good stretch; speed 10 unless given, 3 is a player's fastest). Stops early only for what cannot
     /// wait: low breath, starving, badly hurt, a death or arrival, no research, a Printing Pod offer. While somebody is short of breath
     /// it runs 20 seconds at a time, whatever was asked: look at that Duplicant, not at the next project.
     /// </summary>
@@ -21,6 +21,7 @@ namespace OniTests
         private sealed class Track
         {
             public readonly Dictionary<string, float> Did = new Dictionary<string, float>();
+            public readonly Dictionary<Vector2I, float> BadAt = new Dictionary<Vector2I, float>();
             public float Calories, Stress, BadAir, LowestBreath = 100f, Floor;
         }
 
@@ -32,7 +33,7 @@ namespace OniTests
         public static IEnumerator Run(string arg, StringBuilder output)
         {
             string[] w = arg.Split(' ');
-            float seconds = float.Parse(w[0], CultureInfo.InvariantCulture), speed = w.Length > 1 ? float.Parse(w[1], CultureInfo.InvariantCulture) : 3f;
+            float seconds = float.Parse(w[0], CultureInfo.InvariantCulture), speed = w.Length > 1 ? float.Parse(w[1], CultureInfo.InvariantCulture) : 10f;
             float start = GameClock.Instance.GetTime(), last = start;
             HashSet<string> before = new HashSet<string>(Events());
             List<string> dangers = before.Where(e => e.StartsWith("danger")).ToList();
@@ -44,7 +45,7 @@ namespace OniTests
             Dictionary<int, SimHashes> ground = Ground(world);
             float food = Food(world);
             SpeedControlScreen control = SpeedControlScreen.Instance;
-            float usual = control.ultraSpeed;
+            float usual = control.ultraSpeed, began = Time.realtimeSinceStartup;
             List<string> now = new List<string>();
             try
             {
@@ -80,13 +81,17 @@ namespace OniTests
                 output.Append("STOPPED: " + what + "\n");
             foreach (string danger in dangers)
                 output.Append($"{(Events().Contains(danger) ? "STILL IN " : "over: ")}{danger}\n");
+            float real = Time.realtimeSinceStartup - began;
             float ran = Mathf.Max(1f, GameClock.Instance.GetTime() - start);
-            output.Append($"cycle {GameClock.Instance.GetCycle() + 1}, {GameClock.Instance.GetCurrentCycleAsPercentage() * 100f:0} % gone, after {ran:0} s{(breathless ? ": stretches stay short while somebody has no air" : "")}\n");
+            output.Append($"cycle {GameClock.Instance.GetCycle() + 1}, {GameClock.Instance.GetCurrentCycleAsPercentage() * 100f:0} % gone, after {ran:0} s in {real:0} real ones{(breathless ? ": stretches stay short while somebody has no air" : "")}\n");
             foreach (KeyValuePair<MinionIdentity, Track> one in tracks.Where(t => t.Key != null))
                 output.Append(Line(one.Key, one.Value, ran)).Append('\n');
             List<Track> all = tracks.Where(t => t.Key != null).Select(t => t.Value).ToList();
             float Share(string what) => all.Count == 0 ? 0f : all.Sum(t => t.Did.TryGetValue(what, out float s) ? s : 0f) / (ran * all.Count) * 100f;
             output.Append($"Everybody: idle {Share(Plain(Db.Get().ChoreTypes.Idle.Name)):0} %, walking {Share("walking"):0} %, in bad air {all.Sum(t => t.BadAir) / (ran * Mathf.Max(1, all.Count)) * 100f:0} %\n");
+            float bad = all.Sum(t => t.BadAir);
+            if (bad > 0.1f * ran * all.Count)
+                output.Append("Bad air is met around " + string.Join(", ", all.SelectMany(t => t.BadAt).GroupBy(b => b.Key).OrderByDescending(g => g.Sum(b => b.Value)).Take(4).Select(g => $"{g.Key.x},{g.Key.y} ({g.Sum(b => b.Value) / bad * 100f:0} % of it)")) + ": bring air there or take that gas away\n");
             output.Append($"Food in stock: {Food(world):0} kcal ({Food(world) - food:+0;-0;0})\n");
             Section(output, "Out of reach", Stuck(world));
             Section(output, "Not working", Broken(world));
@@ -114,7 +119,12 @@ namespace OniTests
                 track.Did[doing] = (track.Did.TryGetValue(doing, out float t) ? t : 0f) + dt;
                 int cell = Grid.PosToCell(dupe);
                 if (!Grid.Element[Grid.CellAbove(cell)].HasTag(GameTags.Breathable))
+                {
                     track.BadAir += dt;
+                    Grid.CellToXY(cell, out int x, out int y);
+                    Vector2I block = new Vector2I(x / 8 * 8 + 4, y / 8 * 8 + 4);
+                    track.BadAt[block] = (track.BadAt.TryGetValue(block, out float b) ? b : 0f) + dt;
+                }
                 if (chore != null && chore.choreType.Id == "Sleep" && Grid.Objects[cell, (int)ObjectLayer.Building]?.GetComponent<Sleepable>() == null)
                     track.Floor += dt;
                 if (Db.Get().Amounts.Breath.Lookup(dupe.gameObject) is Klei.AI.AmountInstance breath)

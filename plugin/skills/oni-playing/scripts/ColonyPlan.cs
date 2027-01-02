@@ -33,8 +33,12 @@ namespace OniTests
     ///   plant x,y SeedId                               in the farm tile or planter there
     ///   store x,y Tag[,Tag ...]                        what the storage there accepts
     ///   recipe x,y RecipeText count                    count -1: for ever
-    ///   research TechId[,TechId ...]                   this and what it needs, now: replaces the queue, as a click does; the lowest tier goes first
+    ///   research [now] TechId[,TechId ...]             with what it needs, added to the queue (the lowest tier goes first); "now" replaces the queue
     ///   skill Name SkillId | job Name ChoreGroupId 0-5
+    ///   schedule Name[,Name ...]|all 1-24[,n ...] Work|Hygene|Sleep|Recreation    those hours; named Duplicants get a schedule of their own
+    ///   door x,y auto|open|locked
+    ///   put x,y Tag                                    an egg in the incubator, a thing on the pedestal there
+    /// Give a dig before the building that goes there: the game refuses a dig where a building is already ordered.
     /// </summary>
     public static class ColonyPlan
     {
@@ -45,6 +49,8 @@ namespace OniTests
         private static readonly Dictionary<string, int> Counts = new Dictionary<string, int>();
         /// <summary>Cells an earlier line of the plan cancels: when checking, the old order still stands there.</summary>
         private static readonly HashSet<int> Cancelled = new HashSet<int>();
+        /// <summary>Seeds the plan's uprooted plants will drop.</summary>
+        private static readonly List<Tag> Uprooted = new List<Tag>();
         private static Dictionary<Tag, float> _ground;
         private static bool _check;
         private static int _priority;
@@ -58,7 +64,7 @@ namespace OniTests
                 output.Append("argument: check <file> or do <file>");
                 yield break;
             }
-            Made.Clear(); Problems.Clear(); Needed.Clear(); Joined.Clear(); Counts.Clear(); Cancelled.Clear(); _ground = null;
+            Made.Clear(); Problems.Clear(); Uprooted.Clear(); Needed.Clear(); Joined.Clear(); Counts.Clear(); Cancelled.Clear(); _ground = null;
             _check = parts[0] == "check";
             _priority = 5;
             bool paused = Kit.Paused;
@@ -99,11 +105,19 @@ namespace OniTests
             CheckFallingRoofs();
             CheckUndugSites();
             CheckOpenedLiquids();
+            CheckOpenedRooms();
+            CheckHardness();
+            List<Building> all = Components.BuildingCompletes.Items.Select(b => (Building)b).Concat(UnityEngine.Object.FindObjectsByType<Constructable>(FindObjectsSortMode.None).Select(c => c.GetComponent<Building>()))
+                .Where(b => b != null && b.GetMyWorldId() == ClusterManager.Instance.activeWorldId).Distinct().ToList();
+            CheckPower(all);
+            CheckPorts(all);
+            CheckSeeds();
             output.Append(_check ? "CHECK, nothing ordered\n" : "ORDERED\n");
             output.Append(string.Join(", ", Counts.Select(c => $"{c.Value} {c.Key}"))).Append('\n');
             output.Append("materials: " + string.Join(", ", Needed.Select(n => $"{n.Key} {n.Value:0} kg"))).Append('\n');
-            foreach (IGrouping<string, string> problem in Problems.GroupBy(p => p))
-                output.Append($"PROBLEM {problem.Key}\n");
+            // The same complaint about many cells is one line.
+            foreach (IGrouping<string, (string text, string cell)> problem in Problems.Distinct().Select(p => System.Text.RegularExpressions.Regex.Match(p, @"^(.*) (\d+,\d+)$")  is { Success: true } m ? (m.Groups[1].Value, m.Groups[2].Value) : (p, "")).GroupBy(p => p.Item1))
+                output.Append($"PROBLEM {problem.Key} {string.Join(" ", problem.Take(5).Select(p => p.cell))}{(problem.Count() > 5 ? $" and {problem.Count() - 5} more" : "")}\n");
             if (_check)
             {
                 foreach (KeyValuePair<KAnimGraphTileVisualizer, UtilityConnections> joined in Joined)
@@ -163,11 +177,11 @@ namespace OniTests
             foreach (int cell in Made.Where(m => m != null && m.GetComponent<Building>() == null).Select(m => Grid.PosToCell(m)).Where(c => Grid.Solid[c]))
             {
                 int roof = Grid.CellAbove(cell);
-                if (Grid.IsValidCell(roof) && Grid.Solid[roof] && Grid.Element[roof].IsUnstable && Grid.Objects[roof, (int)ObjectLayer.FoundationTile] == null
+                if (Grid.IsValidCell(roof) && Grid.IsVisible(roof) && Grid.Solid[roof] && Grid.Element[roof].IsUnstable && Grid.Objects[roof, (int)ObjectLayer.FoundationTile] == null
                     && Grid.Objects[roof, (int)ObjectLayer.DigPlacer] == null)
                 {
                     int height = 1;
-                    while (Grid.IsValidCell(roof + height * Grid.WidthInCells) && Grid.Solid[roof + height * Grid.WidthInCells] && Grid.Element[roof + height * Grid.WidthInCells].IsUnstable)
+                    while (Grid.IsValidCell(roof + height * Grid.WidthInCells) && Grid.IsVisible(roof + height * Grid.WidthInCells) && Grid.Solid[roof + height * Grid.WidthInCells] && Grid.Element[roof + height * Grid.WidthInCells].IsUnstable)
                         height++;
                     HashSet<string> below = new HashSet<string>();
                     int fall = Grid.CellBelow(cell);
@@ -185,7 +199,7 @@ namespace OniTests
         {
             foreach (Building site in Made.Where(m => m != null).Select(m => m.GetComponent<Building>()).Where(b => b != null && b.Def.ObjectLayer == ObjectLayer.Building))
                 if (site.PlacementCells.FirstOrDefault(c => Grid.Solid[c] && !Grid.Foundation[c] && Grid.Objects[c, (int)ObjectLayer.DigPlacer] == null) is int cell && cell != 0)
-                    Problems.Add($"{Plain(site.Def.Name)} at {Where(Grid.PosToCell(site.gameObject))} stands in undug ground ({Where(cell)}): order the dig as well");
+                    Problems.Add($"{Plain(site.Def.Name)} at {Where(Grid.PosToCell(site.gameObject))} stands in undug ground ({Where(cell)}): order the dig in an earlier line");
         }
 
         /// <summary>Liquid let go by a dig runs onto the digger and can close the only way out.</summary>
@@ -198,6 +212,120 @@ namespace OniTests
                         Problems.Add($"dig at {Where(cell)} lets the {Plain(Grid.Element[next].name)} at {Where(next)} out: where does the digger stand, what does it breathe, how does it leave?");
                         break;
                     }
+        }
+
+        /// <summary>A pipe, a wire or a dig through the natural wall of a room takes that wall away: no room any more, and its gas mixes.</summary>
+        private static void CheckOpenedRooms()
+        {
+            foreach (GameObject made in Made.Where(m => m != null))
+            {
+                Building site = made.GetComponent<Building>();
+                if (site != null && site.Def.ObjectLayer == ObjectLayer.FoundationTile)
+                    continue;
+                foreach (int cell in (site == null ? new[] { Grid.PosToCell(made) } : site.PlacementCells).Where(c => Grid.Solid[c] && !Grid.Foundation[c]))
+                {
+                    List<CavityInfo> sides = new[] { Grid.CellAbove(cell), Grid.CellBelow(cell), Grid.CellLeft(cell), Grid.CellRight(cell) }
+                        .Where(c => Grid.IsValidCell(c) && Grid.IsVisible(c) && !Grid.Solid[c]).Select(c => Game.Instance.roomProber.GetCavityForCell(c)).Where(c => c != null).Distinct().ToList();
+                    Room room = sides.Select(c => c.room).FirstOrDefault(r => r != null && r.roomType != Db.Get().RoomTypes.Neutral);
+                    if (sides.Count > 1 && room != null)
+                        Problems.Add($"{(site == null ? "dig" : Plain(site.Def.Name))} at {Where(cell)} opens the wall of the {Plain(room.GetProperName())}: a tile has to close it again");
+                }
+            }
+        }
+
+        /// <summary>Ground too hard for everybody's skills, in digs and under buildings: such an order stays for ever.</summary>
+        private static void CheckHardness()
+        {
+            foreach (IGrouping<Element, int> rock in Made.Where(m => m != null).SelectMany(m => m.GetComponent<Building>() is Building site ? site.PlacementCells : new[] { Grid.PosToCell(m) })
+                         .Where(c => Grid.Solid[c] && !Grid.Foundation[c]).Distinct().GroupBy(c => Grid.Element[c]))
+            {
+                int hardness = rock.Key.hardness;
+                string perk = hardness >= 251 ? Db.Get().SkillPerks.CanDigRadioactiveMaterials.Id : hardness >= 200 ? Db.Get().SkillPerks.CanDigSuperDuperHard.Id
+                    : hardness >= 150 ? Db.Get().SkillPerks.CanDigNearlyImpenetrable.Id : hardness >= 50 ? Db.Get().SkillPerks.CanDigVeryFirm.Id : null;
+                if (perk != null && !Kit.Dupes().Any(d => d.GetComponent<MinionResume>()?.HasPerk(perk) == true))
+                    Problems.Add($"{rock.Count()} cells of {Plain(rock.Key.name)} ({string.Join(" ", rock.Take(4).Select(Where))}{(rock.Count() > 4 ? " ..." : "")}) cannot be dug: hardness {hardness} needs the skill {string.Join(" or ", Db.Get().Skills.GetSkillsWithPerk(perk).Select(s => s.Id))}, which nobody has");
+            }
+        }
+
+        /// <summary>Every circuit the plan adds a consumer to: what it asks for with everything on, against its generators and its weakest wire.</summary>
+        private static void CheckPower(List<Building> all)
+        {
+            Dictionary<int, int> bridges = new Dictionary<int, int>();
+            foreach (Building bridge in all)
+                if (bridge.GetComponent<WireUtilityNetworkLink>() is WireUtilityNetworkLink link)
+                {
+                    link.GetCells(out int one, out int two);
+                    bridges[one] = two;
+                    bridges[two] = one;
+                }
+            HashSet<int> looked = new HashSet<int>();
+            foreach (Building consumer in Made.Where(m => m != null).Select(m => m.GetComponent<Building>()).Where(b => b != null && b.Def.RequiresPowerInput))
+            {
+                int start = consumer.GetPowerInputCell();
+                if (looked.Contains(start))
+                    continue;
+                HashSet<int> net = new HashSet<int> { start };
+                Queue<int> open = new Queue<int>(net);
+                float wire = float.MaxValue;
+                while (open.Count > 0)
+                {
+                    int cell = open.Dequeue();
+                    List<int> next = new List<int>();
+                    if (bridges.TryGetValue(cell, out int far))
+                        next.Add(far);
+                    if (Grid.Objects[cell, (int)ObjectLayer.Wire] is GameObject piece && piece != null && piece.GetComponent<KAnimGraphTileVisualizer>() is KAnimGraphTileVisualizer joins)
+                    {
+                        if (piece.GetComponent<Building>().Def.BuildingComplete.GetComponent<Wire>() is Wire kind)
+                            wire = Mathf.Min(wire, Wire.GetMaxWattageAsFloat(kind.MaxWattageRating));
+                        if ((joins.Connections & UtilityConnections.Left) != 0) next.Add(Grid.CellLeft(cell));
+                        if ((joins.Connections & UtilityConnections.Right) != 0) next.Add(Grid.CellRight(cell));
+                        if ((joins.Connections & UtilityConnections.Up) != 0) next.Add(Grid.CellAbove(cell));
+                        if ((joins.Connections & UtilityConnections.Down) != 0) next.Add(Grid.CellBelow(cell));
+                    }
+                    foreach (int cell2 in next.Where(net.Add))
+                        open.Enqueue(cell2);
+                }
+                looked.UnionWith(net);
+                string what = $"{Plain(consumer.Def.Name)} at {Where(Grid.PosToCell(consumer))}";
+                if (Grid.Objects[start, (int)ObjectLayer.Wire] == null)
+                {
+                    Problems.Add($"power: {what} has no wire at its plug {Where(start)}");
+                    continue;
+                }
+                float asks = all.Where(b => b.Def.RequiresPowerInput && net.Contains(b.GetPowerInputCell())).Sum(b => b.Def.EnergyConsumptionWhenActive);
+                List<Building> makers = all.Where(b => b.Def.RequiresPowerOutput && net.Contains(b.GetPowerOutputCell())).ToList();
+                float gives = makers.Sum(b => b.Def.GeneratorWattageRating);
+                int cranks = makers.Count(b => b.Def.PrefabID == "ManualGenerator");
+                if (asks > gives)
+                    Problems.Add($"power: on the circuit of {what} everything together asks for {asks:0} W, the generators give {gives:0} W{(cranks > 0 ? $" ({cranks} of them by hand, only while a Duplicant runs)" : "")}");
+                if (asks > wire)
+                    Problems.Add($"power: the circuit of {what} asks for {asks:0} W, its weakest wire carries {wire:0} W");
+            }
+        }
+
+        /// <summary>Two buildings with a pipe end in the same cell, which the game takes as an order and then never connects.</summary>
+        private static void CheckPorts(List<Building> all)
+        {
+            IEnumerable<(ConduitType pipe, int cell)> Ends(Building b)
+            {
+                if (b.Def.InputConduitType != ConduitType.None) yield return (b.Def.InputConduitType, b.GetUtilityInputCell());
+                if (b.Def.OutputConduitType != ConduitType.None) yield return (b.Def.OutputConduitType, b.GetUtilityOutputCell());
+            }
+            HashSet<Building> planned = new HashSet<Building>(Made.Where(m => m != null).Select(m => m.GetComponent<Building>()).Where(b => b != null));
+            foreach (var shared in all.Concat(planned).Distinct().SelectMany(b => Ends(b).Select(end => (end, b))).GroupBy(e => e.end))
+                if (shared.Select(e => e.b).Distinct().Count() > 1 && shared.Any(e => planned.Contains(e.b)))
+                    Problems.Add($"{string.Join(" and ", shared.Select(e => $"{Plain(e.b.Def.Name)} at {Where(Grid.PosToCell(e.b))}"))} both have a {shared.Key.pipe} pipe end at {Where(shared.Key.cell)}: leave a cell between them");
+        }
+
+        /// <summary>A seed lying loose is planted elsewhere by Pips or forgotten: a place for it comes first.</summary>
+        private static void CheckSeeds()
+        {
+            if (Uprooted.Count == 0)
+                return;
+            int plots = UnityEngine.Object.FindObjectsByType<PlantablePlot>(FindObjectsSortMode.None).Count(p => p.GetMyWorldId() == ClusterManager.Instance.activeWorldId && p.GetComponent<BuildingComplete>() != null
+                && p.Occupant == null && p.GetActiveRequest == null && MinionGroupProber.Get().IsReachable(Grid.PosToCell(p)));
+            if (plots < Uprooted.Count)
+                Problems.Add($"{Uprooted.Count} plants to uproot ({string.Join(", ", Uprooted.GroupBy(t => t.Name).Select(g => $"{g.Count()} {g.Key}"))}) but only {plots} finished planters free: build those first, or Pips take the seeds");
         }
 
         private static string Plain(string text) => STRINGS.UI.StripLinkFormatting(text);
@@ -283,7 +411,8 @@ namespace OniTests
                     Uprootable plant = At(CellAt(w[1]), ObjectLayer.Plants, ObjectLayer.Building)?.GetComponent<Uprootable>();
                     if (plant != null && !MinionGroupProber.Get().IsReachable(plant)) Problem($"nobody can reach {w[1]} now (a way is 2 cells high everywhere)");
                     if (plant == null) Problem("nothing to uproot at " + w[1]);
-                    else Act("to uproot", () => { plant.MarkForUproot(); SetPriority(plant.gameObject); });
+                    else if (plant.GetComponent<SeedProducer>() is SeedProducer seeds && seeds.seedInfo.seedId != null) Uprooted.Add(seeds.seedInfo.seedId);
+                    if (plant != null) Act("to uproot", () => { plant.MarkForUproot(); SetPriority(plant.gameObject); });
                     return;
                 case "harvest":
                     HarvestDesignatable crop = At(CellAt(w[1]), ObjectLayer.Plants, ObjectLayer.Building)?.GetComponent<HarvestDesignatable>();
@@ -400,9 +529,17 @@ namespace OniTests
                     return;
                 case "recipe": Recipe(w); return;
                 case "research":
+                    bool replace = w[1] == "now";
+                    if (replace) w = w.Where((_, i) => i != 1).ToArray();
                     List<Tech> techs = w[1].Split(',').Select(t => Db.Get().Techs.TryGet(t)).ToList();
                     if (techs.Contains(null)) Problem("no such research in: " + w[1]);
                     else if (techs.Any(t => Research.Instance.Get(t)?.IsComplete() == true)) Problem("already researched, in: " + w[1]);
+                    else if (!replace && Research.Instance.GetActiveResearch() != null) Act("research queued", () =>
+                    {
+                        foreach (Tech tech in techs)
+                            Research.Instance.AddTechToQueue(tech);
+                        Research.Instance.SetActiveResearch(techs[0]);
+                    });
                     else Act("research", () =>
                     {
                         // SetActiveResearch alone ignores the tech when something is already queued.
@@ -411,6 +548,20 @@ namespace OniTests
                             Research.Instance.AddTechToQueue(tech);
                         Research.Instance.SetActiveResearch(techs[0]);
                     });
+                    return;
+                case "schedule": Hours(w); return;
+                case "door":
+                    Door door = At(CellAt(w[1]), ObjectLayer.Building, ObjectLayer.FoundationTile)?.GetComponent<Door>();
+                    Door.ControlState state = w[2] == "open" ? Door.ControlState.Opened : w[2] == "locked" ? Door.ControlState.Locked : Door.ControlState.Auto;
+                    if (door == null) Problem("no door at " + w[1]);
+                    else if (door.RequestedState != state) Act("door (a Duplicant turns it)", () => { door.QueueStateChange(state); SetPriority(door.gameObject); });
+                    return;
+                case "put":
+                    SingleEntityReceptacle holder = At(CellAt(w[1]), ObjectLayer.Building)?.GetComponent<SingleEntityReceptacle>();
+                    if (holder == null) Problem("nothing that holds a thing at " + w[1]);
+                    else if (holder.Occupant != null) Problem("already taken: " + w[1]);
+                    else if (ClusterManager.Instance.activeWorld.worldInventory.GetAmount(w[2], false) < 1f) Problem("not in stock: " + w[2]);
+                    else Act("to put there", () => { if (holder.GetActiveRequest != null) holder.CancelActiveRequest(); holder.CreateOrder(w[2], Tag.Invalid); });
                     return;
                 case "skill":
                     MinionResume resume = Dupe(w[1])?.GetComponent<MinionResume>();
@@ -427,6 +578,31 @@ namespace OniTests
                     return;
                 default: Problem("unknown command " + w[0]); return;
             }
+        }
+
+        /// <summary>Hours 1-24 of a schedule. Those named leave the common schedule for one that only they have, a copy of it at first.</summary>
+        private static void Hours(string[] w)
+        {
+            ScheduleGroup group = Db.Get().ScheduleGroups.resources.FirstOrDefault(g => g.Id.Equals(w[3], StringComparison.OrdinalIgnoreCase));
+            if (group == null) { Problem("no such hour: " + w[3] + "; known: " + string.Join(" ", Db.Get().ScheduleGroups.resources.Select(g => g.Id))); return; }
+            List<int> hours = w[2].Split(',').SelectMany(p => p.Contains("-") ? Enumerable.Range(int.Parse(p.Split('-')[0]), int.Parse(p.Split('-')[1]) - int.Parse(p.Split('-')[0]) + 1) : new[] { int.Parse(p) }).ToList();
+            if (hours.Any(h => h < 1 || h > 24)) { Problem("hours go from 1 to 24"); return; }
+            List<Schedulable> who = (w[1] == "all" ? Kit.Dupes() : w[1].Split(',').Select(Dupe).Where(d => d != null).ToList()).Select(d => d.GetComponent<Schedulable>()).ToList();
+            Act("schedule", () =>
+            {
+                ScheduleManager manager = ScheduleManager.Instance;
+                foreach (IGrouping<Schedule, Schedulable> same in who.GroupBy(manager.GetSchedule).ToList())
+                {
+                    Schedule schedule = same.Key;
+                    if (w[1] != "all" && schedule.GetAssigned().Count(r => r.Get() != null) > same.Count())
+                    {
+                        schedule = manager.DuplicateSchedule(same.Key);
+                        schedule.name = w[1];
+                        foreach (Schedulable one in same) { same.Key.Unassign(one); schedule.Assign(one); }
+                    }
+                    foreach (int hour in hours) schedule.SetBlockGroup(hour - 1, group);
+                }
+            });
         }
 
         /// <summary>An order that is not placed on the map: counted when checking, given when doing.</summary>
@@ -479,18 +655,15 @@ namespace OniTests
         {
             if (!Grid.IsValidCell(cell) || !Grid.IsVisible(cell)) { Problem("not seen yet: " + Where(cell)); return; }
             if (!Grid.Solid[cell]) { Count("cells to dig already open"); return; }
-            if (Grid.Foundation[cell]) { Problem($"{Where(cell)} is a built tile: deconstruct it"); return; }
+            if (Grid.Foundation[cell]) { Problem($"a built tile, deconstruct it: {Where(cell)}"); return; }
             if (Grid.Objects[cell, (int)ObjectLayer.DigPlacer] != null)
                 return;
             if (Grid.Element[cell].hardness == byte.MaxValue) { Problem("cannot be dug: " + Where(cell)); return; }
-            int hardness = Grid.Element[cell].hardness;
-            string perk = hardness >= 251 ? Db.Get().SkillPerks.CanDigRadioactiveMaterials.Id : hardness >= 200 ? Db.Get().SkillPerks.CanDigSuperDuperHard.Id
-                : hardness >= 150 ? Db.Get().SkillPerks.CanDigNearlyImpenetrable.Id : hardness >= 50 ? Db.Get().SkillPerks.CanDigVeryFirm.Id : null;
-            if (perk != null && !Kit.Dupes().Any(d => d.GetComponent<MinionResume>()?.HasPerk(perk) == true))
-                Problems.Add($"digging {Grid.Element[cell].tag} needs a skill nobody has");
             GameObject dig = DigTool.PlaceDig(cell);
             if (dig != null)
                 Keep(dig, "digs");
+            else
+                Count("cells to dig where a building is ordered: it digs them itself once its material is there");
         }
 
         private static BuildingDef Def(string id)

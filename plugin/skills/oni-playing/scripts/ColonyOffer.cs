@@ -6,7 +6,8 @@ using UnityEngine;
 
 namespace OniTests
 {
-    /// <summary>The Printing Pod's offer. No argument: what it offers, numbered. "take N": that one. "reject": none.</summary>
+    /// <summary>The Printing Pod's offer. No argument: what it offers, numbered. "take N": that one; a Duplicant is refused when the crops growing and the beds do not cover one more,
+    /// unless "take N anyway" (write down what will feed them). "reject": none.</summary>
     public static class ColonyOffer
     {
         public static IEnumerator Run(string arg, StringBuilder output)
@@ -36,6 +37,13 @@ namespace OniTests
             else if (w[0] == "take")
             {
                 ITelepadDeliverableContainer chosen = offers[int.Parse(w[1]) - 1];
+                string short_ = chosen is CharacterContainer && !w.Contains("anyway") ? Short() : "";
+                if (short_.Length > 0)
+                {
+                    output.Append("NOT taken: " + short_ + ". Take a package, reject, or say \"anyway\" and what will feed them");
+                    screen.Show(false);
+                    yield break;
+                }
                 output.Append("took " + Describe(chosen));
                 if (chosen is CharacterContainer dupe) dupe.SelectDeliverable();
                 else ((CarePackageContainer)chosen).SelectDeliverable();
@@ -48,6 +56,21 @@ namespace OniTests
                     output.Append($"{i + 1}. {Describe(offers[i])}\n");
                 screen.Show(false);
             }
+        }
+
+        /// <summary>What one more Duplicant would lack, counted in what grows each cycle and not in the stock.</summary>
+        private static string Short()
+        {
+            int world = ClusterManager.Instance.activeWorldId, n = Kit.Dupes().Count(d => d.GetMyWorldId() == world) + 1;
+            float grown = Components.Crops.Items.Where(c => c != null && c.GetMyWorldId() == world && MinionGroupProber.Get().IsReachable(Grid.PosToCell(c)) && c.GetComponent<WiltCondition>()?.IsWilting() != true)
+                .Sum(c => c.cropVal.products.Sum(p => EdiblesManager.TryGetFoodInfo(p.cropId, out EdiblesManager.FoodInfo food) ? food.CaloriesPerUnit / 1000f * p.quantity : 0f) * 600f / c.cropVal.cropDuration
+                    * (c.GetComponent<ReceptacleMonitor>()?.Replanted == true ? 1f : TUNING.CROPS.WILD_GROWTH_RATE_MODIFIER));
+            float eaten = n * 1000f * MinionIdentity.GetCalorieBurnMultiplier();
+            int beds = Components.BuildingCompletes.Items.Count(b => b != null && b.GetMyWorldId() == world && b.GetComponent<KPrefabID>().HasTag(RoomConstraints.ConstraintTags.BedType));
+            List<string> lacks = new List<string>();
+            if (grown < eaten) lacks.Add($"{grown:0} kcal grow each cycle, {n} eat {eaten:0}");
+            if (beds < n) lacks.Add($"{beds} beds for {n}");
+            return string.Join("; ", lacks);
         }
 
         private static bool Ready(ITelepadDeliverableContainer c) =>

@@ -21,6 +21,9 @@ namespace OniTests
     {
         private const string Symbols = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
+        /// <summary>The letter each thing got first, kept in a file so that two maps can be compared.</summary>
+        private static Dictionary<string, char> s_symbols;
+
         private const string Lines = "+╴╶─╵┘└┴╷┐┌┬│┤├┼";
 
         public static string Run(string arg)
@@ -127,9 +130,23 @@ namespace OniTests
 
         private static char Symbol(Dictionary<string, char> legend, string name)
         {
-            if (!legend.TryGetValue(name, out char symbol))
-                legend[name] = symbol = legend.Count < Symbols.Length ? Symbols[legend.Count] : '*';
-            return symbol;
+            if (legend.TryGetValue(name, out char symbol))
+                return symbol;
+            string file = Path.Combine(Kit.StateDir, "map-symbols.txt");
+            if (s_symbols == null)
+                s_symbols = File.Exists(file) ? File.ReadAllLines(file).Where(l => l.Length > 2).GroupBy(l => l.Substring(2)).ToDictionary(g => g.Key, g => g.First()[0]) : new Dictionary<string, char>();
+            if (!s_symbols.TryGetValue(name, out symbol) || legend.ContainsValue(symbol))
+            {
+                // Its own letter if free, then any free one, then one this map does not show.
+                char[] wanted = name.Where(char.IsLetter).Take(1).SelectMany(c => new[] { char.ToUpperInvariant(c), char.ToLowerInvariant(c) }).Concat(Symbols).Where(c => Symbols.IndexOf(c) >= 0 && !legend.ContainsValue(c)).ToArray();
+                symbol = wanted.Where(c => !s_symbols.ContainsValue(c)).Concat(wanted).DefaultIfEmpty('*').First();
+                if (!s_symbols.ContainsKey(name))
+                {
+                    s_symbols[name] = symbol;
+                    File.AppendAllText(file, symbol + " " + name + "\n");
+                }
+            }
+            return legend[name] = symbol;
         }
 
         private static string Area(RectInt r, string layer)
@@ -292,8 +309,8 @@ namespace OniTests
             float heat = def.SelfHeatKilowattsWhenActive + def.ExhaustKilowattsWhenActive;
             if (heat != 0f) text.Append($"\n  heat {heat:0.##} kDTU/s");
             if (def.Overheatable) text.Append($"\n  overheats at {def.OverheatTemperature - 273.15f:0} °C before the metal's bonus");
-            List<string> perks = def.BuildingComplete.GetComponents<Workable>().Where(k => !(k is Deconstructable)).Select(k => k.requiredSkillPerk)
-                .Concat(Components.BuildingCompletes.Items.Where(b => b != null && b.Def == def).Take(1).SelectMany(b => b.GetComponents<Workable>()).Where(k => !(k is Deconstructable)).Select(k => k.requiredSkillPerk))
+            List<string> perks = def.BuildingComplete.GetComponents<Workable>().Where(k => !(k is Deconstructable) && !(k is Tinkerable)).Select(k => k.requiredSkillPerk)
+                .Concat(Components.BuildingCompletes.Items.Where(b => b != null && b.Def == def).Take(1).SelectMany(b => b.GetComponents<Workable>()).Where(k => !(k is Deconstructable) && !(k is Tinkerable)).Select(k => k.requiredSkillPerk))
                 .Append(def.RequiredSkillPerkID).Append(def.BuildingUnderConstruction?.GetComponent<Constructable>()?.requiredSkillPerk).Where(k => !string.IsNullOrEmpty(k)).Distinct().ToList();
             foreach (string perk in perks)
                 text.Append($"\n  needs the skill {string.Join(" or ", Db.Get().Skills.GetSkillsWithPerk(perk).Select(k => k.Id))}: {(Kit.Dupes().Any(d => d.GetComponent<MinionResume>()?.HasPerk(perk) == true) ? "someone has it" : "NOBODY has it")}");
