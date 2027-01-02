@@ -48,21 +48,23 @@ the harness come from the toolbox's `harness/README.md`.
 | Where the Duplicants and buildings are | `find` with a prefab id (`Minion`, `Electrolyzer`, `SteamTurbine2`...) |
 | A building's state and side screens | `select`, then `screenshot` with `crop` on the panel |
 | Any value | `inspect` (for example `GameClock.Instance.GetCycle` with `call`) |
-| Many numbers at once (calories, oxygen, stress of every Duplicant) | a small read-only test (`test`) using `Kit.Dupes()`, `Kit.Find(...)`, printing what it reads |
+| Many numbers at once (air, food, crops, power, reserves, geysers, each Duplicant) | `test` with [../scripts/ColonySurvey.cs](../scripts/ColonySurvey.cs) |
+| The ground cell by cell, to fit a build | `test` with [../scripts/AreaMap.cs](../scripts/AreaMap.cs), argument `x,y,w,h` |
 | Mod or game errors | `log` |
 
 Look at every screenshot you rely on. A player reads the screen; so do you.
 
 ## Decide
 
-First the urgent, then the phase goal ([progression.md](progression.md)):
+The method is in [deciding.md](deciding.md): survey, rank by slack, compare the answers this map allows, write the choice down.
+In short:
 
 1. **Alarms that kill**: suffocation, starvation, scalding or freezing, flooding of living space, a power failure of
    life support. Fix the cause, not the symptom.
 2. **Trends**: oxygen falling, food stock falling, heat creeping into farms, stress rising. Start the fix before it is
    an alarm.
-3. **Phase goal**: the next standard design for the colony's phase (an Electrolyzer block, a cooling loop, a volcano
-   tap...), copied where one already exists.
+3. **The next problem**: what will hurt later and takes long to fix, answered with what this map has; a known build only
+   where it fits ([../designs](../designs/README.md)).
 4. **Leave alone** what an advanced player leaves alone: old warnings, loose debris, building priorities at 5, the
    priority matrix and schedule once set.
 

@@ -7,6 +7,9 @@ Each released version is a git tag `v<version>`; mods name the version they use 
 
 - `accept --allow-others` (MCP `allowOthers`): an acceptance run launches its games beside one the harness did not start,
   as `start` could already. The memory guard still applies.
+- Skill `oni-playing`: how to decide what to do next on any map (`reference/deciding.md`), known builds described so that
+  they can be refitted (`designs/`), and two read-only scripts for the harness: the colony's margins in numbers and a
+  piece of the map as text (`scripts/`).
 
 ## 0.16.0 (2026-12-27)
 

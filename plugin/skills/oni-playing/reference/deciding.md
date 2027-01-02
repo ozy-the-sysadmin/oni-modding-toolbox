@@ -1,0 +1,165 @@
+# Deciding what to do next, on any map
+
+Read this when: you play a colony and must choose the next project. The game is a series of problems, each with several
+answers; the map decides which answer is cheap. There is no build order here on purpose: two seeds of the same asteroid
+can want opposite answers.
+
+## The loop
+
+1. **Measure.** Run [../scripts/ColonySurvey.cs](../scripts/ColonySurvey.cs) (`test`), then look at a screenshot.
+2. **Rank.** For every need below, work out the time left. The shortest *slack* comes first.
+3. **List the answers** this map allows: at least two, from what is in stock, in the ground, or likely nearby.
+4. **Choose** by the questions under "Choosing".
+5. **Build it, run, measure again.** Did the number move the way you predicted? If not, find out why before the next
+   project.
+6. **Write it down** in the colony log, then start again. At least once a cycle early on, every few cycles later.
+
+## Rank by slack, not by how loud the alarm is
+
+**Slack = time until it hurts, minus time until the fix works.** The time to fix counts everything: research, digging,
+carrying, building, growing. A problem ten cycles away whose fix takes twelve is already late; one that is two cycles
+away with a five-minute fix can wait.
+
+| Need | Time left | It hurts when | Usual time to fix |
+|---|---|---|---|
+| Breathing | a Duplicant holds its breath 110 s; the room's air lasts (oxygen in it) / (100 g/s per Duplicant) | breath at 0: death | minutes for a diffuser, cycles for electrolysis |
+| Dangerous heat or cold, flooding at work sites | immediate | injury; move the Duplicants away first | minutes |
+| Food | stock / (1,000 kcal per Duplicant per cycle), plus what they have eaten: up to 4 cycles each | under 1,000 kcal inside: starving; at 0: death | dig up wild food: under a cycle. Farm: one full growth, 3-21 cycles |
+| Toilets and beds | same day | mess, germs, stress | minutes |
+| Water | usable water / use per cycle | oxygen, crops and research stop together | cycles: a pump, a sieve, a geyser |
+| Power | fuel / burn rate | everything that depends on it stops | minutes to cycles |
+| Heat | (limit - temperature now) / rise per cycle | crops stop *above their own limit*, long before anything dies | the longest of all: research, metal, a cold source |
+| Stress and morale | slow | breaks | cycles |
+| One-time material | stock / use per cycle (algae, coal, dirt, slime) | its whole chain stops | find the renewable replacement before half is gone |
+
+Three rules the table does not show:
+
+- **Buy time first, then solve.** When two needs are short, give the less deadly one a cheap bridge (dig up wild food,
+  place one more diffuser, hand-crank) and spend the work on the deadly one. Note when the bridge ends: that is the new
+  deadline.
+- **Follow the chain to its root.** Food stopped because crops are too hot, because the water is hot, because it comes
+  from a hot geyser: cool the water, do not plant more. Fix the cause that removes most symptoms.
+- **Order by dependency.** Before starting, list what the answer itself needs (power, a metal, a skill, a research). If
+  a part is missing, that part is the next project, or the answer is the wrong one for now.
+
+If nothing has short slack, work on what will: the slowest fix (heat, usually), renewable replacements, exploring, and
+only then comfort and growth. A new Duplicant shortens every slack at once: accept one only when air and food cover one
+more.
+
+## Choosing between answers
+
+Ask, in this order:
+
+1. **Can it be built now** with materials in reach, research done, skills held? If not, how many cycles until it can?
+2. **Is it in time**, given the slack?
+3. **How much does it give** against the need? Calculate it. An answer giving a tenth of the need is a bridge.
+4. **How long does it last?** Once, until a stock ends, or for ever.
+5. **What does it cost later**: heat, power, Duplicant work every cycle, a byproduct to get rid of?
+6. **Does it use what this map has plenty of**, or what it is short of?
+
+Prefer the smallest answer that lasts past the next two problems. Prefer one the colony can grow (leave room, extra pipe
+ends). Do not build the famous design because it is famous.
+
+### Example: the farm is warming
+
+Mealwood stops over 30 °C. It is 26 °C and rose 0.5 °C last cycle: eight cycles of slack. What it takes to remove heat:
+
+| Answer | Heat removed | Needs | Lasts | Choose it when |
+|---|---|---|---|---|
+| Stop the source: move or insulate the hot machine, stop watering with hot water | whatever it was adding | Insulated Tiles or Pipes | for ever | always look here first |
+| Another crop | none needed | its seed, its food and its range (below) | for ever | a crop that likes this heat grows nearby |
+| Ice Tempshift Plates | about 118 MDTU for an 800 kg plate going from -20 to 25 °C, once; then it is 800 kg of water on the floor | ice | once | ice in reach and a few cycles to buy |
+| Cool slush geyser | its water comes at -10 °C: about 146 kDTU per kg warmed to 25 °C, so 146-293 MDTU a cycle while active (it is dormant part of its life) | the geyser, a pump (240 W), insulated pipe, a use for the water | for ever | one is discovered within piping distance |
+| Aquatuner loop | 10 kg/s of water cooled by 14 °C: 585 kDTU/s, 351 MDTU a cycle | 1,200 W, 1,200 kg of metal, and somewhere for that heat to go (steam and a turbine, or a body of water you can afford to heat) | for ever | nothing cold on the map, and power to spare |
+| Ice-E Fan | 32 kDTU/s while a Duplicant works it | ice and labour | while staffed | emergency, one room |
+
+The aquatuner does not always mean steel. It overheats at 125 °C plus the bonus of its metal: none for copper, +50 for
+gold amalgam or iron, +200 for steel. Turbines need steam over 125 °C: gold amalgam or iron works with the steam kept
+well under 175 °C; steel removes the worry. Submerged in water it only heats the water, and any metal will do for as
+long as the water stays far below the limit.
+
+### Crops: choose by what the map has
+
+Planted plants; a wild one gives a quarter and asks for nothing. Range = where it keeps growing.
+
+| Crop | Range | Per plant per cycle | Takes per cycle | Plants per Duplicant, raw |
+|---|---|---|---|---|
+| Mealwood | 10 to 30 °C | 200 kcal | 10 kg dirt | 5 |
+| Bristle Blossom | 5 to 30 °C | 267 kcal | 20 kg water, light | 4 |
+| Dusk Cap | 5 to 35 °C, in carbon dioxide | 320 kcal | 4 kg slime, dark | 3-4 |
+| Bog Bucket | 10 to 30 °C | 279 kcal | 40 kg polluted water, dark | 4 |
+| Waterweed | 22 to 65 °C | 400 kcal | 20 kg salt water | 3 |
+| Sleet Wheat | -55 to 5 °C | 1 grain, more once baked | 5 kg dirt, 20 kg water | see the recipe |
+
+For any other plant read its own card, or the survey's "grows between".
+
+## Needs and their usual answers
+
+Starting points for step 3, not a ranking. The survey tells which inputs exist.
+
+| Need | Look for | Possible answers |
+|---|---|---|
+| Oxygen | algae, rust and salt, water, oxylite, wild oxygen plants | Oxygen Diffuser (550 g/s algae gives 500 g/s), Rust Deoxidizer (750 g/s rust and 250 g/s salt give 570 g/s, and some chlorine), Electrolyzer (1 kg/s water gives 888 g/s, at 70 °C), Algae Terrarium (40 g/s, no power) |
+| Water | pools, geysers, polluted water, salt water, ice | pump a pool, sieve polluted water (needs sand or regolith), desalinate, melt ice, tame a vent |
+| Power | coal, Hatches, gas vents, hydrogen from electrolysis, wood, tides, sun | wheel, coal, hydrogen, natural gas, turbines over something hot |
+| Food | wild plants, seeds, critters, eggs | dig up, farm, ranch, fish |
+| Heat | cold biomes, ice, cold geysers | see the example |
+| Carbon dioxide | a low place, a skimmer's water | a pit under the base, Carbon Skimmer, plants or critters that eat it |
+| Metal | ore, metal volcanoes, smooth-fleshed critters | Rock Crusher (half is lost), Metal Refinery (coolant takes the heat), volcano |
+
+## What is likely to appear
+
+A player plans with what is not seen yet, as a probability and never as a fact:
+
+- The asteroid's own description (the New Game screen, the world's traits) names its biomes and features.
+- A biome's edge in view means its materials behind it: frost means ice and cold, slime means algae and polluted water,
+  the bottom means heat and, on many maps, oil.
+- Unseen geysers exist on nearly every asteroid, buried; digging towards unexplored biomes finds them. A buried object
+  that cannot be dug is often one.
+- When a plan needs something not found yet, send one short tunnel to look *now*, and keep a second answer that does
+  not need it.
+- Analyse a geyser before building around it: without that, its output and dormancy are unknown. A reservoir must carry
+  the colony through its dormancy.
+
+## Fitting a known design to this place
+
+Designs live in [../designs](../designs/README.md). A design is a set of conditions, not a picture. Before placing one:
+
+1. **What must stay true?** Each design lists it (gas kept in, steam over 125 °C, pump below the vent...).
+2. **Swap the materials** for what is in stock, checking the limit that matters: melting point, overheat bonus,
+   conductivity (insulators low, heat exchangers high).
+3. **Scale** to the need: count Duplicants, or kg per second, not "as in the picture".
+4. **Fit the ground**: mirror it, move the access side, use natural rock as a wall, keep clear of the next expansion.
+5. **Connect**: where power, water and output enter; whether those networks can carry the extra.
+6. **Plan the start and the failure**: what it needs to start up, what happens when power or water stops.
+
+## The colony log
+
+Keep a small file outside the game (the scratch folder), rewritten, not appended for ever:
+
+```
+Cycle 14, 4 Duplicants
+Facts: cool slush geyser at 88,140 (not analysed); about 9 t algae left; no ice seen
+Slack: algae 27 cycles | food 3 (bridge: wild plants until 17) | farm heat 8
+Doing: 20 Mealwood at 60,150, because food is shortest; expected +4,000 kcal a cycle from cycle 17
+Next: analyse the geyser; it may answer both water and heat
+Learned: water from the left pool is 38 °C, do not water crops with it
+```
+
+The "expected" part is what makes the next survey useful.
+
+## Mistakes an agent makes
+
+- Treating every warning as equal. Many stay lit for hundreds of cycles without harm.
+- Starting five projects: Duplicants spread out and nothing finishes. One critical, one long-term.
+- Fixing with more of the same (more crops, more generators) when something upstream limits it.
+- Believing a building works because it is built: check it runs, and that the number moved.
+- Forgetting labour: each hand-fed machine costs work every cycle. When nobody is idle and errands pile up, the scarce
+  resource is Duplicants' time: shorten walks, automate, or drop a project.
+- Planning with a geyser, a metal or a research it does not have yet, without saying so.
+
+## Sources
+
+Decompiled game U60-763796: `DUPLICANTSTATS`, `CalorieMonitor`, `SuffocationMonitor`, the plants' `*Config` and
+`TUNING.CROPS`, `LiquidConditionerConfig`, `IceCooledFanConfig`, `ThermalBlockConfig`, `GeyserGenericConfig`,
+`LegacyModMain` (overheat bonuses), the game's element files (heat capacities). Heat figures are calculated from them.

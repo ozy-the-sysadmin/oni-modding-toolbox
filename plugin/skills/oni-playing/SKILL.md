@@ -1,6 +1,6 @@
 ---
 name: oni-playing
-description: How an advanced Oxygen Not Included player actually plays - who plays and how far they get, how a colony is run phase by phase, the actions a player repeats and how often (mouse and keyboard, the game's Steam Deck layout, the oniprobe harness), a loop for an agent to pilot the game like such a player, and a checklist for auditing controller (Steam Deck) UI. Use when piloting the game through the harness like a player, judging a feature, a UI or its balance from a player's point of view, designing controls (Deck, controller, hotkeys), or writing realistic in-game tests and scenarios.
+description: How an advanced Oxygen Not Included player actually plays - who plays and how far they get, how a colony is run phase by phase, how to choose the next project on any map from what it offers, known builds to refit, the actions a player repeats and how often (mouse and keyboard, the game's Steam Deck layout, the oniprobe harness), a loop for an agent to pilot the game like such a player, and a checklist for auditing controller (Steam Deck) UI. Use when piloting the game through the harness like a player, judging a feature, a UI or its balance from a player's point of view, designing controls (Deck, controller, hotkeys), or writing realistic in-game tests and scenarios.
 ---
 
 # Playing like an advanced player
@@ -26,6 +26,9 @@ a controller UI the way they would.
 |---|---|
 | [reference/players.md](reference/players.md) | Who plays: audience, playtime, the progress funnel, the typical and the advanced player, two advanced colonies compared |
 | [reference/progression.md](reference/progression.md) | How an advanced player runs a colony from the first cycle to the late game, the standard designs, the failures they guard against |
+| [reference/deciding.md](reference/deciding.md) | What to do next on any map: rank needs by the time left, compare the answers this map allows, the colony log |
+| [designs/](designs/README.md) | Known builds described by what each part does, with what may change, and how to refit one |
+| [scripts/](scripts) | `ColonySurvey.cs` (air, food, crops, power, reserves, geysers, work in numbers) and `AreaMap.cs` (a piece of the map as text); run them with the harness's `test` |
 | [reference/actions.md](reference/actions.md) | The actions and how often they happen; for each: what the player wants, mouse and keyboard, the Deck layout today, the harness, what goes wrong |
 | [reference/piloting.md](reference/piloting.md) | The loop for an agent to play: observe, decide, act, verify; safety rules |
 | [reference/controller-ui.md](reference/controller-ui.md) | Principles and checklist for a controller UI, the game's Deck layout, how to audit a Deck UI task by task |
@@ -34,7 +37,7 @@ a controller UI the way they would.
 
 | Need | Do |
 |---|---|
-| Play a colony for a while like a player | [piloting.md](reference/piloting.md): the loop, with the phase goals of [progression.md](reference/progression.md) |
+| Play a colony for a while like a player | [piloting.md](reference/piloting.md): the loop; [deciding.md](reference/deciding.md) for what to do next. [progression.md](reference/progression.md) shows what colonies usually look like later, not what this map wants |
 | Judge a feature or its balance as a player would | Find the phase it belongs to in [progression.md](reference/progression.md) and the actions it changes in [actions.md](reference/actions.md); ask what the advanced player would stop doing or start doing |
 | Audit a Steam Deck or controller UI | [controller-ui.md](reference/controller-ui.md): play the task list, count presses and time, score the checklist |
 | Design a control or a hotkey | The frequency table in [actions.md](reference/actions.md): the most frequent actions get the fewest presses |
