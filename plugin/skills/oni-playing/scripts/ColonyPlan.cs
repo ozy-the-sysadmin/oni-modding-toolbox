@@ -468,6 +468,7 @@ namespace OniTests
         private static IEnumerable<int> Cells(string rect)
         {
             int[] n = rect.Split(',').Select(int.Parse).ToArray();
+            if (n.Length == 2) n = new[] { n[0], n[1], 1, 1 };
             for (int y = n[1]; y < n[1] + n[3]; y++)
                 for (int x = n[0]; x < n[0] + n[2]; x++)
                     yield return Grid.XYToCell(x, y);
@@ -715,7 +716,7 @@ namespace OniTests
                     MinionResume resume = Dupe(w[1])?.GetComponent<MinionResume>();
                     if (resume == null) return;
                     if (Db.Get().Skills.TryGet(w[2]) == null) Problem("no such skill: " + w[2]);
-                    else if (!resume.CanMasterSkill(resume.GetSkillMasteryConditions(w[2]))) Problem($"{w[1]} cannot learn {w[2]} now");
+                    else if (!resume.CanMasterSkill(resume.GetSkillMasteryConditions(w[2]))) Problem($"{w[1]} cannot learn {w[2]} now: {string.Join(", ", resume.GetSkillMasteryConditions(w[2]))}{string.Concat(Db.Get().Skills.Get(w[2]).priorSkills.Where(s => !resume.HasMasteredSkill(s)).Select(s => $", first {s}"))}");
                     else Act("skill", () => resume.MasterSkill(w[2]));
                     return;
                 case "job":
@@ -819,6 +820,7 @@ namespace OniTests
         {
             BuildingDef def = Assets.GetBuildingDef(id);
             if (def == null) Problem("no such building: " + id);
+            else if (def.Deprecated) Problem($"{id} is an old building that no longer works: look for its successor");
             else if (Db.Get().TechItems.TryGet(id) is TechItem item && !item.IsComplete()) Problem($"{id} needs research {Db.Get().Techs.TryGetTechForTechItem(id).Id}");
             else return def;
             return null;
@@ -842,11 +844,15 @@ namespace OniTests
                     WorldInventory stock = ClusterManager.Instance.activeWorld.worldInventory;
                     float Left(Tag t) => stock.GetAmount(t, false) - (Needed.TryGetValue(t, out float n) ? n : 0f);
                     Tag most = fits.OrderByDescending(Left).FirstOrDefault();
-                    chosen.Add(Left(most) > 0f ? most : fits.OrderByDescending(t => InGround.TryGetValue(t, out float g) ? g : 0f).First());
+                    chosen.Add(Left(most) > 0f ? most : fits.OrderByDescending(t => InGround.TryGetValue(t, out float g) ? g : 0f).ThenByDescending(OreOf).First());
                 }
             }
             return chosen;
         }
+
+        /// <summary>How much ore is in stock that smelts into this metal: what the next crusher run can give.</summary>
+        private static float OreOf(Tag metal) => ElementLoader.elements.Where(e => e.HasTag(GameTags.Ore) && e.highTempTransition?.lowTempTransition?.tag == metal)
+            .Sum(e => ClusterManager.Instance.activeWorld.worldInventory.GetAmount(e.tag, false));
 
         /// <summary>What has been seen in natural ground, in kg: the choice when nothing that fits is in stock.</summary>
         private static Dictionary<Tag, float> InGround
