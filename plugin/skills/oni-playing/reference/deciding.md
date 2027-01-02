@@ -180,7 +180,8 @@ The "expected" part is what makes the next survey useful.
   oxylite evaporates, ice melts next to heat. Put tiles under machines, beds and paths first.
 - Reading idle Duplicants as "nothing to do": with work waiting, something broke. Look at the machines.
 - Sleeping or eating places where carbon dioxide settles: the lowest open floor.
-- Full stores and hungry Duplicants: they eat in their break only. Watch the one with the least, above all the cook.
+- Full stores and hungry Duplicants: they eat in their break only, and a slow trip to the toilet can take all of it. Watch the one
+  with the least, above all the cook.
 - Spending a fuel as a building material: wood, coal.
 - Mistaking a stock for a flow. A farm that ate the gas or water that was lying there looked fine for five cycles, then
   starved. Ask what arrives per cycle, and check again once the stock is gone.
@@ -196,6 +197,16 @@ The "expected" part is what makes the next survey useful.
 - Running on past a warning about breath. It means seconds: call that Duplicant back, or give them air, before anything else.
   Before sending anyone out of the air, count the cells without oxygen on the way *back* (gas moves meanwhile), and pipe air
   along or dig in short turns.
+- Judging the air by the oxygen in stock. A colony with 600 kg of it had its Duplicants in bad air half the day: the gas lay in
+  caves where nobody works, and the one machine stood still because its own room was full. Three numbers decide: made
+  against breathed per second, the share of the day in bad air, and whether the oxygen can get from the machine to the people.
+- Letting a waste gas settle in the base (chlorine from rust, carbon dioxide). It takes the place of oxygen: give it a pump or
+  a pit on the day its source is built, not when eyes sting.
+- Trusting ice or snow as a wall or a dam. Ask what each falling or melting block holds back, and what an open lake does when
+  nobody pumps it.
+- Taking an unchanged number as calm. A tank, a queue or a "waiting" that stands still for a cycle usually means something
+  stopped.
+- Withdrawing the orders but not the storage: a bin that accepts a material keeps sending people for it.
 - Joining a new pipe to a loop past the bridge that keeps it one-way. The stronger pump fills the loop, and the building in it
   can no longer empty itself; it shows days later, somewhere else. A loop gets its overflow when it is built.
 - Changing a pipe, wire or wall without looking at what it cuts: a pipe through a natural wall opens the room or drains

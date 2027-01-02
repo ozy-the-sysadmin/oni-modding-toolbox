@@ -296,7 +296,7 @@ namespace OniTests
                     else Act("to deconstruct", () => { built.QueueDeconstruction(true); SetPriority(built.gameObject); });
                     return;
                 case "raise":
-                    GameObject target = new[] { ObjectLayer.Building, ObjectLayer.Plants, ObjectLayer.DigPlacer, ObjectLayer.FoundationTile }.Select(l => Grid.Objects[CellAt(w[1]), (int)l]).FirstOrDefault(g => g != null);
+                    GameObject target = new[] { ObjectLayer.Building, ObjectLayer.Plants, ObjectLayer.DigPlacer, ObjectLayer.FoundationTile, ObjectLayer.LiquidConduit, ObjectLayer.GasConduit, ObjectLayer.Wire }.Select(l => Grid.Objects[CellAt(w[1]), (int)l]).FirstOrDefault(g => g != null);
                     if (target == null) Problem("nothing at " + w[1]);
                     else Act("priority changed", () => SetPriority(target));
                     return;

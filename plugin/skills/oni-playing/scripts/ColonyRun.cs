@@ -86,7 +86,7 @@ namespace OniTests
                 output.Append(Line(one.Key, one.Value, ran)).Append('\n');
             List<Track> all = tracks.Where(t => t.Key != null).Select(t => t.Value).ToList();
             float Share(string what) => all.Count == 0 ? 0f : all.Sum(t => t.Did.TryGetValue(what, out float s) ? s : 0f) / (ran * all.Count) * 100f;
-            output.Append($"Everybody: idle {Share(Plain(Db.Get().ChoreTypes.Idle.Name)):0} %, walking {Share("walking"):0} %\n");
+            output.Append($"Everybody: idle {Share(Plain(Db.Get().ChoreTypes.Idle.Name)):0} %, walking {Share("walking"):0} %, in bad air {all.Sum(t => t.BadAir) / (ran * Mathf.Max(1, all.Count)) * 100f:0} %\n");
             output.Append($"Food in stock: {Food(world):0} kcal ({Food(world) - food:+0;-0;0})\n");
             Section(output, "Out of reach", Stuck(world));
             Section(output, "Not working", Broken(world));
