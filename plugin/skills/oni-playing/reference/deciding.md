@@ -123,7 +123,7 @@ Mealwood stops over 30 °C. It is 26 °C and rose 0.5 °C last cycle: eight cycl
 | Another crop | none needed | its seed, its food and its range (below) | for ever | a crop that likes this heat grows nearby |
 | Ice Tempshift Plates | about 118 MDTU for an 800 kg plate going from -20 to 25 °C, once; then it is 800 kg of water on the floor | ice | once | ice in reach and a few cycles to buy |
 | Cool slush geyser | its water comes at -10 °C: about 146 kDTU per kg warmed to 25 °C, so 146-293 MDTU a cycle while active (it is dormant part of its life) | the geyser, a pump (240 W), insulated pipe, a use for the water | for ever | one is discovered within piping distance |
-| Aquatuner loop | 10 kg/s of water cooled by 14 °C: 585 kDTU/s, 351 MDTU a cycle | 1,200 W, 1,200 kg of metal, and somewhere for that heat to go (steam and a turbine, or a body of water you can afford to heat) | for ever | nothing cold on the map, and power to spare |
+| Aquatuner loop | 10 kg/s of water cooled by 14 °C: 585 kDTU/s, 351 MDTU a cycle | 1,200 W, 1,200 kg of metal, and somewhere for that heat to go (steam and a turbine, or a body of water you can afford to heat) | for ever | power to spare, and a cold crop or nothing cold that lasts |
 | Ice-E Fan | 32 kDTU/s while a Duplicant works it | ice and labour | while staffed | emergency, one room |
 
 The aquatuner does not always mean steel. It overheats at 125 °C plus the bonus of its metal: none for copper, +50 for
@@ -142,24 +142,31 @@ Planted plants; a wild one gives a quarter and asks for nothing. Range = where i
 | Dusk Cap | 5 to 35 °C, in carbon dioxide | 320 kcal | 4 kg slime, dark | 3-4 |
 | Bog Bucket | 10 to 30 °C | 279 kcal | 40 kg polluted water, dark | 4 |
 | Waterweed | 22 to 65 °C | 400 kcal | 20 kg salt water | 3 |
-| Sleet Wheat | -55 to 5 °C | 1 grain, more once baked | 5 kg dirt, 20 kg water | see the recipe |
+| Sleet Wheat (planted: only with active cooling) | -55 to 5 °C | 1 grain, more once baked | 5 kg dirt, 20 kg water | see the recipe |
 
 | Oxyfern (oxygen, not food) | reads on its card | 31 g/s of oxygen | 0.6 g/s carbon dioxide, 19 kg water, 4 kg dirt | 3.2 for its breathing, which is also what its breath feeds |
 
 For any other plant read its own card, or the survey's "grows between". The crop is chosen by the temperature that is there and stays there,
 not by its yield: 5 °C of margin on both sides, counted with what will change it (the water it gets, the open way to the warm base,
 machines and lamps, people passing). `ColonyPlan` compares all that when a seed is ordered, and the survey prints the margin of
-each group and how fast it shrinks. Sleet Wheat above all: only where it is cold and stays cold, closed off or insulated, with cold
-water, or with real cooling. A cold cave beside a warm base warms up: of ten planted in one at 4 to 7 °C, half wilted
-from the heat and three stood in water. Some plants ask for more than heat and water: Sweatcorn grows only when Mimikas (or other pollinators) visit it.
+each group and how fast it shrinks. Some plants ask for more than heat and water: Sweatcorn grows only when Mimikas (or other
+pollinators) visit it.
 
-Warm water for a cold crop is a matter of how much the place can take up, not forbidden. An insulated pipe keeps the heat in the water
-on the way, but the 5 kg waiting in the hydroponic tile are not insulated and warm the tile, the air and the plant. Each plant is a
-small heat source: its water per cycle x 4.18 x the difference to the room (Sleet Wheat on 30 °C water in a room at 0 °C: 20 kg, about
-2,500 kDTU a cycle). Measured over one cycle with four of them in a closed room of 4 x 3 cells at 0 °C: 17 °C with walls of Abyssalite,
-too warm well before half a cycle; 2.3 °C and still rising slowly with walls of cold Igneous Rock; no change with water at 0 °C. So in
-a large cold place with bare rock it hardly counts; in a small closed or insulated room it decides, and the water has to be cooled.
-`ColonyPlan` weighs the water of all plants there against the gas and the conducting walls over ten cycles.
+Planted Sleet Wheat never without active cooling: a machine that takes the heat out or moves it to where it does no harm (an aquatuner with a
+steam turbine, an Anti Entropy Thermo-Nullifier), for the water before it reaches the farm or for the farm itself. The cold of its
+biome is not cooling: of ten planted in a cave at 4 to 7 °C beside a warm base, half wilted from the heat. Wild Sleet Wheat in its own
+biome needs no water: leave it standing and harvest it. `ColonyPlan` refuses the seed when no running machine covers the heat.
+
+Why: the water heats the place. An insulated pipe keeps the heat in the water on the way, but the 5 kg waiting in the hydroponic tile
+are not insulated and warm the tile, the air and the plant. Each plant brings its water per cycle x 4.18 x the difference to the room.
+Measured over one cycle, four Sleet Wheats on 30 °C water in a closed room of 4 x 3 cells at 0 °C: 17 °C with walls of Abyssalite, too
+warm well before half a cycle; 2.3 °C and still rising with walls of cold Igneous Rock; no change with water at 0 °C. Calculated: on
+95 °C geyser water one plant brings about 7,900 kDTU a cycle (13 kDTU/s), and ten warm 100 tiles of rock of 1 t each by about 0.8 °C
+every cycle.
+
+So a cold biome is a stock of cold that runs out, like coal. Lead no hot water or hot pipes through it without reckoning what that
+uses up, and cool geyser water before it goes to any farm. For the other crops `ColonyPlan` weighs the water of all plants there
+against the gas and the conducting walls over ten cycles.
 
 Food that bridges a gap: what lies about and never rots (Muckroot, Hexalent: leave it in the ground until needed); Mush
 Bars (75 kg dirt and 75 kg water for 800 kcal) where both are plentiful; Liceloaf, 1,700 kcal from two Meal Lice worth 1,200.
@@ -178,7 +185,7 @@ Starting points for step 3, not a ranking. The survey tells which inputs exist.
 | Water | pools, geysers, polluted water, salt water, ice | pump a pool, sieve polluted water (needs sand or regolith), desalinate, melt ice, tame a vent |
 | Power | coal, Hatches, gas vents, hydrogen from electrolysis, wood, tides, sun | wheel, coal, hydrogen, natural gas, turbines over something hot |
 | Food | buried forage, wild plants, ruins, critters, seeds | dig up, harvest, explore for more; farm, ranch, fish once the trigger fires |
-| Heat | cold biomes, ice, cold geysers | see the example |
+| Heat | cold geysers, ice, a cold biome (a stock that runs out) | see the example |
 | Carbon dioxide | a low place, floors that let gas through | a pit under the base and oxygen above it; plants or critters that eat it; late: Carbon Skimmer, space |
 | Metal | ore, metal volcanoes, smooth-fleshed critters | Rock Crusher (half is lost), Metal Refinery (coolant takes the heat), volcano |
 

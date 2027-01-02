@@ -69,6 +69,55 @@ namespace OniTests
 
         private const float CropMargin = 5f;
 
+        /// <summary>
+        /// Why no machine takes this heat (kDTU/s) out of the farm: one counts when it runs, reaches the farm (it stands in it, or
+        /// its pipe passes through it or feeds the plot) and leaves its own heat neither in the farm nor in another cold place.
+        /// Null when the cooling is enough.
+        /// </summary>
+        private static string Uncooled(PlantablePlot plot, HashSet<int> air, float here, float heat)
+        {
+            float taken = 0f;
+            List<string> no = new List<string>();
+            HashSet<int> farm = new HashSet<int>(air.SelectMany(c => new[] { c, c - Grid.WidthInCells, c + Grid.WidthInCells, c - 1, c + 1 })) { plot.GetComponent<Building>().GetUtilityInputCell() };
+            foreach (BuildingComplete machine in Components.BuildingCompletes.Items.Where(b => b != null && b.GetMyWorldId() == ClusterManager.Instance.activeWorldId))
+            {
+                string id = machine.Def.PrefabID;
+                if (id != "MassiveHeatSink" && id != "LiquidConditioner" && id != "AirConditioner")
+                    continue;
+                int at = Grid.PosToCell(machine.gameObject);
+                string name = $"{machine.GetProperName()} at {Where(at)}";
+                bool inside = air.Contains(at);
+                if (!machine.GetComponent<Operational>().IsOperational)
+                    no.Add(name + " does not run");
+                else if (id == "MassiveHeatSink")
+                {
+                    if (inside)
+                        taken -= machine.Def.ExhaustKilowattsWhenActive + machine.Def.SelfHeatKilowattsWhenActive;
+                    else
+                        no.Add(name + " stands outside the farm");
+                }
+                else
+                {
+                    bool liquid = id == "LiquidConditioner";
+                    int exit = machine.GetUtilityOutputCell();
+                    UtilityNetwork Net(int c) => liquid ? Game.Instance.liquidConduitSystem.GetNetworkForCell(c) : Game.Instance.gasConduitSystem.GetNetworkForCell(c);
+                    ConduitFlow.ConduitContents flow = (liquid ? Game.Instance.liquidConduitFlow : Game.Instance.gasConduitFlow).GetContents(exit);
+                    UtilityNetwork net = Net(exit);
+                    if (net == null || !farm.Any(c => Grid.IsValidCell(c) && Net(c) == net))
+                        no.Add(name + " has no pipe through the farm");
+                    else if (inside || Grid.Temperature[at] < 278.15f)
+                        no.Add(name + " leaves its heat in the farm or in another cold place");
+                    else if (flow.mass > 0f)
+                        taken += 14f * flow.mass * ElementLoader.FindElementByHash(flow.element).specificHeatCapacity;
+                    else
+                        no.Add(name + " has an empty pipe");
+                }
+            }
+            if (taken > 0f && taken >= heat)
+                return null;
+            return (taken > 0f ? $"the cooling there takes only {taken:0.#} kDTU/s" : "no machine cools this farm") + (no.Count > 0 ? " (" + string.Join("; ", no.Take(3)) + ")" : "");
+        }
+
         /// <summary>What stops this crop in this plot, now or soon: the heat in its cell and what will change it, liquid, the gas it needs. Null when it fits.</summary>
         private static string Unfit(PlantablePlot plot, string seedId)
         {
@@ -121,7 +170,12 @@ namespace OniTests
                     float holds = air.Concat(walls).Sum(c => Grid.Mass[c] * Grid.Element[c].specificHeatCapacity);
                     float brings = plants * drink.massConsumptionRate * 600f * ElementLoader.GetElement(SimHashes.Water.CreateTag()).specificHeatCapacity;
                     float later = here + (water - here) * (1f - Mathf.Exp(-10f * brings / Mathf.Max(1f, holds)));
-                    if (!Fits(water) && !Fits(later))
+                    if (seedId == "ColdWheatSeed")
+                    {
+                        if (Uncooled(plot, air, here, Mathf.Max(0f, water - here) * brings / 600f) is string uncooled)
+                            why.Add($"{plants} planted on water at {Say(water)} bring {Mathf.Max(0f, water - here) * brings / 600f:0.#} kDTU/s; {uncooled}. Planted Sleet Wheat only with active cooling: the cold of the place is a stock that runs out");
+                    }
+                    else if (!Fits(water) && !Fits(later))
                         why.Add($"its water is at {Say(water)} ({(inside.mass > 0f ? "in the pipe" : "the nearest pool")}) and takes this space from {Say(here)} to about {Say(later)} in ten cycles with {plants} such plants, {range}: cool the water, or plant where there is more to warm");
                 }
             if (plant.GetComponent<PressureVulnerable>() is PressureVulnerable gas && gas.safe_atmospheres != null && gas.safe_atmospheres.Count > 0 && Grid.Element[cell].IsGas && !gas.safe_atmospheres.Contains(Grid.Element[cell]))

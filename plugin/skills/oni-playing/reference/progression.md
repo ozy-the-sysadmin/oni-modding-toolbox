@@ -83,7 +83,7 @@ cycle at speed 3 takes about 200 s of real time when the game keeps up (late col
 - Insulated Tiles and Tempshift Plates where heat matters; Mechanized Airlocks; Atmo Suits with Atmo Suit Docks and
   Checkpoints for hostile biomes.
 - Rooms for morale: private bedrooms, washrooms, mess or great hall, parks and nature reserves.
-- Food at scale: Sleet Wheat, Bristle Berry and similar farms; deep-freeze storage (food left in a hydrogen or carbon
+- Food at scale: Bristle Berry and similar farms, Sleet Wheat once a machine cools it (never on the cold of its biome alone); deep-freeze storage (food left in a hydrogen or carbon
   dioxide room below -18 °C keeps for ever: YT21 keeps 20.9 M kcal loose in a hydrogen room at -40 °C). Consumables (F)
   set once: raw foods forbidden for everyone.
 - Conveyor Rails, Conveyor Loaders and Auto-Sweepers take over deliveries.

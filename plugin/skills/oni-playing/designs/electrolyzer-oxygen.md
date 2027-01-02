@@ -64,7 +64,7 @@ sensor is the second line of defence.
 | Separation of the two gases | hydrogen in the base wastes power and space | **fixed**; the means are free: height, filter, liquid |
 | Hydrogen Generator | 100 g/s gives 800 W: one Electrolyzer feeds about one | free, but it usually pays for the whole block |
 | Sensor on the hydrogen pump | pumps only when there is hydrogen | **fixed** idea |
-| Cooling | oxygen leaves at 70 °C | depends on the map: none on a frozen asteroid, where the warm gas is a gift; a cold biome, geyser water or an aquatuner loop on a warm one |
+| Cooling | oxygen leaves at 70 °C | depends on the map: none on a frozen asteroid, where the warm gas is a gift; cold geyser water or an aquatuner loop on a warm one; a cold biome only while its stock of cold lasts, reckoned first |
 | Water | any clean source; over-hot water is fine here, and this is a good use for it | free: sieve or desalinate first when the map has no clean water |
 | Walls | keep gas in and heat away from crops | free: insulate on warm maps |
 
