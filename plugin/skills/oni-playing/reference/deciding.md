@@ -24,12 +24,12 @@ away with a five-minute fix can wait.
 |---|---|---|---|
 | Breathing | a Duplicant holds its breath 110 s; the room's air lasts (oxygen in it) / (100 g/s per Duplicant) | breath at 0: death | minutes for a diffuser, cycles for electrolysis |
 | Dangerous heat or cold, flooding at work sites | immediate | injury; move the Duplicants away first | minutes |
-| Food | stock / (1,000 kcal per Duplicant per cycle), plus what they have eaten: up to 4 cycles each | under 1,000 kcal inside: starving; at 0: death | dig up wild food: under a cycle. Farm: one full growth, 3-21 cycles |
+| Food | stock / (1,000 kcal per Duplicant per cycle), plus what they have eaten: up to 4 cycles each | under 1,000 kcal inside: starving; at 0: death | dig up and harvest wild food: under a cycle. Farm: three to build, then one full growth, 3-21 cycles ("Live off the map" below) |
 | Toilets and beds | same day | mess, germs, stress | minutes |
 | Water | usable water / use per cycle | oxygen, crops and research stop together | cycles: a pump, a sieve, a geyser |
 | Power | fuel / burn rate | everything that depends on it stops | minutes to cycles |
 | Heat | (limit - temperature now) / rise per cycle | crops stop *above their own limit*, long before anything dies | the longest of all: research, metal, a cold source |
-| Carbon dioxide | (free height between its surface and the lowest floor in use) / rise per cycle | beds, tables and crops end up in it | half a cycle to dig a deeper place for it |
+| Carbon dioxide | (free height between its surface and the lowest floor in use) / rise per cycle | beds, tables and crops end up in it | half a cycle to dig the pit deeper; no machine needed for a long time |
 | Labour | none spare when errands queue and nobody is idle | every other fix takes longer | a cycle: shorter walks, less hand work, one more Duplicant |
 | Stress and morale | slow | breaks | cycles |
 | One-time material | stock / use per cycle (algae, coal, dirt, slime) | its whole chain stops | find the renewable replacement before half is gone |
@@ -52,9 +52,52 @@ Three checks once a cycle, because nothing else brings them up before it is too 
   eats tons of dirt and water, food rots, a pipe leaks. Stopping one of those is cheaper than any new source.
 - **Idle hands and unspent skill points.** Both are progress not taken: start the slowest fix on the list with them.
 
-If nothing has short slack, work on what will: the slowest fix (heat, usually), renewable replacements, exploring, and
-only then comfort and growth. A new Duplicant shortens every slack at once: accept one only when what is *made* each
-cycle, air and food, covers one more; a full store only delays the shortage.
+If nothing has short slack, explore first: it makes every later answer cheaper. Then the slowest fix (heat, usually),
+renewable replacements, comfort.
+
+## The first fifty cycles: live off the map and uncover it
+
+The map is full of food, ore and air that nobody has to make. Work spent on a farm before it is needed is work not spent on
+finding the geyser, the ore or the cave of wild plants that would have made the farm smaller, or needless.
+
+**Food.** What cannot be renewed is fine for a long time: buried forage plants, what lies in caves, boxes in ruins,
+critters, and wild plants, which give a quarter of a planted one for ever and ask for nothing. Digging finds more. So a farm
+is the fallback, and the moment for it can be calculated:
+
+> known food (in reach, and seen in the ground) / (eaten per cycle - what wild plants and farms give) **against** the cycles the
+> fastest crop needs whose seed you hold + 3 to dig, build and plant
+
+The survey prints this as KNOWN FOOD. Longer than the farm takes by four cycles or more: no new farm, explore. Less than that:
+keep exploring, with seeds and a place ready. Shorter: plant now, enough for everybody, not a token row. Look at two
+things the number hides: whether the food is *in reach now* (fetch it before it is urgent) and
+whether it keeps (fresh meat does not, forage roots do; eat the first, leave the second in the ground).
+
+- A barren start (the number is under ten cycles on the first day) fires the trigger early. That is the same
+  rule, not an exception. Without any seed, the search for one is the first exploration.
+- Leave wild plants standing. Each one uprooted is food for ever exchanged for a seed. Good reasons: the trigger has fired and
+  seeds are missing, or the plant stands where a needed room goes.
+
+**Explore every cycle, from the second or third one on.** One or two diggers outward, always, with a goal from
+the survey's [exploring]: the nearest closed caves it lists (a cave is uncovered whole for the price of a short tunnel), then
+the sides still unseen, then the edge of a biome not entered yet. Rules that keep it cheap:
+
+- Tunnels 2 high, a ladder where the way goes up; straight from cave to cave, not a mine.
+- Before the last cell: what gas, liquid and heat are behind it (the list names them)? Hot, chlorine or a lake: go around or
+  above, or come back with the means. A tunnel sloping down to the base brings the gas home.
+- Air goes along. Where a way is longer than a breath, oxygen must follow (a wide opening, a plant that makes oxygen, later a
+  pipe or suits). With little oxygen on the map, explore in short turns and towards what makes oxygen first.
+- Read what was found at once: a geyser, an ore, plants, seeds, a ruin. Each can change the ranking; write it in the log.
+- "NOBODY EXPLORES" in the fix list means three cycles without a point of the map. Answer it with an order.
+
+**Take a Duplicant at nearly every offer.** More hands dig more, which finds more food. What must be there *now* is a bed, a turn at the
+toilet and oxygen. Food need not be made yet, as long as the trigger above, counted with one more eater, has not fired. Reject
+for those, for a bad trait in a job you need, or when people already stand idle.
+
+**Carbon dioxide needs room, not a machine.** It is the heaviest gas about: with a way down through every floor (Airflow or
+Mesh Tiles, [building-well.md](building-well.md)) it runs to the lowest place by itself, and enough oxygen above presses it there
+into few cells. Dig that place early, below everything in use, and make it larger when the layer climbs. A Carbon
+Skimmer, or pumping it to space, is for much later. A pit that fails does so for a known reason: too little oxygen above
+(make more), a solid floor in between (open it), or a neighbouring hole that is lower.
 
 ## Choosing between answers
 
@@ -108,8 +151,9 @@ For any other plant read its own card, or the survey's "grows between".
 Food that bridges a gap: what lies about and never rots (Muckroot, Hexalent: leave it in the ground until needed); Mush
 Bars (75 kg dirt and 75 kg water for 800 kcal) where both are plentiful; Liceloaf, 1,700 kcal from two Meal Lice worth 1,200.
 
-Seeds are often what limits a farm, not ground. Uprooting a wild plant gives its seed, and a planted one yields four times
-as much. Have the planter and its order ready first: Pips take loose seeds and plant them where they like.
+Once a farm is needed, seeds often limit it, not ground. Caves and buried seeds first; uprooting a wild plant gives its seed,
+and a planted one yields four times as much, for work every cycle. Have the planter and its order ready first: Pips take
+loose seeds and plant them where they like.
 
 ## Needs and their usual answers
 
@@ -120,9 +164,9 @@ Starting points for step 3, not a ranking. The survey tells which inputs exist.
 | Oxygen | algae, rust and salt, water, oxylite, wild oxygen plants | Oxygen Diffuser (550 g/s algae gives 500 g/s), Rust Deoxidizer (750 g/s rust and 250 g/s salt give 570 g/s, and some chlorine), Electrolyzer (1 kg/s water gives 888 g/s, at 70 °C), Algae Terrarium (40 g/s, no power) |
 | Water | pools, geysers, polluted water, salt water, ice | pump a pool, sieve polluted water (needs sand or regolith), desalinate, melt ice, tame a vent |
 | Power | coal, Hatches, gas vents, hydrogen from electrolysis, wood, tides, sun | wheel, coal, hydrogen, natural gas, turbines over something hot |
-| Food | wild plants, seeds, critters, eggs | dig up, farm, ranch, fish |
+| Food | buried forage, wild plants, ruins, critters, seeds | dig up, harvest, explore for more; farm, ranch, fish once the trigger fires |
 | Heat | cold biomes, ice, cold geysers | see the example |
-| Carbon dioxide | a low place, a skimmer's water | a pit under the base, Carbon Skimmer, plants or critters that eat it |
+| Carbon dioxide | a low place, floors that let gas through | a pit under the base and oxygen above it; plants or critters that eat it; late: Carbon Skimmer, space |
 | Metal | ore, metal volcanoes, smooth-fleshed critters | Rock Crusher (half is lost), Metal Refinery (coolant takes the heat), volcano |
 
 ### Four habits that decide whether a base stays good
@@ -149,7 +193,7 @@ A player plans with what is not seen yet, as a probability and never as a fact:
   the bottom means heat and, on many maps, oil.
 - Unseen geysers exist on nearly every asteroid, buried; digging towards unexplored biomes finds them. A buried object
   that cannot be dug is often one.
-- When a plan needs something not found yet, send one short tunnel to look *now*, and keep a second answer that does
+- When a plan needs something not found yet, send the explorers that way *now*, and keep a second answer that does
   not need it.
 - **A machine at a heat source is judged by the source, not by the thermometer.** Geyser, vent, volcano, or the output of a
   hot machine: before placing a pump or anything else there, compare what the source gives (a geyser shows it when
@@ -208,7 +252,9 @@ The "expected" part is what makes the next survey useful.
 - Full stores and hungry Duplicants: they eat in their break only, and a slow trip to the toilet can take all of it. Watch the one
   with the least, above all the cook.
 - Spending a fuel as a building material: wood, coal.
-- Mistaking a stock for a flow. A farm that ate the gas or water that was lying there looked fine for five cycles, then
+- Farming out of fear. Two colonies lived on farms from the tenth cycle on, hauled for them every day, and at cycle 50
+  had seen a quarter and a third of the map, with forty and fifty closed caves not opened and geysers nobody had walked to.
+- Mistaking a stock for a flow (a stock is fine to live on while its end is calculated and the next answer is in time). A farm that ate the gas or water that was lying there looked fine for five cycles, then
   starved. Ask what arrives per cycle, and check again once the stock is gone.
 - Letting gas choose. Carbon dioxide runs to the lowest hole it can reach: a shaft beside a pit empties the pit. Close the
   shaft's floor, or make the pit the lowest place.
@@ -225,8 +271,8 @@ The "expected" part is what makes the next survey useful.
 - Judging the air by the oxygen in stock. A colony with 600 kg of it had its Duplicants in bad air half the day: the gas lay in
   caves where nobody works, and the one machine stood still because its own room was full. Three numbers decide: made
   against breathed per second, the share of the day in bad air, and whether the oxygen can get from the machine to the people.
-- Letting a waste gas settle in the base (chlorine from rust, carbon dioxide). It takes the place of oxygen: give it a pump or
-  a pit on the day its source is built, not when eyes sting.
+- Letting a waste gas settle in the base. It takes the place of oxygen: carbon dioxide gets its pit in the first cycles, chlorine from
+  rust a pit or a pump on the day its source is built, not when eyes sting.
 - Trusting ice or snow as a wall or a dam. Ask what each falling or melting block holds back, and what an open lake does when
   nobody pumps it.
 - Taking an unchanged number as calm. A tank, a queue or a "waiting" that stands still for a cycle usually means something
@@ -238,7 +284,7 @@ The "expected" part is what makes the next survey useful.
   the pool. Look at [rooms] again after any piping.
 - Growing the harvest and not the kitchen: after a jump, look at the store, the refrigerator and the cook.
 - Digging above a stable or a path and leaving what fell. Burrowing critters move into it; ladders under it still look whole.
-- Taking in a Duplicant because food grows, without asking what air, toilets and beds allow.
+- Taking in a Duplicant without asking what air, toilets and beds allow; or refusing one only because no farm feeds them yet.
 - Living with a warning once read. Most of the harm in the test games had been announced: a small lake above the ladder, mud over the
   toilets, a wall of a room. Answer each line of `check` before `do`: changed, or a written reason.
 - Taking down the old one first. A toilet, a generator or a pump goes only when its replacement has run once.
@@ -255,8 +301,9 @@ The "expected" part is what makes the next survey useful.
   first, and sink or skimmer stand dry while they read "ready". A closed loop is filled once and then cut off. Otherwise one
   line: pump, through a bridge into the cleaned water, toilets, then the farm, which drinks what is left.
 - Plumbing by eye: pipes that touch join, clean and dirty too; a bridge has a direction (upwards is `R270`).
-- Believing "ready". A skimmer with carbon dioxide around it that takes 0 kg, a battery at 0 with its generator off: look at
-  what the machine did, not at its light. Carbon dioxide is taken where it lies, at the lowest point, not on the machine floor.
+- Believing "ready". In two colonies both skimmers were at work 0 to 5 % of the time, a pump 14 % because hardly any liquid was in its reach (half
+  the farm behind it dry), and somebody pedalled 60 % of the day beside coal generators that ran 7 %. `ColonyRun` lists the share of
+  time at work and HARDLY WORKS after a run of 200 s or more: each line is a wrong place, a wrong setting, or a machine to take down.
 - Leaving settings as they come out of the box: a Smart Battery calls for power at 0 %, so the lights go out first (40 and 90 is
   better), and every finished building stands at priority 5 whatever its order had.
 - Cooking all that grows. 70,000 kcal of bars rotted in a colony that ate 10,000 a cycle. Cook for two or three days and

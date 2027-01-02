@@ -47,7 +47,11 @@ cycle at speed 3 takes about 200 s of real time when the game keeps up (late col
 - Dig out living space near the Printing Pod; ladders for access.
 - Outhouse and Wash Basin, Cots (one bed and one toilet per Duplicant is the first achievement 70 % of owners get).
 - Research Station; Manual Generator and a Battery; first research toward power, food and oxygen.
-- Food: Microbe Musher, then Mealwood or Bristle Blossom farms on Farm Tiles; wild food runs out.
+- Food: what is buried and grows wild, for tens of cycles on many maps; exploring finds more. A farm (Mealwood, Bristle Blossom) when the
+  known food no longer covers the time it takes to grow: the trigger in [deciding.md](deciding.md). One experienced player's base at cycle
+  150-200 has hardly any farms.
+- Exploring: one or two diggers outward from the first cycles on; a new Duplicant at nearly every offer.
+- Carbon dioxide: a pit dug below the base and floors that let gas through.
 - Oxygen: Oxygen Diffuser (algae) or Algae Terrarium as a stopgap.
 - Set once: the priority matrix (L) for the first jobs, Proximity on or off.
 
@@ -56,9 +60,9 @@ cycle at speed 3 takes about 200 s of real time when the game keeps up (late col
 - Lavatory and Sink plumbed; Water Sieve for polluted water.
 - Coal Generator (Hatches turn rock into coal), batteries with automation on generators.
 - Ranching starts: Hatches; later stables with Grooming Station, Critter Feeder, Critter Drop-Off.
-- Electrolyzer oxygen replaces algae; carbon dioxide sinks to the bottom: a Carbon Skimmer or a pump there.
+- Electrolyzer oxygen replaces algae; carbon dioxide stays in its pit, dug larger when needed.
 - Skills (J) as points arrive; staggered shifts in the schedule (.) as the colony grows.
-- Storage bins with filters; Refrigerator for food.
+- Storage bins with filters; Refrigerators in a small pit, the Ration Box goes ([building-well.md](building-well.md)).
 
 ### 3. Self-powered oxygen and first cooling (cycles 50-150 [est])
 
@@ -70,6 +74,7 @@ cycle at speed 3 takes about 200 s of real time when the game keeps up (late col
   steam room under Steam Turbines, so its heat makes the steam that powers the turbines. Insulated pipes and tiles
   around it.
 - Water: tap a Cool Steam Vent or a Water Geyser; Liquid Reservoirs.
+- Carbon dioxide, when the pit no longer does: a Carbon Skimmer in it, or a pump to space.
 
 ### 4. Industry (cycles 100-300 [est])
 
@@ -108,13 +113,13 @@ cycle at speed 3 takes about 200 s of real time when the game keeps up (late col
 
 | Failure | How it shows | The advanced player's guard |
 |---|---|---|
-| Carbon dioxide pooling where Duplicants work | "Suffocating", low oxygen in the Oxygen overlay (F1) at the bottom of rooms | Carbon Skimmer or pump at the bottom; electrolyzer oxygen spread from above |
-| Food running out | Calories in the Resources panel falling; "Starving" | Farms and ranches started before wild food ends; deep-freeze stock |
+| Carbon dioxide pooling where Duplicants work | "Suffocating", low oxygen in the Oxygen overlay (F1) at the bottom of rooms | A deep enough pit, floors that let gas through, enough oxygen above; a skimmer or a pump to space much later |
+| Food running out | Calories in the Resources panel falling; "Starving" | Exploring for more; farms started while the known food still outlasts one growth; deep-freeze stock |
 | Heat creep | Temperature overlay (F3) turning red; crops stop growing | Insulation around hot machines; Aquatuner and Steam Turbine loop; hot geysers tapped in sealed rooms |
 | Power outages | "No Power" and "Insufficient Power" on buildings, Power overlay (F2) | Smart Batteries with automation on generators; transformers per circuit |
 | Overpressure | Electrolyzer or vent stops, "Overpressure" | Pumps sized to output; gas reservoirs |
 | Flooding, liquid in wrong places | "Flooding" notifications | Liquid locks, mesh tiles, Liquid Overflow Valves |
-| Too many Duplicants too fast | Food and oxygen fall behind | Rejecting Printing Pod offers until production is ahead |
+| Too many Duplicants too fast | Food and oxygen fall behind | A bed and oxygen ready for each, and the food trigger counted with one more eater |
 | Stress | Stress breaks | Rooms, recreation in the schedule, decor |
 | Germs | Disease, "Contaminated" | Wash basins on the way out of toilets, chlorine for water |
 

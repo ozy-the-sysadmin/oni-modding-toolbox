@@ -34,7 +34,7 @@ namespace OniTests
     ///   cut liquid|gas|wire|signal x,y [x,y ...]       takes out pipe, wire or automation wire there
     ///   wrangle x,y,w,h | redalert on|off
     ///   plant x,y SeedId                               in the farm tile or planter there
-    ///   store x,y Tag[,Tag ...]                        what the storage there accepts
+    ///   store x,y Tag[,Tag ...]|none                   what the storage there accepts; what it no longer takes falls out
     ///   recipe x,y RecipeText count                    count -1: for ever
     ///   research [now] TechId[,TechId ...]             with what it needs, added to the queue behind what runs (the lowest tier goes first); "now" replaces the queue
     ///   skill Name SkillId | job Name ChoreGroupId 0-5
@@ -546,6 +546,8 @@ namespace OniTests
                     if (plant != null && !MinionGroupProber.Get().IsReachable(plant)) Problem($"nobody can reach {w[1]} now (a way is 2 cells high everywhere)");
                     if (plant == null) Problem("nothing to uproot at " + w[1]);
                     else if (plant.GetComponent<SeedProducer>() is SeedProducer seeds && Assets.TryGetPrefab(seeds.seedInfo.seedId)?.GetComponent<PlantableSeed>() != null) Uprooted.Add(seeds.seedInfo.seedId);
+                    if (plant != null && plant.GetComponent<Crop>() is Crop wild && plant.GetComponent<ReceptacleMonitor>()?.Replanted != true && wild.cropVal.products.Any(p => EdiblesManager.TryGetFoodInfo(p.cropId, out EdiblesManager.FoodInfo fruit)))
+                        Count("wild food plants to uproot (each feeds for nothing where it stands: have a reason)");
                     if (plant != null) Act("to uproot", () => { plant.MarkForUproot(); SetPriority(plant.gameObject); });
                     return;
                 case "harvest":
@@ -669,7 +671,7 @@ namespace OniTests
                 case "store":
                     TreeFilterable filter = At(CellAt(w[1]), ObjectLayer.Building)?.GetComponent<TreeFilterable>();
                     if (filter == null) Problem("no storage at " + w[1]);
-                    else Act("storage set", () => filter.UpdateFilters(new HashSet<Tag>(w[2].Split(',').Select(t => new Tag(t)))));
+                    else Act("storage set", () => filter.UpdateFilters(w[2] == "none" ? new HashSet<Tag>() : new HashSet<Tag>(w[2].Split(',').Select(t => new Tag(t)))));
                     return;
                 case "recipe": Recipe(w); return;
                 case "research":
