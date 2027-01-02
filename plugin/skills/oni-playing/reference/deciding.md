@@ -123,7 +123,7 @@ A player plans with what is not seen yet, as a probability and never as a fact:
 
 ## Fitting a known design to this place
 
-Designs live in [../designs](../designs/README.md). A design is a set of conditions, not a picture. Before placing one:
+To invent one for this map: [designing.md](designing.md). Known ones live in [../designs](../designs/README.md). A design is a set of conditions, not a picture. Before placing one:
 
 1. **What must stay true?** Each design lists it (gas kept in, steam over 125 °C, pump below the vent...).
 2. **Swap the materials** for what is in stock, checking the limit that matters: melting point, overheat bonus,

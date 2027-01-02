@@ -27,7 +27,8 @@ a controller UI the way they would.
 | [reference/players.md](reference/players.md) | Who plays: audience, playtime, the progress funnel, the typical and the advanced player, two advanced colonies compared |
 | [reference/progression.md](reference/progression.md) | How an advanced player runs a colony from the first cycle to the late game, the standard designs, the failures they guard against |
 | [reference/deciding.md](reference/deciding.md) | What to do next on any map: rank needs by the time left, compare the answers this map allows, the colony log |
-| [designs/](designs/README.md) | Known builds described by what each part does, with what may change, and how to refit one |
+| [reference/designing.md](reference/designing.md) | Inventing a build for this map from the game's rules: read, calculate, try in a lab, then build |
+| [designs/](designs/README.md) | Worked examples: known builds described by what each part does, with what may change, and how to refit one |
 | [scripts/](scripts) | `ColonySurvey.cs` (air, food, crops, power, reserves, geysers, work in numbers) and `AreaMap.cs` (a piece of the map as text); run them with the harness's `test` |
 | [reference/actions.md](reference/actions.md) | The actions and how often they happen; for each: what the player wants, mouse and keyboard, the Deck layout today, the harness, what goes wrong |
 | [reference/piloting.md](reference/piloting.md) | The loop for an agent to play: observe, decide, act, verify; safety rules |

@@ -2,7 +2,8 @@
 
 Known builds, described by what each part does, so that they can be refitted. The same build on two asteroids should
 come out different: the map decides the materials, the space, the inputs, and whether the build is the right answer at
-all. Decide that first with [../reference/deciding.md](../reference/deciding.md).
+all. Decide that first with [../reference/deciding.md](../reference/deciding.md). These are examples to learn from: when none
+fits, or something simpler would do, invent one ([../reference/designing.md](../reference/designing.md)).
 
 | Design | Answers | Suits a map with |
 |---|---|---|
