@@ -196,6 +196,14 @@ namespace OniTests
                 if (building.GetComponent<Toilet>() is Toilet toilet && toilet.maxFlushes - toilet.FlushesUsed is int left && left > 0 && left <= 4)
                     found.Add(($"{name}: only {left} visits left", where));
             }
+            // What the colony built and can no longer get to: a dig took its floor away, or a door or a wall closed the way.
+            foreach (BuildingComplete building in Components.BuildingCompletes.Items.Where(b => b != null && b.creationTime > 0f && b.GetMyWorldId() == world.id))
+                if (building.GetComponents<Workable>().FirstOrDefault(w => w is LiquidPumpingStation || w is ComplexFabricatorWorkable || w is ManualGenerator || w is ResearchCenter || w is Storage || w is Sleepable || w is ToiletWorkableUse || w is Compost) is Workable work
+                    && !(work is LiquidPumpingStation ? MinionGroupProber.Get().IsReachable(Grid.CellAbove(Grid.PosToCell(work))) : MinionGroupProber.Get().IsReachable(work)))
+                    found.Add(($"{Plain(building.GetProperName())}: NOBODY CAN GET THERE", Where(building)));
+            foreach (ReceptacleMonitor crop in UnityEngine.Object.FindObjectsByType<ReceptacleMonitor>(FindObjectsSortMode.None).Where(c => c.Replanted && c.GetMyWorldId() == world.id))
+                if (crop.GetComponent<WiltCondition>() is WiltCondition wilt && wilt.IsWilting())
+                    found.Add(($"{Plain(crop.GetProperName())}: does not grow, {Plain(wilt.WiltCausesString()).Replace("\n", " ").Trim(' ', '•')}", Where(crop)));
             Dictionary<string, int> since = Since(found.Select(f => f.what).Distinct().ToList(), world);
             int today = GameClock.Instance.GetCycle() + 1;
             return found.Distinct().GroupBy(f => f.what).OrderBy(g => since[g.Key]).Select(g => $"{g.Key}{(since[g.Key] < today ? $" (SINCE CYCLE {since[g.Key]})" : "")} at {string.Join(" ", g.Take(4).Select(f => f.where))}{(g.Count() > 4 ? $" and {g.Count() - 4} more" : "")}").ToList();

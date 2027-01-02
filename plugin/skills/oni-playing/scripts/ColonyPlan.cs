@@ -19,6 +19,9 @@ namespace OniTests
     ///   fill Id x,y,w,h [material]                     tiles or ladders
     ///   line Id x,y x,y [x,y ...] [material]           pipe, wire or rail along straight runs, joined
     ///   grid x,y ... end                               rows of characters, the last row at y; "key c dig" or "key c Id [material]" first
+    ///   uproot x,y,w,h [PlantId]                       every plant there that can be reached
+    ///   dig x,y,w,h Dirt                               only the cells of that element
+    ///   harvest x,y,w,h                                every crop plant there, whenever it is ripe
     ///   uproot x,y | harvest x,y | deconstruct x,y | cancel x,y,w,h | sweep x,y,w,h | mop x,y,w,h
     ///   press x,y                                      the button of the thing there (examine a ruin, open a box); never takes an order back
     ///   bed Name x,y                                   gives the bed there to this Duplicant
@@ -33,7 +36,7 @@ namespace OniTests
     ///   plant x,y SeedId                               in the farm tile or planter there
     ///   store x,y Tag[,Tag ...]                        what the storage there accepts
     ///   recipe x,y RecipeText count                    count -1: for ever
-    ///   research [now] TechId[,TechId ...]             with what it needs, added to the queue (the lowest tier goes first); "now" replaces the queue
+    ///   research [now] TechId[,TechId ...]             with what it needs, added to the queue behind what runs (the lowest tier goes first); "now" replaces the queue
     ///   skill Name SkillId | job Name ChoreGroupId 0-5
     ///   schedule Name[,Name ...]|all 1-24[,n ...] Work|Hygene|Sleep|Recreation    those hours; named Duplicants get a schedule of their own
     ///   door x,y auto|open|locked
@@ -51,6 +54,8 @@ namespace OniTests
         private static readonly HashSet<int> Cancelled = new HashSet<int>();
         /// <summary>Seeds the plan's uprooted plants will drop.</summary>
         private static readonly List<Tag> Uprooted = new List<Tag>();
+        /// <summary>Cells the plan digs itself: a building ordered over them may take the order over.</summary>
+        private static readonly HashSet<int> Dug = new HashSet<int>();
         private static Dictionary<Tag, float> _ground;
         private static bool _check;
         private static int _priority;
@@ -64,7 +69,7 @@ namespace OniTests
                 output.Append("argument: check <file> or do <file>");
                 yield break;
             }
-            Made.Clear(); Problems.Clear(); Uprooted.Clear(); Needed.Clear(); Joined.Clear(); Counts.Clear(); Cancelled.Clear(); _ground = null;
+            Made.Clear(); Problems.Clear(); Uprooted.Clear(); Needed.Clear(); Joined.Clear(); Counts.Clear(); Cancelled.Clear(); Dug.Clear(); _ground = null;
             _check = parts[0] == "check";
             _priority = 5;
             bool paused = Kit.Paused;
@@ -106,6 +111,8 @@ namespace OniTests
             CheckUndugSites();
             CheckOpenedLiquids();
             CheckOpenedRooms();
+            CheckWays();
+            CheckHeatSources();
             CheckHardness();
             List<Building> all = Components.BuildingCompletes.Items.Select(b => (Building)b).Concat(UnityEngine.Object.FindObjectsByType<Constructable>(FindObjectsSortMode.None).Select(c => c.GetComponent<Building>()))
                 .Where(b => b != null && b.GetMyWorldId() == ClusterManager.Instance.activeWorldId).Distinct().ToList();
@@ -188,7 +195,7 @@ namespace OniTests
                     for (; Grid.IsValidCell(fall) && !Grid.Solid[fall]; fall = Grid.CellBelow(fall))
                         if (Grid.Objects[fall, (int)ObjectLayer.Building] is GameObject hit)
                             below.Add(Plain(hit.GetProperName()));
-                    Problems.Add($"dig at {Where(cell)}: {height} cells of {Plain(Grid.Element[roof].name)} above it will fall down to {Where(Grid.CellAbove(fall))}"
+                    Problems.Add($"{height} cells of {Plain(Grid.Element[roof].name)} fall down to y {Grid.CellRow(Grid.CellAbove(fall))} once dug: {Where(cell)}"
                         + (below.Count == 0 ? "" : " and BURY " + string.Join(", ", below)));
                 }
             }
@@ -198,8 +205,8 @@ namespace OniTests
         private static void CheckUndugSites()
         {
             foreach (Building site in Made.Where(m => m != null).Select(m => m.GetComponent<Building>()).Where(b => b != null && b.Def.ObjectLayer == ObjectLayer.Building))
-                if (site.PlacementCells.FirstOrDefault(c => Grid.Solid[c] && !Grid.Foundation[c] && Grid.Objects[c, (int)ObjectLayer.DigPlacer] == null) is int cell && cell != 0)
-                    Problems.Add($"{Plain(site.Def.Name)} at {Where(Grid.PosToCell(site.gameObject))} stands in undug ground ({Where(cell)}): order the dig in an earlier line");
+                if (site.PlacementCells.FirstOrDefault(c => Grid.Solid[c] && !Grid.Foundation[c] && Grid.Objects[c, (int)ObjectLayer.DigPlacer] == null && !Dug.Contains(c)) is int cell && cell != 0)
+                    Problems.Add($"{Plain(site.Def.Name)} in undug ground, order the dig in an earlier line: {Where(cell)}");
         }
 
         /// <summary>Liquid let go by a dig runs onto the digger and can close the only way out.</summary>
@@ -209,9 +216,61 @@ namespace OniTests
                 foreach (int next in new[] { Grid.CellAbove(cell), Grid.CellLeft(cell), Grid.CellRight(cell) })
                     if (Grid.IsValidCell(next) && Grid.IsVisible(next) && Grid.Element[next].IsLiquid && Grid.Mass[next] > 100f)
                     {
-                        Problems.Add($"dig at {Where(cell)} lets the {Plain(Grid.Element[next].name)} at {Where(next)} out: where does the digger stand, what does it breathe, how does it leave?");
+                        Problems.Add($"{Plain(Grid.Element[next].name)} is let out (where does the digger stand, what does it breathe, how does it leave?) by the digs at {Where(cell)}");
                         break;
                     }
+        }
+
+        /// <summary>
+        /// A machine in the room of a geyser or within eight cells of it, whose limit in the chosen material is under what the geyser
+        /// gives: between eruptions all is cool there, so the reading on the spot says nothing.
+        /// </summary>
+        private static void CheckHeatSources()
+        {
+            foreach (GameObject made in Made.Where(m => m != null))
+            {
+                Building site = made.GetComponent<Building>();
+                if (site == null || !site.Def.Overheatable)
+                    continue;
+                Element metal = made.GetComponent<Constructable>()?.SelectedElementsTags is IList<Tag> chosen && chosen.Count > 0 ? ElementLoader.GetElement(chosen[0]) : null;
+                float limit = site.Def.OverheatTemperature + (metal?.attributeModifiers.Where(a => a.AttributeId == Db.Get().BuildingAttributes.OverheatTemperature.Id).Sum(a => a.Value) ?? 0f);
+                int cell = Grid.PosToCell(made);
+                foreach (Geyser geyser in Components.Geysers.GetItems(made.GetMyWorldId()).Where(g => Grid.IsVisible(Grid.PosToCell(g))))
+                {
+                    int mouth = Grid.CellAbove(Grid.PosToCell(geyser));
+                    float gives = geyser.configuration.GetTemperature();
+                    if (gives > limit && (Grid.GetCellDistance(mouth, cell) <= 8 || Game.Instance.roomProber.GetCavityForCell(mouth) is CavityInfo room && room == Game.Instance.roomProber.GetCavityForCell(cell)))
+                        Problems.Add($"{Plain(site.Def.Name)} overheats at {limit - 273.15f:0} °C{(metal == null ? "" : " in " + Plain(metal.name))}, and {Plain(geyser.GetProperName())} {Where(mouth)} gives {gives - 273.15f:0} °C (cool between eruptions): better metal, cooling, or farther away: {Where(cell)}");
+                }
+            }
+        }
+
+        /// <summary>Ways: a Duplicant is two cells high, and a way somebody uses goes when the ground under it is dug.</summary>
+        private static void CheckWays()
+        {
+            HashSet<int> dug = new HashSet<int>(Made.Where(m => m != null && m.GetComponent<Building>() == null).Select(m => Grid.PosToCell(m)));
+            dug.UnionWith(Dug);
+            HashSet<int> floors = new HashSet<int>(Made.Where(m => m != null && m.GetComponent<Building>() != null).SelectMany(m => m.GetComponent<Building>().PlacementCells));
+            bool Shut(int cell) => !Grid.IsValidCell(cell) || Grid.Solid[cell] && !dug.Contains(cell);
+            List<int> low = dug.Where(c => Grid.Solid[c] && Shut(Grid.CellAbove(c)) && Shut(Grid.CellBelow(c)) && !Shut(Grid.CellLeft(c)) && !Shut(Grid.CellRight(c))).ToList();
+            HashSet<int> rungs = new HashSet<int>(Made.Where(m => m != null && m.GetComponent<Building>()?.Def.BuildingComplete.GetComponent<Ladder>() != null).Select(m => Grid.PosToCell(m)));
+            low.AddRange(rungs.Where(c => Shut(Grid.CellAbove(c)) && (rungs.Contains(Grid.CellLeft(c)) || rungs.Contains(Grid.CellRight(c)))));
+            HashSet<int> floor = new HashSet<int>(Made.Where(m => m != null && m.GetComponent<Building>()?.Def.ObjectLayer == ObjectLayer.FoundationTile).Select(m => Grid.PosToCell(m)));
+            low.AddRange(floor.Select(Grid.CellAbove).Where(c => !Shut(c) && !floor.Contains(c) && Shut(Grid.CellAbove(c)) && floor.Contains(Grid.CellDownLeft(c)) && floor.Contains(Grid.CellDownRight(c))));
+            if (low.Count > 0)
+                Problems.Add($"a way only one cell high, nobody fits through: {string.Join(" ", low.Take(6).Select(Where))}");
+            List<int> shut = Made.Where(m => m != null && m.GetComponent<Building>() != null && m.GetComponent<Building>().Def.ObjectLayer == ObjectLayer.FoundationTile)
+                .Select(m => Grid.PosToCell(m)).Where(c => !Grid.Solid[c] && (MinionGroupProber.Get().IsReachable(c) || MinionGroupProber.Get().IsReachable(Grid.CellBelow(c)))).ToList();
+            if (shut.Count > 0)
+                Problems.Add($"a tile stands in a way in use or takes its head room (who is shut in, what is cut off?): {string.Join(" ", shut.Take(6).Select(Where))}");
+            List<int> lost = dug.Where(c => Grid.Solid[c] && !floors.Contains(c) && Grid.IsValidCell(Grid.CellAbove(c)) && !Grid.Solid[Grid.CellAbove(c)] && !dug.Contains(Grid.CellAbove(c))
+                && !Grid.HasLadder[Grid.CellAbove(c)] && MinionGroupProber.Get().IsReachable(Grid.CellAbove(c))).ToList();
+            if (lost.Count > 0)
+            {
+                List<string> beside = lost.SelectMany(c => Enumerable.Range(-4, 9).Select(x => Grid.OffsetCell(c, x, 1))).Where(c => Grid.IsValidCell(c) && Grid.Objects[c, (int)ObjectLayer.Building] != null)
+                    .Select(c => Grid.Objects[c, (int)ObjectLayer.Building]).Distinct().Where(b => b.GetComponent<Workable>() != null).Select(b => $"{Plain(b.GetProperName())} {Where(Grid.PosToCell(b))}").ToList();
+                Problems.Add($"the floor of a way in use goes: {string.Join(" ", lost.Take(6).Select(Where))}{(beside.Count > 0 ? "; can they still get to " + string.Join(", ", beside.Take(5)) + "?" : "")}");
+            }
         }
 
         /// <summary>A pipe, a wire or a dig through the natural wall of a room takes that wall away: no room any more, and its gas mixes.</summary>
@@ -313,7 +372,7 @@ namespace OniTests
             }
             HashSet<Building> planned = new HashSet<Building>(Made.Where(m => m != null).Select(m => m.GetComponent<Building>()).Where(b => b != null));
             foreach (var shared in all.Concat(planned).Distinct().SelectMany(b => Ends(b).Select(end => (end, b))).GroupBy(e => e.end))
-                if (shared.Select(e => e.b).Distinct().Count() > 1 && shared.Any(e => planned.Contains(e.b)))
+                if (shared.Select(e => Grid.PosToCell(e.b)).Distinct().Count() > 1 && shared.Any(e => planned.Contains(e.b)))
                     Problems.Add($"{string.Join(" and ", shared.Select(e => $"{Plain(e.b.Def.Name)} at {Where(Grid.PosToCell(e.b))}"))} both have a {shared.Key.pipe} pipe end at {Where(shared.Key.cell)}: leave a cell between them");
         }
 
@@ -394,7 +453,7 @@ namespace OniTests
             switch (w[0])
             {
                 case "priority": _priority = int.Parse(w[1]); return;
-                case "dig": foreach (int cell in Cells(w[1])) Dig(cell); return;
+                case "dig": foreach (int cell in Cells(w[1]).Where(c => w.Length < 3 || Grid.IsVisible(c) && Grid.Solid[c] && Grid.Element[c].id.ToString() == w[2])) Dig(cell); return;
                 case "build": Place(w[1], CellAt(w[2]), w.Skip(3).ToArray()); return;
                 case "fill": foreach (int cell in Cells(w[2])) Place(w[1], cell, w.Skip(3).ToArray()); return;
                 case "line": Line(w[1], w.Skip(2).Where(IsPoint).Select(Point).ToList(), w.Skip(2).Where(p => !IsPoint(p)).ToArray()); return;
@@ -408,13 +467,28 @@ namespace OniTests
                             }
                     return;
                 case "uproot":
+                    if (w[1].Count(c => c == ',') == 3)
+                    {
+                        HashSet<int> patch = new HashSet<int>(Cells(w[1]));
+                        foreach (Uprootable one in Components.Uprootables.Items.Where(u => u != null && patch.Contains(Grid.PosToCell(u.gameObject)) && Grid.IsVisible(Grid.PosToCell(u.gameObject))
+                                     && (w.Length < 3 || u.PrefabID().Name == w[2]) && MinionGroupProber.Get().IsReachable(u)).ToList())
+                            Command(new[] { "uproot", Where(Grid.PosToCell(one.gameObject)) });
+                        return;
+                    }
                     Uprootable plant = At(CellAt(w[1]), ObjectLayer.Plants, ObjectLayer.Building)?.GetComponent<Uprootable>();
                     if (plant != null && !MinionGroupProber.Get().IsReachable(plant)) Problem($"nobody can reach {w[1]} now (a way is 2 cells high everywhere)");
                     if (plant == null) Problem("nothing to uproot at " + w[1]);
-                    else if (plant.GetComponent<SeedProducer>() is SeedProducer seeds && seeds.seedInfo.seedId != null) Uprooted.Add(seeds.seedInfo.seedId);
+                    else if (plant.GetComponent<SeedProducer>() is SeedProducer seeds && Assets.TryGetPrefab(seeds.seedInfo.seedId)?.GetComponent<PlantableSeed>() != null) Uprooted.Add(seeds.seedInfo.seedId);
                     if (plant != null) Act("to uproot", () => { plant.MarkForUproot(); SetPriority(plant.gameObject); });
                     return;
                 case "harvest":
+                    if (w[1].Count(c => c == ',') == 3)
+                    {
+                        HashSet<int> field = new HashSet<int>(Cells(w[1]));
+                        foreach (HarvestDesignatable ripe in UnityEngine.Object.FindObjectsByType<HarvestDesignatable>(FindObjectsSortMode.None).Where(h => field.Contains(Grid.PosToCell(h)) && Grid.IsVisible(Grid.PosToCell(h)) && !h.HarvestWhenReady))
+                            Act("to harvest when ready", () => ripe.SetHarvestWhenReady(true));
+                        return;
+                    }
                     HarvestDesignatable crop = At(CellAt(w[1]), ObjectLayer.Plants, ObjectLayer.Building)?.GetComponent<HarvestDesignatable>();
                     if (crop == null) Problem("nothing to harvest at " + w[1]);
                     else Act("to harvest when ready", () => crop.SetHarvestWhenReady(true));
@@ -532,13 +606,20 @@ namespace OniTests
                     bool replace = w[1] == "now";
                     if (replace) w = w.Where((_, i) => i != 1).ToArray();
                     List<Tech> techs = w[1].Split(',').Select(t => Db.Get().Techs.TryGet(t)).ToList();
+                    techs.RemoveAll(t => t != null && Research.Instance.Get(t)?.IsComplete() == true);
                     if (techs.Contains(null)) Problem("no such research in: " + w[1]);
-                    else if (techs.Any(t => Research.Instance.Get(t)?.IsComplete() == true)) Problem("already researched, in: " + w[1]);
+                    else if (techs.Count == 0) Problem("already researched: " + w[1]);
                     else if (!replace && Research.Instance.GetActiveResearch() != null) Act("research queued", () =>
                     {
+                        TechInstance running = Research.Instance.GetActiveResearch();
                         foreach (Tech tech in techs)
                             Research.Instance.AddTechToQueue(tech);
                         Research.Instance.SetActiveResearch(techs[0]);
+                        // The game sorts by tier, which would put a nearly finished topic behind every cheap one.
+                        Research.Instance.queuedTech.Remove(running);
+                        Research.Instance.queuedTech.Insert(0, running);
+                        Research.Instance.activeResearch = running;
+                        Research.Instance.NotifyResearchCenters(GameHashes.ActiveResearchChanged, Research.Instance.queuedTech);
                     });
                     else Act("research", () =>
                     {
@@ -659,6 +740,7 @@ namespace OniTests
             if (Grid.Objects[cell, (int)ObjectLayer.DigPlacer] != null)
                 return;
             if (Grid.Element[cell].hardness == byte.MaxValue) { Problem("cannot be dug: " + Where(cell)); return; }
+            Dug.Add(cell);
             GameObject dig = DigTool.PlaceDig(cell);
             if (dig != null)
                 Keep(dig, "digs");

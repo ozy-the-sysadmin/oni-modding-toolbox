@@ -136,6 +136,14 @@ A player plans with what is not seen yet, as a probability and never as a fact:
   that cannot be dug is often one.
 - When a plan needs something not found yet, send one short tunnel to look *now*, and keep a second answer that does
   not need it.
+- **A machine at a heat source is judged by the source, not by the thermometer.** Geyser, vent, volcano, or the output of a
+  hot machine: before placing a pump or anything else there, compare what the source gives (a geyser shows it when
+  clicked, analysed or not) with what the machine bears *in the material chosen*. Most machines bear 75 °C; gold amalgam, iron
+  and tungsten add 50, steel 200. So a natural gas geyser at 150 °C is too hot for a gold amalgam pump (125) and fine
+  for a steel one (275). A cool reading during a pause or a dormant phase proves nothing. Without the better metal: cool the
+  gas or the pump, or put the pump farther away in a larger closed store, where the gas has room to lose its heat. Then
+  follow the gas on: plain pipe warms every room it crosses, and the machine at its end gets it hot too. The survey and
+  `ColonyPlan` name machines near a geyser with the margin missing.
 - Analyse a geyser before building around it: without that, its output and dormancy are unknown. A reservoir must carry
   the colony through its dormancy.
 
@@ -176,6 +184,8 @@ The "expected" part is what makes the next survey useful.
   resource is Duplicants' time: shorten walks, automate, or drop a project.
 - Waiting for orders nobody can carry out. An order still open after half a cycle is a question: can it be reached (a first
   step is 2 cells at most), is the material in reach, does anyone have the skill?
+- Ordering a dig in rock nobody can cut. Hardness 50 needs the first digging skill, 150 (abyssalite) the second, 200
+  (obsidian, diamond) the third, 251 the fourth.
 - Breaking the floor. What is built inside natural ground digs it out, a wire too; snow and sand fall when dug from below;
   oxylite evaporates, ice melts next to heat. Put tiles under machines, beds and paths first.
 - Reading idle Duplicants as "nothing to do": with work waiting, something broke. Look at the machines.
@@ -215,6 +225,18 @@ The "expected" part is what makes the next survey useful.
 - Leaving water on a floor people walk on: wet feet are stress for everybody, every day. Mop, then find the leak.
 - Digging above a stable or a path and leaving what fell. Burrowing critters move into it; ladders under it still look whole.
 - Taking in a Duplicant because food grows, without asking what air, toilets and beds allow.
+- Living with a warning once read. Most of the harm in the test games had been announced: a small lake above the ladder, mud over the
+  toilets, a wall of a room. Answer each line of `check` before `do`: changed, or a written reason.
+- Taking down the old one first. A toilet, a generator or a pump goes only when its replacement has run once.
+- Digging a place out and forgetting who walks there: the floor goes, and the pump behind it is out of reach for days.
+- Making a way one cell high. A Duplicant needs two everywhere, above a new tile or a sideways ladder too.
+- Planting before the watering is settled. A tile without a pipe waits for somebody to carry, every cycle; without the job
+  nothing grows.
+- Counting crops that need hands and forgetting the wild ones: a wild field gives a quarter each and asks for nothing but
+  a way to it. Seeds such as Sleet Wheat's are food themselves.
+- Sending many to a place over 4 kg of gas a cell: their eardrums pop, and it is stress for a cycle. Or through water,
+  each time.
+- Taking a small bladder ("Relieve Self" outside the break) for a lack of toilets: give that Duplicant other hours.
 - Planning with a geyser, a metal or a research it does not have yet, without saying so.
 
 ## Sources

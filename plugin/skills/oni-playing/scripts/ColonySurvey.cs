@@ -1,6 +1,8 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text;
 using Klei.AI;
@@ -97,7 +99,7 @@ namespace OniTests
             {
                 if (converter.GetMyWorldId() != world.id || converter.outputElements == null || !Grid.IsVisible(Grid.PosToCell(converter.gameObject)))
                     continue;
-                float rate = converter.outputElements.Where(o => o.elementHash == SimHashes.Oxygen && !o.storeOutput).Sum(o => o.massGenerationRate);
+                float rate = converter.outputElements.Where(o => (o.elementHash == SimHashes.Oxygen || o.elementHash == SimHashes.ContaminatedOxygen) && !o.storeOutput).Sum(o => o.massGenerationRate);
                 if (rate <= 0f)
                     continue;
                 string state = "running";
@@ -266,6 +268,7 @@ namespace OniTests
                 .Select(p => $"{p.Key.name} {Mass(p.Value)} at {C(heat[p.Key] / p.Value):0} °C")));
             Line("  loose or stored, reachable: " + string.Join(", ", world.worldInventory.GetAccessibleAmounts().Where(p => p.Value >= 1f && ElementLoader.GetElement(p.Key) != null)
                 .OrderByDescending(p => p.Value).Select(p => $"{ElementLoader.GetElement(p.Key).name} {Mass(p.Value)}")));
+            RunningOut(world);
             Line("  seeds, food and items: " + string.Join(", ", Components.Pickupables.Items.Where(p => p != null && p.GetMyWorldId() == world.id && ElementLoader.GetElement(p.PrefabID()) == null
                                                                     && p.GetComponent<Brain>() == null && p.GetComponent<MinionIdentity>() == null && Grid.IsVisible(Grid.PosToCell(p)))
                 .GroupBy(p => p.PrefabID().Name).Select(g =>
@@ -280,6 +283,26 @@ namespace OniTests
                 .Where(b => b.GetMyWorldId() == world.id && Grid.IsVisible(Grid.PosToCell(b))).GroupBy(b => b.GetProperName()).Select(g => $"{g.Key} {g.Count()}")));
         }
 
+        /// <summary>Against the stock about a cycle ago, kept in a file between surveys: a stock that still looks large but halves each cycle is the one overlooked.</summary>
+        private static void RunningOut(WorldContainer world)
+        {
+            string file = Path.Combine(Application.temporaryCachePath, $"stocks-{world.id}-{string.Join("_", SaveGame.Instance.BaseName.Split(Path.GetInvalidFileNameChars()))}.txt");
+            float now = GameClock.Instance.GetTime() / Cycle;
+            List<(float when, string what, float kg)> past = !File.Exists(file) ? new List<(float, string, float)>() : File.ReadAllLines(file).Select(l => l.Split('\t')).Where(l => l.Length == 3)
+                .Select(l => (float.Parse(l[0], CultureInfo.InvariantCulture), l[1], float.Parse(l[2], CultureInfo.InvariantCulture))).Where(l => l.Item1 < now && l.Item1 > now - 4f).ToList();
+            Dictionary<string, float> stock = world.worldInventory.GetAccessibleAmounts().Where(p => ElementLoader.GetElement(p.Key) != null).ToDictionary(p => p.Key.Name, p => p.Value);
+            List<float> old = past.Select(p => p.when).Where(w => w <= now - 0.8f).ToList();
+            if (old.Count > 0)
+            {
+                float then = old.Max();
+                List<string> ends = past.Where(p => p.when == then && p.kg >= 200f).Select(p => (p.what, have: stock.TryGetValue(p.what, out float kg) ? kg : 0f, loss: (p.kg - (stock.TryGetValue(p.what, out float k) ? k : 0f)) / (now - then)))
+                    .Where(p => p.loss > 0f && p.have / p.loss < 8f).OrderBy(p => p.have / p.loss).Select(p => $"{ElementLoader.GetElement(p.what).name} {Mass(p.have)}, {Mass(p.loss)} less each cycle: {p.have / p.loss:0.0} cycles").ToList();
+                if (ends.Count > 0)
+                    Line("  RUNNING OUT: " + string.Join("; ", ends));
+            }
+            File.WriteAllLines(file, past.Concat(stock.Select(s => (now, s.Key, s.Value))).Select(p => string.Format(CultureInfo.InvariantCulture, "{0}\t{1}\t{2}", p.Item1, p.Item2, p.Item3)));
+        }
+
         private static void Geysers(WorldContainer world)
         {
             foreach (Geyser geyser in Components.Geysers.GetItems(world.id).Where(g => Grid.IsVisible(Grid.PosToCell(g))))
@@ -288,6 +311,15 @@ namespace OniTests
                 Grid.CellToXY(Grid.PosToCell(geyser), out int x, out int y);
                 Line($"  {geyser.GetProperName()} at {x},{y}: {ElementLoader.FindElementByHash(geyser.configuration.GetElement()).name} at {C(geyser.configuration.GetTemperature()):0} °C, "
                      + (known ? $"{geyser.configuration.GetAverageEmission() * 1000f:0} g/s on average over its life" : "not analysed"));
+                // Between eruptions all is cool there: only what it gives counts against what a machine bears.
+                int mouth = Grid.CellAbove(Grid.PosToCell(geyser));
+                foreach (BuildingComplete machine in Components.BuildingCompletes.Items.Where(b => b != null && b.GetMyWorldId() == world.id && b.Def.Overheatable && b.GetComponent<Overheatable>() != null))
+                {
+                    int cell = Grid.PosToCell(machine.gameObject);
+                    float limit = machine.GetComponent<Overheatable>().OverheatTemperature;
+                    if (limit < geyser.configuration.GetTemperature() && (Grid.GetCellDistance(mouth, cell) <= 8 || Game.Instance.roomProber.GetCavityForCell(mouth) is CavityInfo room && room == Game.Instance.roomProber.GetCavityForCell(cell)))
+                        Line($"    WILL OVERHEAT: {machine.GetProperName()} at {cell % Grid.WidthInCells},{cell / Grid.WidthInCells} bears {C(limit):0} °C, {C(limit) - C(geyser.configuration.GetTemperature()):0} against what comes out; now {C(machine.GetComponent<PrimaryElement>().Temperature):0} °C");
+                }
             }
         }
 
