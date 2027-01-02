@@ -56,20 +56,37 @@ namespace OniTests
         private static readonly List<Tag> Uprooted = new List<Tag>();
         /// <summary>Cells the plan digs itself: a building ordered over them may take the order over.</summary>
         private static readonly HashSet<int> Dug = new HashSet<int>();
+        /// <summary>Tiles and ladders the plan takes down: whoever walks over them loses the way.</summary>
+        private static readonly HashSet<int> TakenDown = new HashSet<int>();
         private static Dictionary<Tag, float> _ground;
         private static bool _check;
         private static int _priority;
         private static int _line;
 
+        /// <summary>What has cost a colony days each time it was passed over.</summary>
+        private static readonly string[] Grave = { "opens the wall", "and BURY", "the floor of a way in use goes", "is let out", "one cell high" };
+
         public static IEnumerator Run(string arg, StringBuilder output)
         {
             string[] parts = (arg ?? "").Split(new[] { ' ' }, 2);
-            if (parts.Length < 2 || (parts[0] != "check" && parts[0] != "do"))
+            if (parts.Length < 2 || (parts[0] != "check" && parts[0] != "do" && parts[0] != "anyway"))
             {
-                output.Append("argument: check <file> or do <file>");
+                output.Append("argument: check <file>, do <file>, or anyway <file>");
                 yield break;
             }
-            Made.Clear(); Problems.Clear(); Uprooted.Clear(); Needed.Clear(); Joined.Clear(); Counts.Clear(); Cancelled.Clear(); Dug.Clear(); _ground = null;
+            if (parts[0] == "do")
+            {
+                // Warnings read after the order is given are warnings ignored.
+                StringBuilder first = new StringBuilder();
+                yield return Run("check " + parts[1], first);
+                List<string> grave = first.ToString().Split('\n').Where(l => l.StartsWith("PROBLEM") && Grave.Any(l.Contains)).ToList();
+                if (grave.Count > 0)
+                {
+                    output.Append("NOTHING ORDERED. Change the plan, or give it with \"anyway\" and the reason in the log:\n").Append(string.Join("\n", grave)).Append('\n');
+                    yield break;
+                }
+            }
+            Made.Clear(); Problems.Clear(); Uprooted.Clear(); Needed.Clear(); Joined.Clear(); Counts.Clear(); Cancelled.Clear(); Dug.Clear(); TakenDown.Clear(); _ground = null;
             _check = parts[0] == "check";
             _priority = 5;
             bool paused = Kit.Paused;
@@ -250,6 +267,7 @@ namespace OniTests
         {
             HashSet<int> dug = new HashSet<int>(Made.Where(m => m != null && m.GetComponent<Building>() == null).Select(m => Grid.PosToCell(m)));
             dug.UnionWith(Dug);
+            dug.UnionWith(TakenDown);
             HashSet<int> floors = new HashSet<int>(Made.Where(m => m != null && m.GetComponent<Building>() != null).SelectMany(m => m.GetComponent<Building>().PlacementCells));
             bool Shut(int cell) => !Grid.IsValidCell(cell) || Grid.Solid[cell] && !dug.Contains(cell);
             List<int> low = dug.Where(c => Grid.Solid[c] && Shut(Grid.CellAbove(c)) && Shut(Grid.CellBelow(c)) && !Shut(Grid.CellLeft(c)) && !Shut(Grid.CellRight(c))).ToList();
@@ -496,7 +514,9 @@ namespace OniTests
                 case "deconstruct":
                     Deconstructable built = At(CellAt(w[1]), ObjectLayer.Building, ObjectLayer.FoundationTile, ObjectLayer.LadderTile)?.GetComponent<Deconstructable>();
                     if (built == null) Problem("nothing to deconstruct at " + w[1]);
-                    else Act("to deconstruct", () => { built.QueueDeconstruction(true); SetPriority(built.gameObject); });
+                    else if (built.GetComponent<Building>()?.Def.ObjectLayer is ObjectLayer.FoundationTile or ObjectLayer.LadderTile && built.GetComponent<Building>().PlacementCells.All(c => !Made.Any(m => m != null && Grid.PosToCell(m) == c)))
+                        TakenDown.UnionWith(built.GetComponent<Building>().PlacementCells);
+                    if (built != null) Act("to deconstruct", () => { built.QueueDeconstruction(true); SetPriority(built.gameObject); });
                     return;
                 case "raise":
                     GameObject target = new[] { ObjectLayer.Building, ObjectLayer.Plants, ObjectLayer.DigPlacer, ObjectLayer.FoundationTile, ObjectLayer.LiquidConduit, ObjectLayer.GasConduit, ObjectLayer.Wire }.Select(l => Grid.Objects[CellAt(w[1]), (int)l]).FirstOrDefault(g => g != null);

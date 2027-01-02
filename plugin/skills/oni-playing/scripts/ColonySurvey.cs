@@ -251,11 +251,20 @@ namespace OniTests
 
         private static float s_couldMake;
 
+        /// <summary>Kilocalories of one unit: eaten raw, or as the best dish made of nothing else (grain is no food by itself).</summary>
+        private static float KcalOf(string id)
+        {
+            if (EdiblesManager.TryGetFoodInfo(id, out EdiblesManager.FoodInfo raw) && raw.CaloriesPerUnit > 0f)
+                return raw.CaloriesPerUnit / 1000f;
+            return ComplexRecipeManager.Get().recipes.Where(r => r.ingredients.Length == 1 && r.ingredients[0].material == new Tag(id))
+                .Select(r => r.results.Sum(x => EdiblesManager.TryGetFoodInfo(x.material.Name, out EdiblesManager.FoodInfo made) ? made.CaloriesPerUnit / 1000f * x.amount : 0f) / r.ingredients[0].amount).DefaultIfEmpty(0f).Max();
+        }
+
         /// <summary>A newcomer is paid out of what is made every cycle, not out of the stock.</summary>
         private static void OneMore(WorldContainer world, List<MinionIdentity> dupes)
         {
             float kcal = Components.Crops.Items.Where(c => c != null && c.GetMyWorldId() == world.id && MinionGroupProber.Get().IsReachable(Grid.PosToCell(c)) && c.GetComponent<WiltCondition>()?.IsWilting() != true)
-                .Sum(c => c.cropVal.products.Sum(p => EdiblesManager.TryGetFoodInfo(p.cropId, out EdiblesManager.FoodInfo food) ? food.CaloriesPerUnit / 1000f * p.quantity : 0f) * Cycle / c.cropVal.cropDuration * (Planted(c) ? 1f : WildGrowth));
+                .Sum(c => c.cropVal.products.Sum(p => KcalOf(p.cropId) * p.quantity) * Cycle / c.cropVal.cropDuration * (Planted(c) ? 1f : WildGrowth));
             int n = dupes.Count + 1;
             float eat = n * 1000f * MinionIdentity.GetCalorieBurnMultiplier(), breathe = n * 100f;
             bool Here(KMonoBehaviour k) => k != null && k.GetMyWorldId() == world.id;
@@ -299,7 +308,7 @@ namespace OniTests
                 List<Crop> plants = kind.ToList();
                 List<WiltCondition> stopped = plants.Select(p => p.GetComponent<WiltCondition>()).Where(w => w != null && w.IsWilting()).ToList();
                 string line = $"  {kind.Key}: {plants.Count}, {stopped.Count} not growing";
-                float each = plants[0].cropVal.products.Sum(p => EdiblesManager.TryGetFoodInfo(p.cropId, out EdiblesManager.FoodInfo food) ? food.CaloriesPerUnit / 1000f * p.quantity : 0f)
+                float each = plants[0].cropVal.products.Sum(p => KcalOf(p.cropId) * p.quantity)
                              * Cycle / plants[0].cropVal.cropDuration * (Planted(plants[0]) ? 1f : WildGrowth);
                 if (each > 0f)
                 {
